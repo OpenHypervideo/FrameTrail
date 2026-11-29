@@ -45,6 +45,17 @@ function ftExtensionRouteFail($status, $message, $answer = null) {
 header("Cache-Control: no-cache, must-revalidate");
 header("X-Content-Type-Options: nosniff");
 
+// A route that is asked to do something (any method but GET and HEAD) is not
+// reached from another site with the visitor's session: a form or script on a
+// page elsewhere, which the browser would send along with the session cookie
+// (ftRequestIsCrossSite() in functions.incl.php). Requests without that cookie
+// and requests with a personal API token pass. GET and HEAD routes are for
+// reading and must not change anything.
+$ftRouteMethod = isset($_SERVER["REQUEST_METHOD"]) ? strtoupper($_SERVER["REQUEST_METHOD"]) : "GET";
+if (!in_array($ftRouteMethod, array("GET", "HEAD"), true) && ftRequestIsCrossSite()) {
+    ftExtensionRouteFail(403, "Requests from another site are not accepted.");
+}
+
 $name  = isset($_GET["e"]) ? (string)$_GET["e"] : "";
 $route = isset($_GET["r"]) ? (string)$_GET["r"] : "";
 

@@ -105,6 +105,7 @@ CSS_FILES=(
     "player/modules/AdminSettingsDialog/style.css"
     "player/modules/Extensions/style.css"
     "player/modules/ExportDialog/style.css"
+    "player/modules/ImportDialog/style.css"
     "player/modules/PairingDialog/style.css"
     "resourcemanager/modules/ResourceManagerLauncher/style.css"
     "companion/modules/CompanionLauncher/style.css"
@@ -140,6 +141,7 @@ JS_FILES=(
     "_shared/frametrail-core/layout/FrameTrailAreaOpening.js"
     "_shared/frametrail-core/quiz/FrameTrailQuiz.js"
     "_shared/frametrail-core/transition/FrameTrailTransition.js"
+    "_shared/frametrail-core/markup/FrameTrailMarkup.js"
     "_shared/frametrail-core/serialization/FrameTrailSerializer.js"
     "_shared/frametrail-core/serialization/FrameTrailHTMLFormat.js"
     "_shared/frametrail-core/serialization/FrameTrailLint.js"
@@ -148,6 +150,9 @@ JS_FILES=(
     # Validation against schemas/ (pure; the schemas are bundled by scripts/bundle-schemas.mjs)
     "_shared/frametrail-core/schema/FrameTrailSchema.js"
     "_shared/frametrail-core/schema/FrameTrailSchemas.js"
+
+    # What the import dialog reads (pure; needs the serializer, the HTML format, the markup helpers, lint and the schemas)
+    "_shared/frametrail-core/serialization/FrameTrailImport.js"
 
     # Pairing with a phone (pure: ids, broker client, protocol messages; docs/PAIRING.md)
     "_shared/frametrail-core/pairing/FrameTrailPairing.js"

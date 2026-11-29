@@ -1,0 +1,70 @@
+{
+    "@context": "http://iiif.io/api/presentation/3/context.json",
+    "id": "https://tv.example.org/api/v1/media/EX-0001?format=iiif",
+    "type": "Manifest",
+    "label": { "de": ["Rede zum Haushalt"], "en": ["Speech on the budget"] },
+    "summary": { "en": ["A speech in the example parliament."] },
+    "items": [
+        {
+            "id": "https://tv.example.org/api/v1/media/EX-0001/canvas",
+            "type": "Canvas",
+            "duration": 328,
+            "items": [
+                {
+                    "id": "https://tv.example.org/api/v1/media/EX-0001/page/painting",
+                    "type": "AnnotationPage",
+                    "items": [
+                        {
+                            "id": "https://tv.example.org/api/v1/media/EX-0001/painting",
+                            "type": "Annotation",
+                            "motivation": "painting",
+                            "body": { "id": "https://cdn.example.org/EX-0001_720.mp4", "type": "Video", "format": "video/mp4", "duration": 328 },
+                            "target": "https://tv.example.org/api/v1/media/EX-0001/canvas"
+                        }
+                    ]
+                }
+            ],
+            "annotations": [
+                {
+                    "id": "https://tv.example.org/api/v1/media/EX-0001/page/transcripts",
+                    "type": "AnnotationPage",
+                    "items": [
+                        {
+                            "id": "https://tv.example.org/api/v1/media/EX-0001/transcript",
+                            "type": "Annotation",
+                            "motivation": "supplementing",
+                            "body": { "id": "https://tv.example.org/api/v1/media/EX-0001/transcript.vtt", "type": "Text", "format": "text/vtt", "language": "de" },
+                            "target": "https://tv.example.org/api/v1/media/EX-0001/canvas"
+                        }
+                    ]
+                },
+                {
+                    "id": "https://tv.example.org/api/v1/media/EX-0001/page/entities",
+                    "type": "AnnotationPage",
+                    "items": [
+                        {
+                            "id": "https://tv.example.org/api/v1/media/EX-0001/entity/1",
+                            "type": "Annotation",
+                            "motivation": "tagging",
+                            "body": [
+                                { "type": "TextualBody", "value": "Ada <Example>", "language": "de" },
+                                { "id": "http://www.wikidata.org/entity/Q1", "type": "SpecificResource" }
+                            ],
+                            "target": {
+                                "source": "https://tv.example.org/api/v1/media/EX-0001/canvas",
+                                "selector": { "type": "FragmentSelector", "conformsTo": "http://www.w3.org/TR/media-frags/", "value": "t=32.32,57.92" }
+                            }
+                        },
+                        {
+                            "id": "https://tv.example.org/api/v1/media/EX-0001/entity/2",
+                            "type": "Annotation",
+                            "motivation": "tagging",
+                            "body": { "type": "TextualBody", "value": "No time, so not an annotation of the video" },
+                            "target": "https://tv.example.org/api/v1/media/EX-0001/canvas"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

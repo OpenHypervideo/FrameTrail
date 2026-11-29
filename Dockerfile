@@ -41,7 +41,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         $( [ "$WITH_FFMPEG" = "true" ] && echo ffmpeg ) \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" gd zip \
-    && a2enmod rewrite \
+    && a2enmod rewrite headers \
     && printf '<Directory /var/www/html>\n    AllowOverride All\n</Directory>\n' \
         >> /etc/apache2/apache2.conf \
     # gd.so / curl.so link against these at runtime. Re-installing them by name

@@ -1365,7 +1365,23 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                         var fullUrl = "https://bsky.app/profile/" + res[1] + "/post/" + res[2];
                         var r = createResource(fullUrl, "urlpreview", name);
                         r.attributes.originalType = 'bluesky';
-                        var _bskyData = syncGetJSON("_server/ajaxServer.php?a=oembedProxy&url=" + encodeURIComponent("https://embed.bsky.app/oembed?url=" + encodeURIComponent(fullUrl)));
+                        // The server asks for it (Bluesky's oEmbed endpoint allows no other site to read it): a POST, as
+                        // every action that makes the server do something, and synchronous, as the other lookups here.
+                        // StorageManager.serverPost() answers later, when this resource has already been returned.
+                        var _bskyData = null;
+                        try {
+                            var _bskyAdapter = FrameTrail.module('StorageManager').getAdapter(),
+                                _bskyXhr     = new XMLHttpRequest();
+                            _bskyXhr.open('POST', FrameTrail.module('RouteNavigation').resolveServerURL('ajaxServer.php') || '_server/ajaxServer.php', false);
+                            _bskyXhr.send(new URLSearchParams({
+                                a:        'oembedProxy',
+                                url:      'https://embed.bsky.app/oembed?url=' + encodeURIComponent(fullUrl),
+                                dataPath: (_bskyAdapter && _bskyAdapter.dataPathAbsolute) ? _bskyAdapter.dataPathAbsolute : ''
+                            }));
+                            _bskyData = (_bskyXhr.status >= 200 && _bskyXhr.status < 300) ? JSON.parse(_bskyXhr.responseText) : null;
+                        } catch (e) {
+                            _bskyData = null;
+                        }
                         if (_bskyData) {
                             if (_bskyData.html) {
                                 r.attributes.html = _bskyData.html;

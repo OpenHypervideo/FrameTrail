@@ -10,6 +10,49 @@ $return["status"] = "fail";
 $return["code"] = "404";
 $return["string"] = "No action was taken";
 
+// Actions that only read may be asked with GET. Every other action changes
+// something, or makes the server do something, and is taken by POST only —
+// also every name not listed here, such as the actions of server extensions. A
+// GET is what a link, an image or a redirect on any other page makes a browser
+// send, together with the session cookie (SameSite=Lax lets it through for
+// links): with actions answering GET, visiting a page was enough to delete a
+// hypervideo or change a password in the visitor's name.
+$ftAction      = (isset($_REQUEST["a"]) && is_string($_REQUEST["a"])) ? $_REQUEST["a"] : "";
+$ftReadActions = array(
+    "userGet", "userCheckLogin", "userTokenList",
+    "fileGetByFilter", "fileGetCapabilities",
+    "tagUsage", "configVersions",
+    "setupCheck", "setupCheckDetailed",
+    "dataExport"
+);
+$ftIsRead = in_array($ftAction, $ftReadActions, true);
+$ftMethod = isset($_SERVER["REQUEST_METHOD"]) ? strtoupper($_SERVER["REQUEST_METHOD"]) : "GET";
+
+if ($ftMethod !== "POST" && !($ftIsRead && in_array($ftMethod, array("GET", "HEAD"), true))) {
+    http_response_code(405);
+    header("Allow: " . ($ftIsRead ? "GET, HEAD, POST" : "POST"));
+    echo json_encode(array(
+        "status" => "fail",
+        "code"   => 405,
+        "string" => "This action is taken by POST only."
+    ), $conf["settings"]["json_flags"]);
+    exit;
+}
+
+// Nor from another site with the visitor's session, by whatever method: a form
+// or script on a page elsewhere (ftRequestIsCrossSite() in functions.incl.php).
+// Requests without the session cookie and requests with a personal API token
+// pass, and so does reading.
+if (!$ftIsRead && ftRequestIsCrossSite()) {
+    http_response_code(403);
+    echo json_encode(array(
+        "status" => "fail",
+        "code"   => 403,
+        "string" => "Requests from another site are not accepted."
+    ), $conf["settings"]["json_flags"]);
+    exit;
+}
+
 // A personal API token acts as its user for the work it is used for, never on
 // the account itself (tokens.php).
 if ($bearerRefusal = ftBearerRefusesAction(isset($_REQUEST["a"]) ? $_REQUEST["a"] : "")) {
@@ -18,7 +61,7 @@ if ($bearerRefusal = ftBearerRefusesAction(isset($_REQUEST["a"]) ? $_REQUEST["a"
 }
 
 
-switch($_REQUEST["a"]) {
+switch($ftAction) {
 
 
     /*#########################################
@@ -575,36 +618,44 @@ switch($_REQUEST["a"]) {
      #########################################*/
 
     case "oembedProxy":
-        // Proxy oEmbed requests for endpoints that don't support CORS (e.g. Bluesky)
+        // Proxy oEmbed requests for endpoints that don't support CORS (e.g. Bluesky).
+        // For signed-in users (the dialog that adds a resource asks), https only,
+        // the hosts listed here only — also after redirects —, fetched as every
+        // address a user names is (ftFetchPublic()), and no more than 1 MB.
+        include_once("user.php");
+        if ($err = requireLogin()) {
+            $return = $err;
+            break;
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $allowedHosts = array("embed.bsky.app");
-        $oembedUrl = isset($_REQUEST["url"]) ? $_REQUEST["url"] : "";
-        $parsedHost = parse_url($oembedUrl, PHP_URL_HOST);
-        if (!$oembedUrl || !$parsedHost || !in_array($parsedHost, $allowedHosts)) {
+        $oembedUrl = (isset($_REQUEST["url"]) && is_string($_REQUEST["url"])) ? $_REQUEST["url"] : "";
+        $oembedAllowed = function ($url) use ($allowedHosts) {
+            $parts = parse_url($url);
+            return is_array($parts) && isset($parts["scheme"], $parts["host"])
+                && strtolower($parts["scheme"]) === "https"
+                && in_array(strtolower($parts["host"]), $allowedHosts, true);
+        };
+        if (!$oembedUrl || !$oembedAllowed($oembedUrl)) {
             $return["status"] = "error";
             $return["code"] = 403;
             $return["string"] = "URL not allowed";
         } else {
-            $result = false;
-            if (function_exists('curl_init')) {
-                $ch = curl_init($oembedUrl);
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-                curl_setopt($ch, CURLOPT_USERAGENT, FT_USER_AGENT);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-                $result = curl_exec($ch);
-                if (curl_errno($ch)) { $result = false; }
-                curl_close($ch);
-            }
-            if ($result === false) {
-                $context = stream_context_create(array("http" => array(
-                    "timeout" => 5,
-                    "header" => "User-Agent: " . FT_USER_AGENT . "\r\n"
-                )));
-                $result = @file_get_contents($oembedUrl, false, $context);
-            }
-            if ($result !== false) {
-                $decoded = json_decode($result, true);
-                if ($decoded) {
+            $fetched = ftFetchPublic($oembedUrl, array(
+                "timeout"  => 5,
+                "maxBytes" => 1048576,
+                "schemes"  => array("https"),
+                "accept"   => "application/json"
+            ));
+            if ($fetched["error"] !== null || $fetched["status"] !== 200 || !$oembedAllowed($fetched["url"])) {
+                $return["status"] = "error";
+                $return["code"] = 502;
+                $return["string"] = "Failed to fetch oEmbed URL";
+            } else {
+                $decoded = json_decode($fetched["body"], true);
+                if (is_array($decoded) && $decoded) {
                     $return = $decoded;
                     $return["status"] = "success";
                 } else {
@@ -612,12 +663,28 @@ switch($_REQUEST["a"]) {
                     $return["code"] = 500;
                     $return["string"] = "Invalid JSON from oEmbed endpoint";
                 }
-            } else {
-                $return["status"] = "error";
-                $return["code"] = 502;
-                $return["string"] = "Failed to fetch oEmbed URL";
             }
         }
+        break;
+
+    /*#########################################
+     ############ Import from a URL
+     #########################################*/
+
+    case "importFetch":
+        include_once("import.php");
+        $return = importFetch(isset($_REQUEST["url"]) ? $_REQUEST["url"] : "", isset($_REQUEST["accept"]) ? $_REQUEST["accept"] : "");
+        break;
+
+    case "fileImportFromUrl":
+        include_once("import.php");
+        $return = fileImportFromUrl(
+            isset($_REQUEST["url"]) ? $_REQUEST["url"] : "",
+            isset($_REQUEST["name"]) ? $_REQUEST["name"] : "",
+            isset($_REQUEST["description"]) ? $_REQUEST["description"] : "",
+            isset($_REQUEST["licenseType"]) ? $_REQUEST["licenseType"] : "",
+            isset($_REQUEST["licenseAttribution"]) ? $_REQUEST["licenseAttribution"] : ""
+        );
         break;
 
     /*#########################################
@@ -669,14 +736,15 @@ switch($_REQUEST["a"]) {
                 // skips "." and ".." only, not dot-directories, and this export is
                 // public on an instance that does not force login — so without this
                 // an .auth/config.php holding an HMAC secret would be handed to
-                // anyone who asked. Dotfiles directly in a folder (_data/.htaccess)
-                // are exported as before.
-                $exportDirs = explode("/", dirname(str_replace(DIRECTORY_SEPARATOR, "/", $relativePath)));
-                $inDotDir = false;
-                foreach ($exportDirs as $exportDir) {
-                    if ($exportDir !== "." && $exportDir !== "" && $exportDir[0] === ".") { $inDotDir = true; break; }
+                // anyone who asked. Nor any dotfile directly in a folder
+                // (_data/.htaccess, a .DS_Store, an editor's or a tool's leftovers):
+                // none of them is data, and what they hold nobody chose to publish.
+                $exportParts = explode("/", str_replace(DIRECTORY_SEPARATOR, "/", $relativePath));
+                $hasDotPart = false;
+                foreach ($exportParts as $exportPart) {
+                    if ($exportPart !== "" && $exportPart[0] === ".") { $hasDotPart = true; break; }
                 }
-                if ($inDotDir) { continue; }
+                if ($hasDotPart) { continue; }
                 $zip->addFile($file->getPathname(), "_data/" . str_replace(DIRECTORY_SEPARATOR, "/", $relativePath));
             }
         }

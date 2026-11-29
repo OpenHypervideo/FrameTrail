@@ -28,6 +28,494 @@ function ftResourceIndexRead($file) {
 }
 
 /**
+ * I add a resource to the resource index and return its new id.
+ *
+ * @param array $newResource
+ * @return int
+ */
+function ftResourceIndexAdd($newResource) {
+    global $conf;
+
+    $file = new sharedFile($conf["dir"]["data"]."/resources/_index.json");
+    $res = ftResourceIndexRead($file);
+    $res->{"resources-increment"}++;
+    $res->resources->{$res->{"resources-increment"}} = $newResource;
+    $file->writeClose(json_encode($res, $conf["settings"]["json_flags"]));
+
+    return $res->{"resources-increment"};
+}
+
+/**
+ * The name a resource's file starts with: the user, the second, the sanitised
+ * name ("file" where sanitize() leaves nothing of it, as for a name in another
+ * script than Latin), 90 characters at most. ftFreeResourceName() makes a file
+ * name of it that nothing has yet.
+ *
+ * @param string $name   the resource's name
+ * @param int    $time
+ * @param bool   $thumb  the name of its thumbnail
+ * @return string
+ */
+function ftResourceBaseName($name, $time, $thumb = false) {
+    $safeName = sanitize($name);
+    if ($safeName === "") {
+        $safeName = "file";
+    }
+    return substr($_SESSION["ohv"]["user"]["id"]."_".$time."_".($thumb ? "thumb_" : "").$safeName, 0, 90);
+}
+
+/**
+ * I say whether CSS (a <style> element or a style attribute of an SVG) keeps
+ * to the drawing: it loads nothing from elsewhere (@import, url() to anything
+ * but a part of the drawing itself or an embedded picture or font) and uses
+ * none of the old ways to run script from a stylesheet. Escapes are refused
+ * altogether: "\75rl(" is url( to a browser.
+ *
+ * @param string $css
+ * @return bool
+ */
+function ftSvgCssIsSafe($css) {
+    $css = strtolower((string)$css);
+
+    if (strpos($css, "\\") !== false) {
+        return false;
+    }
+    foreach (array("@import", "expression(", "javascript:", "vbscript:", "-moz-binding", "image-set(", "src(") as $needle) {
+        if (strpos($css, $needle) !== false) {
+            return false;
+        }
+    }
+    // Internet Explorer's "behavior: url(…)", not scroll-behavior
+    if (preg_match('/(^|[^a-z-])behavior\s*:/', $css)) {
+        return false;
+    }
+
+    preg_match_all('/url\(\s*[\'"]?\s*([^)\'"]*)/', $css, $targets);
+    foreach ($targets[1] as $target) {
+        if (strncmp($target, "#", 1) === 0) {
+            continue;
+        }
+        if (!preg_match('#^data:(image/(png|jpe?g|gif|webp|avif)|font/[a-z0-9.+-]+|application/(x-)?font-[a-z0-9.+-]+|application/vnd\.ms-fontobject)[;,]#', $target)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * I say whether the entities an SVG declares are all plain text: a name and a
+ * quoted value of at most 200 characters without "&", "%" or "<", so that none
+ * is read from elsewhere (SYSTEM, PUBLIC), none is a parameter entity and none
+ * contains another (which is how a few lines of entities become gigabytes). At
+ * most 50 of them.
+ *
+ * @param string $source
+ * @return bool
+ */
+function ftSvgEntitiesArePlain($source) {
+
+    if (!preg_match_all('/<!ENTITY\b([^>]*)>/', (string)$source, $declarations) || count($declarations[1]) > 50) {
+        return false;
+    }
+
+    foreach ($declarations[1] as $declaration) {
+        if (!preg_match('/^\s+[A-Za-z_][\w.-]*\s+(["\'])([^"\'&%<]{0,200})\1\s*$/', $declaration)) {
+            return false;
+        }
+    }
+
+    return true;
+
+}
+
+/**
+ * I return an uploaded SVG without anything that is not drawing, or null for a
+ * file that is no SVG.
+ *
+ * An SVG is a document: opened by itself it runs the script it carries, in the
+ * origin of this instance, with the session of whoever opens it. Removed are
+ * <script>, <foreignObject> (HTML inside the drawing), <iframe>, <embed>,
+ * <object>, every element of the HTML namespace, every event attribute (on…),
+ * links to anything but a part of the drawing itself (href="#id"), an embedded
+ * picture (data:image/…) or, for <image> and <a>, an http(s) address, anything
+ * naming "javascript:", stylesheets that load from elsewhere, animations of a
+ * link or an event attribute, processing instructions (<?xml-stylesheet?>) and
+ * the document type with its entities. Gradients, <use href="#id">, <style>
+ * and embedded pictures stay.
+ *
+ * Read without network access. Entities are not expanded, with one exception:
+ * Illustrator writes the namespaces of its files as entities (xmlns="&ns_svg;"),
+ * and such a file is no SVG until they are filled in. So entities are expanded
+ * when every one the file declares is a short piece of plain text
+ * (ftSvgEntitiesArePlain()): none that is read from a file or an address, none
+ * that contains another. Needs PHP's DOM extension; without it no SVG is
+ * accepted.
+ *
+ * @param string $source
+ * @return string|null
+ */
+function ftSanitizeSvg($source) {
+
+    if (!class_exists("DOMDocument") || !is_string($source) || trim($source) === "") {
+        return null;
+    }
+
+    $expand = strpos($source, "<!ENTITY") !== false && ftSvgEntitiesArePlain($source);
+
+    $document = new DOMDocument();
+    $previous = libxml_use_internal_errors(true);
+    if ($expand) {
+        // Nothing is read from outside the file while it is parsed, whatever it declares.
+        libxml_set_external_entity_loader(function () { return null; });
+    }
+    try {
+        $loaded = $document->loadXML($source, $expand ? (LIBXML_NONET | LIBXML_NOENT) : LIBXML_NONET);
+    } catch (\Throwable $e) {
+        $loaded = false;
+    }
+    if ($expand) {
+        libxml_set_external_entity_loader(null);
+    }
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+
+    $root = $loaded ? $document->documentElement : null;
+    if (!$root || $root->localName !== "svg" || $root->namespaceURI !== "http://www.w3.org/2000/svg") {
+        return null;
+    }
+
+    $activeElements = array("script", "foreignobject", "iframe", "embed", "object", "handler", "listener");
+    $animations     = array("set", "animate", "animatetransform", "animatemotion", "animatecolor");
+    $linkTakers     = array("image", "feimage", "a");
+
+    $remove = array();
+
+    $walk = function ($node) use (&$walk, &$remove, $activeElements, $animations, $linkTakers) {
+
+        foreach (iterator_to_array($node->childNodes) as $child) {
+
+            if (in_array($child->nodeType, array(XML_PI_NODE, XML_ENTITY_REF_NODE, XML_DOCUMENT_TYPE_NODE), true)) {
+                $remove[] = $child;
+                continue;
+            }
+            if ($child->nodeType !== XML_ELEMENT_NODE) {
+                continue;
+            }
+
+            $element = strtolower((string)$child->localName);
+
+            if (in_array($element, $activeElements, true)
+                || $child->namespaceURI === "http://www.w3.org/1999/xhtml"
+                || ($element === "style" && !ftSvgCssIsSafe($child->textContent))) {
+                $remove[] = $child;
+                continue;
+            }
+            if (in_array($element, $animations, true)) {
+                $animated = strtolower(trim((string)$child->getAttribute("attributeName")));
+                if (strncmp($animated, "on", 2) === 0 || preg_match('/(^|:)(href|src)$/', $animated)) {
+                    $remove[] = $child;
+                    continue;
+                }
+            }
+
+            foreach (iterator_to_array($child->attributes) as $attribute) {
+
+                $name  = strtolower((string)$attribute->localName);
+                $value = (string)$attribute->value;
+                // As a browser reads a URL: without the white space and control characters inside it.
+                $compact = strtolower(preg_replace('/[\x00-\x20]+/', "", $value));
+                $drop = false;
+
+                if (strncmp($name, "on", 2) === 0 || ($name === "base" && $attribute->prefix === "xml")) {
+                    $drop = true;
+                } elseif ($name === "href" || $name === "src") {
+                    $drop = !(strncmp($compact, "#", 1) === 0
+                           || preg_match('#^data:image/(png|jpe?g|gif|webp|avif);base64,#', $compact)
+                           || (in_array($element, $linkTakers, true) && preg_match('#^https?://#', $compact)));
+                } elseif ($name === "style") {
+                    $drop = !ftSvgCssIsSafe($value);
+                } elseif (strpos($compact, "javascript:") !== false || strpos($compact, "vbscript:") !== false || strpos($compact, "data:text/html") !== false) {
+                    $drop = true;
+                } elseif (strpos($compact, "url(") !== false || strpos($compact, "\\") !== false) {
+                    // fill="url(#gradient)" is the drawing's own; anything else is loaded from somewhere.
+                    $drop = (strpos($compact, "\\") !== false && strpos($compact, "(") !== false)
+                         || preg_match('/url\((?![\'"]?#)/', $compact) === 1;
+                }
+
+                if ($drop) {
+                    $child->removeAttributeNode($attribute);
+                }
+
+            }
+
+            $walk($child);
+
+        }
+
+    };
+
+    $walk($document);
+
+    foreach ($remove as $node) {
+        if ($node->parentNode) {
+            $node->parentNode->removeChild($node);
+        }
+    }
+
+    $clean = $document->saveXML();
+
+    return (is_string($clean) && $clean !== "") ? $clean : null;
+
+}
+
+/**
+ * I store a media file in resources/, as every way a file comes in does: an
+ * upload (fileUpload), and a file this server downloaded itself
+ * (fileDownloadFromUrl, fileImportFromUrl in import.php).
+ *
+ * What the file is, is decided by its content (ftSniffMedia()), not by what the
+ * client says: the MIME type a browser sends is a guess from the file's name,
+ * and "application/octet-stream" for a file it knows nothing about.
+ *
+ * - image: stored under the extension of its format; JPEG and PNG are resized
+ *   and compressed (GD), an SVG is stored without script (ftSanitizeSvg());
+ * - pdf: must be one;
+ * - audio: an MP3 is stored as it is, anything else is transcoded to MP3;
+ * - video: an MP4 is stored as it is, anything else is transcoded to MP4; a
+ *   scrub sprite is made beside it.
+ *
+ * Transcoding needs FFmpeg (code 6 without it). File names are reserved with
+ * ftFreeResourceName(), so two files never get the same one.
+ *
+ * Options:
+ *   name      the resource's name, which the file is named after ($originalName)
+ *   time      the second the resource is made (now)
+ *   uploaded  true for an entry of $_FILES: checked with is_uploaded_file() and
+ *             moved with move_uploaded_file(). Any other file is renamed into
+ *             place, or copied; what is left of it is the caller's to delete.
+ *   thumb     false: no thumbnail is made here (the client sends its own)
+ *   formats   the formats of ftSniffMedia() that are taken (null: all)
+ *
+ * @param string|null $type  "image" | "pdf" | "audio" | "video": what the file
+ *                           is said to be. Refused when its content is
+ *                           something else. null: whatever its content says.
+ * @param string $tmpPath
+ * @param string $originalName  the file's own name; its extension counts only
+ *                              where the content can be sound or video
+ * @param array  $options
+ * @return array  { src, type, thumb (a file name, or null) }, or
+ *                { error: { status, code, string } } with fileUpload's codes
+ *                3, 4, 6 and 9
+ */
+function ftStoreMedia($type, $tmpPath, $originalName, $options = array()) {
+    global $conf;
+
+    $options = array_merge(array(
+        "name"     => $originalName,
+        "time"     => time(),
+        "uploaded" => false,
+        "thumb"    => true,
+        "formats"  => null
+    ), $options);
+
+    $fail = function ($code, $string) {
+        return array("error" => array("status" => "fail", "code" => $code, "string" => $string));
+    };
+
+    if (!is_string($tmpPath) || !is_file($tmpPath) || ($options["uploaded"] && !is_uploaded_file($tmpPath))) {
+        return $fail(4, "No file to store");
+    }
+
+    $sniffed   = ftSniffMedia($tmpPath);
+    $extension = strtolower(pathinfo((string)$originalName, PATHINFO_EXTENSION));
+
+    if ($type === null) {
+        if ($sniffed === null) {
+            return $fail(9, "The file is not an image, a video, a sound or a PDF this server can store.");
+        }
+        $type = $sniffed["type"];
+        // A container for sound as well as video: its name can say which.
+        if (count($sniffed["kinds"]) > 1) {
+            if (in_array($extension, array("mp3", "m4a", "m4b", "aac", "wav", "oga", "ogg", "opus", "weba", "flac"), true)) {
+                $type = "audio";
+            } elseif (in_array($extension, array("mp4", "m4v", "mov", "webm", "mkv", "ogv"), true)) {
+                $type = "video";
+            }
+        }
+    } elseif ($sniffed !== null && !in_array($type, $sniffed["kinds"], true)) {
+        return $fail(9, "The file is not what it was sent as (" . $type . "): its content is " . $sniffed["mime"] . ".");
+    }
+
+    if (is_array($options["formats"]) && ($sniffed === null || !in_array($sniffed["format"], $options["formats"], true))) {
+        return $fail(9, "Unsupported file type" . ($sniffed !== null ? ": " . $sniffed["mime"] : ""));
+    }
+
+    $resources = $conf["dir"]["data"]."/resources/";
+
+    // The file itself, moved to its place.
+    $place = function ($finalPath) use ($tmpPath, $options) {
+        if ($options["uploaded"]) {
+            return move_uploaded_file($tmpPath, $finalPath);
+        }
+        if (!@rename($tmpPath, $finalPath)) {
+            if (!@copy($tmpPath, $finalPath)) {
+                return false;
+            }
+            @unlink($tmpPath);
+        }
+        // A temporary file is readable by its owner only; an upload gets these rights from PHP.
+        @chmod($finalPath, 0666 & ~umask());
+        return true;
+    };
+
+    // A reserved name whose file was not written after all.
+    $release = function ($filename) use ($resources) {
+        if ($filename !== null) {
+            @unlink($resources.$filename);
+        }
+        return null;
+    };
+
+    $thumbFilename = null;
+
+    switch ($type) {
+
+        case "image":
+            if ($sniffed === null || $sniffed["type"] !== "image") {
+                return $fail(9, "Unsupported image type");
+            }
+            $filename = ftFreeResourceName(ftResourceBaseName($options["name"], $options["time"]), $sniffed["ext"]);
+            if ($filename === null) {
+                return $fail(3, "Could not write to the resources folder");
+            }
+            $finalPath = $resources.$filename;
+
+            if ($sniffed["format"] === "svg") {
+                $svg = ftSanitizeSvg((string)file_get_contents($tmpPath));
+                if ($svg === null || file_put_contents($finalPath, $svg) === false) {
+                    $release($filename);
+                    return $fail(9, "The SVG file could not be read" . (class_exists("DOMDocument") ? "." : " (PHP's DOM extension is missing on this server)."));
+                }
+                break;
+            }
+
+            // Optimize source file if GD is available
+            if (extension_loaded('gd')) {
+                $optimizeResult = optimizeImage($tmpPath, $finalPath, 1920, 85);
+                if (isset($optimizeResult['error'])) {
+                    if (in_array($sniffed["format"], array("jpeg", "png"), true)) {
+                        error_log('FrameTrail: Image optimization failed: '.$optimizeResult['error'].', saving original');
+                    }
+                    if (!$place($finalPath)) {
+                        $release($filename);
+                        return $fail(3, "Could not write to the resources folder");
+                    }
+                }
+                // Generate server-side thumbnail as fallback only when client provided none
+                if ($options["thumb"]) {
+                    $thumbFilename = ftFreeResourceName(ftResourceBaseName($options["name"], $options["time"], true), "png");
+                    if ($thumbFilename !== null) {
+                        $thumbResult = generateThumbnail($finalPath, $resources.$thumbFilename);
+                        if (isset($thumbResult['error'])) {
+                            $thumbFilename = $release($thumbFilename);
+                        }
+                    }
+                }
+            } elseif (!$place($finalPath)) {
+                $release($filename);
+                return $fail(3, "Could not write to the resources folder");
+            }
+        break;
+
+        case "pdf":
+            if ($sniffed === null || $sniffed["format"] !== "pdf") {
+                return $fail(9, "Not a PDF file");
+            }
+            // Always .pdf: the extension decides how the web server treats the
+            // file, and the client's file name is not ours to trust.
+            $filename = ftFreeResourceName(ftResourceBaseName($options["name"], $options["time"]), "pdf");
+            if ($filename === null || !$place($resources.$filename)) {
+                $release($filename);
+                return $fail(3, "Could not write to the resources folder");
+            }
+        break;
+
+        case "audio":
+            $filename = ftFreeResourceName(ftResourceBaseName($options["name"], $options["time"]), "mp3");
+            if ($filename === null) {
+                return $fail(3, "Could not write to the resources folder");
+            }
+            $finalPath = $resources.$filename;
+
+            // By what the file is, not by the MIME type it was sent with: an MP3 sent as application/octet-stream is an MP3.
+            if ($sniffed === null || $sniffed["format"] !== "mp3") {
+                if (!detectFFmpegPath()) {
+                    $release($filename);
+                    return $fail(6, "Wrong audio file format. Only MP3 is supported. FFmpeg is not available on this server for transcoding other formats.");
+                }
+                $transcodeResult = transcodeAudioToMP3($tmpPath, $finalPath, 192);
+                if (isset($transcodeResult['error'])) {
+                    $release($filename);
+                    return $fail(6, "Audio transcoding failed: ".$transcodeResult['error']);
+                }
+                error_log('FrameTrail: Audio transcoded to MP3');
+            } elseif (!$place($finalPath)) {
+                $release($filename);
+                return $fail(3, "Could not write to the resources folder");
+            }
+        break;
+
+        case "video":
+            $filename = ftFreeResourceName(ftResourceBaseName($options["name"], $options["time"]), "mp4");
+            if ($filename === null) {
+                return $fail(3, "Could not write to the resources folder");
+            }
+            $finalPath = $resources.$filename;
+
+            if ($sniffed === null || $sniffed["format"] !== "mp4") {
+                if (!detectFFmpegPath()) {
+                    $release($filename);
+                    return $fail(6, "Wrong video file format. Only MP4 is supported. FFmpeg is not available on this server for transcoding other formats.");
+                }
+                $transcodeResult = transcodeVideoToMP4($tmpPath, $finalPath, 1920);
+                if (isset($transcodeResult['error'])) {
+                    $release($filename);
+                    return $fail(6, "Video transcoding failed: ".$transcodeResult['error']);
+                }
+                error_log('FrameTrail: Video transcoded to MP4');
+            } elseif (!$place($finalPath)) {
+                $release($filename);
+                return $fail(3, "Could not write to the resources folder");
+            }
+
+            // Generate server-side video thumbnail only when client did not provide one
+            // (client cannot generate thumbnails for non-MP4 formats that required transcoding)
+            if ($options["thumb"] && detectFFmpegPath()) {
+                $thumbFilename = ftFreeResourceName(ftResourceBaseName($options["name"], $options["time"], true), "png");
+                if ($thumbFilename !== null) {
+                    $thumbResult = generateVideoThumbnail($finalPath, $resources.$thumbFilename);
+                    if (isset($thumbResult['error'])) {
+                        $thumbFilename = $release($thumbFilename);
+                    } else {
+                        error_log('FrameTrail: Video thumbnail generated: '.$thumbFilename);
+                    }
+                }
+            }
+
+            // Generate scrub preview sprite (silently skipped when FFmpeg is unavailable)
+            generateScrubSprite($finalPath);
+        break;
+
+        default:
+            return $fail(9, "Type was not correct");
+
+    }
+
+    return array("src" => $filename, "type" => $type, "thumb" => $thumbFilename);
+}
+
+/**
  * @param $type
  * @param $name
  * @param $description
@@ -47,9 +535,9 @@ function ftResourceIndexRead($file) {
  *     6       =   failed. File format not supported (FFmpeg unavailable for transcoding).
  *     7       =   failed. Type "map" was expected but $lat or $lon aren't numbers.
  *     8       =   failed. $type or $name have not been transferred.
- *     9       =   failed. $type was wrong or file type not recognized.
+ *     9       =   failed. $type was wrong, the file type was not recognized, or the file's content is not what it was sent as.
  *     10      =   failed. File size too big.
- *     11      =   failed. Type "url" was expected but url is empty.
+ *     11      =   failed. Type "url" was expected but url is empty, or no http(s) address.
  *     20      =   failed. Uploads not allowed in config.
  */
 function fileUpload($type, $name, $description="", $attributes, $files, $lat, $lon, $boundingBox) {
@@ -89,10 +577,17 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
         } elseif (strpos($uploadedMime, 'audio/') === 0 || preg_match('/\.(mp3|wav|ogg|m4a|aac)$/', $uploadedName)) {
             $type = 'audio';
         } else {
-            $return["status"] = "fail";
-            $return["code"] = 9;
-            $return["string"] = "Unsupported file type: " . $uploadedMime;
-            return $return;
+            // Neither its MIME type nor its name says what the file is (sent as
+            // application/octet-stream, without an extension that is known):
+            // its content does, or nothing.
+            $uploadedKind = ftSniffMedia($files["file"]["tmp_name"]);
+            if ($uploadedKind === null) {
+                $return["status"] = "fail";
+                $return["code"] = 9;
+                $return["string"] = "Unsupported file type: " . $uploadedMime;
+                return $return;
+            }
+            $type = $uploadedKind["type"];
         }
     }
 
@@ -119,10 +614,12 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
         case "url":
             $urlAttr = json_decode($attributes, true);
             // A URL resource points somewhere else, never at a file here: src
-            // must carry a scheme (the client always adds one), and a thumb that
-            // is not a URL is dropped. fileDelete() unlinks src and thumb, so a
-            // bare name — or "../config.json" — would otherwise be deleted.
-            if (!is_string($urlAttr["src"]) || !preg_match('#^[a-z][a-z0-9+.-]*://#i', $urlAttr["src"])) {
+            // must be an http(s) address (the client always adds the scheme),
+            // and a thumb that is not a URL is dropped. fileDelete() unlinks src
+            // and thumb, so a bare name — or "../config.json" — would otherwise
+            // be deleted. Any other scheme is refused: src ends up in links and
+            // frames, where "javascript:" is code.
+            if (!is_string($urlAttr["src"]) || !preg_match('#^https?://[^\s/]#i', $urlAttr["src"])) {
                 $return["status"] = "fail";
                 $return["code"] = 11;
                 $return["string"] = "Empty field: URL.";
@@ -161,136 +658,15 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
         break;
 
         case "image":
-            $uploadedFile = !empty($files["file"]) ? $files["file"] : null;
-            if (!$uploadedFile || !$uploadedFile["size"]) {
-                $return["status"] = "fail";
-                $return["code"] = 4;
-                $return["string"] = "No image file to upload";
-                return $return;
-            }
-
-            $sizeValidation = validateFileSize($uploadedFile["size"]);
-            if (!$sizeValidation['valid']) {
-                $return["status"] = "fail";
-                $return["code"] = 10;
-                $return["string"] = $sizeValidation['error'];
-                return $return;
-            }
-
-            $filetype = imageUploadExtension($uploadedFile);
-            if ($filetype === null) {
-                $return["status"] = "fail";
-                $return["code"] = 9;
-                $return["string"] = "Unsupported image type";
-                return $return;
-            }
-            $filename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_".sanitize($name), 0, 90).".".$filetype;
-            $finalPath = $conf["dir"]["data"]."/resources/".$filename;
-            $tempPath = $uploadedFile["tmp_name"];
-
-            // Optimize source file if GD is available
-            if (extension_loaded('gd')) {
-                $optimizeResult = optimizeImage($tempPath, $finalPath, 1920, 85);
-                if (isset($optimizeResult['error'])) {
-                    error_log('FrameTrail: Image optimization failed: '.$optimizeResult['error'].', saving original');
-                    move_uploaded_file($tempPath, $finalPath);
-                }
-                // Generate server-side thumbnail as fallback only when client provided none
-                if (empty($_REQUEST["thumb"])) {
-                    $thumbFilename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_thumb_".sanitize($name), 0, 90).".png";
-                    $thumbResult = generateThumbnail($finalPath, $conf["dir"]["data"]."/resources/".$thumbFilename);
-                    if (!isset($thumbResult['error'])) {
-                        $newResource["thumb"] = $thumbFilename;
-                    }
-                }
-            } else {
-                move_uploaded_file($tempPath, $finalPath);
-            }
-
-            $newResource["src"] = $filename;
-            $newResource["type"] = "image";
-            $newResource["attributes"] = new stdClass();
-        break;
-
         case "pdf":
-            $uploadedFile = !empty($files["file"]) ? $files["file"] : null;
-            if (!$uploadedFile || !$uploadedFile["size"]) {
-                $return["status"] = "fail";
-                $return["code"] = 4;
-                $return["string"] = "No PDF file to upload";
-                return $return;
-            }
-
-            $sizeValidation = validateFileSize($uploadedFile["size"]);
-            if (!$sizeValidation['valid']) {
-                $return["status"] = "fail";
-                $return["code"] = 10;
-                $return["string"] = $sizeValidation['error'];
-                return $return;
-            }
-
-            // Always .pdf: the extension decides how the web server treats the
-            // file, and the client's file name is not ours to trust.
-            $filename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_".sanitize($name), 0, 90).".pdf";
-            move_uploaded_file($uploadedFile["tmp_name"], $conf["dir"]["data"]."/resources/".$filename);
-            $newResource["src"] = $filename;
-            $newResource["type"] = "pdf";
-            $newResource["attributes"] = new stdClass();
-        break;
-
         case "audio":
-            $uploadedFile = !empty($files["file"]) ? $files["file"] : null;
-            if (!$uploadedFile || !$uploadedFile["size"]) {
-                $return["status"] = "fail";
-                $return["code"] = 4;
-                $return["string"] = "No audio file to upload";
-                return $return;
-            }
-
-            $sizeValidation = validateFileSize($uploadedFile["size"]);
-            if (!$sizeValidation['valid']) {
-                $return["status"] = "fail";
-                $return["code"] = 10;
-                $return["string"] = $sizeValidation['error'];
-                return $return;
-            }
-
-            $filename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_".sanitize($name), 0, 90).".mp3";
-            $finalPath = $conf["dir"]["data"]."/resources/".$filename;
-            $uploadedMime = $uploadedFile["type"];
-            $needsTranscoding = !in_array($uploadedMime, ["audio/mp3", "audio/mpeg"]);
-
-            if ($needsTranscoding) {
-                $ffmpegPath = detectFFmpegPath();
-                if (!$ffmpegPath) {
-                    $return["status"] = "fail";
-                    $return["code"] = 6;
-                    $return["string"] = "Wrong audio file format. Only MP3 is supported. FFmpeg is not available on this server for transcoding other formats.";
-                    return $return;
-                }
-                $transcodeResult = transcodeAudioToMP3($uploadedFile["tmp_name"], $finalPath, 192);
-                if (isset($transcodeResult['error'])) {
-                    $return["status"] = "fail";
-                    $return["code"] = 6;
-                    $return["string"] = "Audio transcoding failed: ".$transcodeResult['error'];
-                    return $return;
-                }
-                error_log('FrameTrail: Audio transcoded to MP3');
-            } else {
-                move_uploaded_file($uploadedFile["tmp_name"], $finalPath);
-            }
-
-            $newResource["src"] = $filename;
-            $newResource["type"] = "audio";
-            $newResource["attributes"] = new stdClass();
-        break;
-
         case "video":
             $uploadedFile = !empty($files["file"]) ? $files["file"] : null;
             if (!$uploadedFile || !$uploadedFile["size"]) {
+                $missing = array("image" => "No image file to upload", "pdf" => "No PDF file to upload", "audio" => "No audio file to upload", "video" => "No video file to upload");
                 $return["status"] = "fail";
-                $return["code"] = 5;
-                $return["string"] = "No video file to upload";
+                $return["code"] = ($type === "video") ? 5 : 4;
+                $return["string"] = $missing[$type];
                 return $return;
             }
 
@@ -302,49 +678,24 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
                 return $return;
             }
 
-            $filename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_".sanitize($name), 0, 90);
-            $finalPath = $conf["dir"]["data"]."/resources/".$filename.".mp4";
-            $uploadedMime = $uploadedFile["type"];
-            $needsTranscoding = !in_array($uploadedMime, ["video/mp4", "video/mpeg4"]);
-
-            if ($needsTranscoding) {
-                $ffmpegPath = detectFFmpegPath();
-                if (!$ffmpegPath) {
-                    $return["status"] = "fail";
-                    $return["code"] = 6;
-                    $return["string"] = "Wrong video file format. Only MP4 is supported. FFmpeg is not available on this server for transcoding other formats.";
-                    return $return;
-                }
-                $transcodeResult = transcodeVideoToMP4($uploadedFile["tmp_name"], $finalPath, 1920);
-                if (isset($transcodeResult['error'])) {
-                    $return["status"] = "fail";
-                    $return["code"] = 6;
-                    $return["string"] = "Video transcoding failed: ".$transcodeResult['error'];
-                    return $return;
-                }
-                error_log('FrameTrail: Video transcoded to MP4');
-            } else {
-                move_uploaded_file($uploadedFile["tmp_name"], $finalPath);
+            // Stored by what the file is (ftStoreMedia()); a thumbnail is made
+            // on the server only when the client sends none.
+            $stored = ftStoreMedia($type, $uploadedFile["tmp_name"], $uploadedFile["name"], array(
+                "name"     => $name,
+                "time"     => $cTime,
+                "uploaded" => true,
+                "thumb"    => empty($_REQUEST["thumb"])
+            ));
+            if (isset($stored["error"])) {
+                return $stored["error"];
             }
 
-            // Generate server-side video thumbnail only when client did not provide one
-            // (client cannot generate thumbnails for non-MP4 formats that required transcoding)
-            if (empty($_REQUEST["thumb"])) {
-                $thumbFilename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_thumb_".sanitize($name), 0, 90).".png";
-                $thumbPath = $conf["dir"]["data"]."/resources/".$thumbFilename;
-                $thumbResult = generateVideoThumbnail($finalPath, $thumbPath);
-                if (!isset($thumbResult['error'])) {
-                    $newResource["thumb"] = $thumbFilename;
-                    error_log('FrameTrail: Video thumbnail generated: '.$thumbFilename);
-                }
-            }
-
-            // Generate scrub preview sprite (silently skipped when FFmpeg is unavailable)
-            generateScrubSprite($finalPath);
-
-            $newResource["src"] = $filename.".mp4";
-            $newResource["type"] = "video";
+            $newResource["src"] = $stored["src"];
+            $newResource["type"] = $type;
             $newResource["attributes"] = new stdClass();
+            if ($stored["thumb"] !== null) {
+                $newResource["thumb"] = $stored["thumb"];
+            }
         break;
 
         case "map":
@@ -383,24 +734,24 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
     if (!empty($_REQUEST["thumb"]) && in_array($type, ['image', 'pdf', 'audio', 'video'])) {
         $thumbData = preg_replace('/^data:image\/\w+;base64,/', '', $_REQUEST["thumb"]);
         $decodedThumb = base64_decode($thumbData);
-        if ($decodedThumb !== false && strlen($decodedThumb) > 0) {
-            $thumbFilename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_thumb_".sanitize($name), 0, 90).".png";
-            file_put_contents($conf["dir"]["data"]."/resources/".$thumbFilename, $decodedThumb);
-            $newResource["thumb"] = $thumbFilename;
+        // A picture as browsers make them from a canvas, and nothing else: the
+        // file is stored as it comes.
+        if ($decodedThumb !== false && preg_match('/^(\x89PNG\r\n\x1A\n|\xFF\xD8\xFF|GIF8[79]a|RIFF....WEBP)/s', $decodedThumb)) {
+            $thumbFilename = ftFreeResourceName(ftResourceBaseName($name, $cTime, true), "png");
+            if ($thumbFilename !== null) {
+                file_put_contents($conf["dir"]["data"]."/resources/".$thumbFilename, $decodedThumb);
+                $newResource["thumb"] = $thumbFilename;
+            }
         }
     }
 
-    $file = new sharedFile($conf["dir"]["data"]."/resources/_index.json");
-    $res = ftResourceIndexRead($file);
-    $res->{"resources-increment"}++;
-    $res->resources->{$res->{"resources-increment"}} = $newResource;
-    $file->writeClose(json_encode($res, $conf["settings"]["json_flags"]));
+    $newResourceID = ftResourceIndexAdd($newResource);
 
     $return["status"] = "success";
     $return["code"] = 0;
     $return["string"] = "File saved.";
     $return["response"]["resource"] = $newResource;
-    $return["response"]["resId"] = $res->{"resources-increment"};
+    $return["response"]["resId"] = $newResourceID;
     return $return;
 }
 
@@ -458,11 +809,38 @@ function fileUploadThumb($resourcesID,$thumb) {
     //echo $_REQUEST["thumb"];
     $data = base64_decode($thumb);
 
-    $filename = substr($_SESSION["ohv"]["user"]["id"]."_".$resource->created."_thumb_".sanitize($resource->name),0,90);
-    file_put_contents($conf["dir"]["data"]."/resources/".$filename.".png", $data);
+    // A file name of its own (the name used to be made of the resource's second
+    // and name alone, so two resources made in one second with one name shared
+    // their thumbnail), and the thumbnail it replaces is deleted when no other
+    // resource uses that file.
+    $thumbFilename = ftFreeResourceName(ftResourceBaseName(isset($resource->name) ? $resource->name : "", isset($resource->created) ? $resource->created : time(), true), "png");
+    if ($thumbFilename === null) {
+        $return["status"] = "fail";
+        $return["code"] = 3;
+        $return["string"] = "Could not write to the resources folder";
+        $file->close();
+        return $return;
+    }
+    file_put_contents($conf["dir"]["data"]."/resources/".$thumbFilename, $data);
 
-    $resource->thumb = $filename.".png";
+    $formerThumb = isset($resource->thumb) ? $resource->thumb : null;
+    $resource->thumb = $thumbFilename;
     $file->writeClose(json_encode($res, $conf["settings"]["json_flags"]));
+
+    $formerPath = is_string($formerThumb) ? ftResourceFilePath($formerThumb) : null;
+    if ($formerPath !== null) {
+        $stillUsed = false;
+        foreach ($res->resources as $other) {
+            if (($other instanceof stdClass)
+                && ((isset($other->thumb) && $other->thumb === $formerThumb) || (isset($other->src) && $other->src === $formerThumb))) {
+                $stillUsed = true;
+                break;
+            }
+        }
+        if (!$stillUsed) {
+            @unlink($formerPath);
+        }
+    }
     $return["status"] = "success";
     $return["code"] = 0;
     $return["string"] = "thumb saved";
@@ -705,7 +1083,7 @@ function fileGetByFilter($key,$condition,$values) {
  *
  * Returning Code:
  * 0       =   Success. URL info successfully retrieved
- * 1       =   failed.
+ * 1       =   failed: the user is not logged in, or the page could not be fetched (see resp["string"]).
  */
 /**
  * Download an image from a URL and save it as a local thumbnail.
@@ -749,16 +1127,18 @@ function downloadAndCacheThumbnail($imageUrl, $resourceName) {
         return ['error' => 'Image too small'];
     }
 
-    $cTime = time();
-    $userId = isset($_SESSION["ohv"]["user"]["id"]) ? $_SESSION["ohv"]["user"]["id"] : 'system';
-    $safeName = sanitize($resourceName);
-    $thumbFilename = substr($userId . "_" . $cTime . "_thumb_" . $safeName, 0, 90) . ".png";
+    $thumbFilename = ftFreeResourceName(ftResourceBaseName($resourceName, time(), true), "png");
+    if ($thumbFilename === null) {
+        unlink($tempPath);
+        return ['error' => 'Could not write to the resources folder'];
+    }
     $thumbPath = $conf["dir"]["data"] . "/resources/" . $thumbFilename;
 
     $result = generateThumbnail($tempPath, $thumbPath);
     unlink($tempPath);
 
     if (isset($result['error'])) {
+        @unlink($thumbPath);
         return ['error' => 'Thumbnail generation failed: ' . $result['error']];
     }
 
@@ -768,6 +1148,17 @@ function downloadAndCacheThumbnail($imageUrl, $resourceName) {
 
 
 function fileGetUrlInfo($url) {
+
+    // For signed-in users only (the dialog that adds a resource asks): this
+    // makes the server fetch an address somebody names. Without a login anyone
+    // could use the instance to make requests in its name.
+    if ($err = requireLogin()) return $err;
+
+    // The fetch can take seconds: let this session's other requests (the
+    // heartbeat, a save) go on meanwhile.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
 
     // One request for both the page and its framing headers, made only to a
     // public http(s) address (ftFetchPublicUrl() via OpenGraph::fetch).
@@ -1299,6 +1690,16 @@ function generateThumbnail($sourcePath, $thumbPath) {
 }
 
 /**
+ * How FFmpeg is told to read an uploaded file, before every -i: from the file
+ * and nothing else. A media file can name other sources (a playlist's
+ * segments, a "concat" script, an address to fetch), and FFmpeg follows them
+ * through its protocols: http, other files via "subfile" or "concat", pipes.
+ * With the whitelist it opens local files only; a playlist (HLS) is refused,
+ * as it needs more than that. -nostdin: it never waits for a key.
+ */
+define("FT_FFMPEG_INPUT", "-nostdin -protocol_whitelist file");
+
+/**
  * Generate video thumbnail using FFmpeg
  * Extracts a frame at 50% of video duration (like client-side generation)
  *
@@ -1315,7 +1716,7 @@ function generateVideoThumbnail($videoPath, $thumbPath) {
 
     // First, get video duration using ffprobe or ffmpeg
     $durationCommand = sprintf(
-        '%s -i %s 2>&1 | grep "Duration"',
+        '%s ' . FT_FFMPEG_INPUT . ' -i %s 2>&1 | grep "Duration"',
         escapeshellcmd($ffmpegPath),
         escapeshellarg($videoPath)
     );
@@ -1342,7 +1743,7 @@ function generateVideoThumbnail($videoPath, $thumbPath) {
     // -vf scale: scale to max 600px width, height auto (maintains aspect ratio)
     // Client-side draws video on canvas maintaining aspect ratio, no black bars
     $command = sprintf(
-        '%s -ss %f -i %s -vframes 1 -vf "scale=\'min(600,iw)\':-2" %s 2>&1',
+        '%s ' . FT_FFMPEG_INPUT . ' -ss %F -i %s -vframes 1 -vf "scale=\'min(600,iw)\':-2" -y %s 2>&1',
         escapeshellcmd($ffmpegPath),
         $timeOffset,
         escapeshellarg($videoPath),
@@ -1353,7 +1754,9 @@ function generateVideoThumbnail($videoPath, $thumbPath) {
 
     exec($command, $output, $returnCode);
 
-    if ($returnCode === 0 && file_exists($thumbPath)) {
+    // Not empty: the caller may have reserved the name with an empty file
+    clearstatcache(true, $thumbPath);
+    if ($returnCode === 0 && file_exists($thumbPath) && filesize($thumbPath) > 0) {
         error_log('FrameTrail: Video thumbnail generated successfully');
         return ['success' => true, 'path' => $thumbPath];
     } else {
@@ -1392,7 +1795,7 @@ function generateScrubSprite($videoPath) {
     }
 
     $durationCommand = sprintf(
-        '%s -i %s 2>&1 | grep "Duration"',
+        '%s ' . FT_FFMPEG_INPUT . ' -i %s 2>&1 | grep "Duration"',
         escapeshellcmd($ffmpegPath),
         escapeshellarg($videoPath)
     );
@@ -1411,7 +1814,7 @@ function generateScrubSprite($videoPath) {
     $spritePath = preg_replace('/\.[^.]+$/', '', $videoPath) . '_scrub.jpg';
 
     $command = sprintf(
-        '%s -y -i %s -vf "fps=%F,scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2,tile=5x5" -frames:v 1 -update 1 -q:v 5 %s 2>&1',
+        '%s ' . FT_FFMPEG_INPUT . ' -y -i %s -vf "fps=%F,scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2,tile=5x5" -frames:v 1 -update 1 -q:v 5 %s 2>&1',
         escapeshellcmd($ffmpegPath),
         escapeshellarg($videoPath),
         $fps,
@@ -1439,7 +1842,8 @@ function generateScrubSprite($videoPath) {
 function validateFileSize($fileSize) {
     $maxUploadSize = fileGetMaxUploadSize();
 
-    if ($fileSize > $maxUploadSize['maxuploadbytes']) {
+    // 0: PHP sets no limit (ftUploadLimitBytes())
+    if ($maxUploadSize['maxuploadbytes'] > 0 && $fileSize > $maxUploadSize['maxuploadbytes']) {
         return [
             'valid' => false,
             'error' => 'File size (' . formatBytes($fileSize) . ') exceeds maximum upload size (' . formatBytes($maxUploadSize['maxuploadbytes']) . ')'
@@ -1447,37 +1851,6 @@ function validateFileSize($fileSize) {
     }
 
     return ['valid' => true];
-}
-
-/**
- * The extension an uploaded image is stored under, or null to refuse it.
- *
- * Never the client's file name as such: the extension decides how the web
- * server treats the file once it sits in _data/resources/, and "x.php" sent as
- * image/png would otherwise be stored — and executed — as PHP. The name's
- * extension is kept when it is an image one, else the MIME type picks one.
- *
- * @param array $uploadedFile An entry of $_FILES
- * @return string|null
- */
-function imageUploadExtension($uploadedFile) {
-    $allowed = array("jpg", "jpeg", "png", "gif", "webp", "avif", "svg");
-    $byMime  = array(
-        "image/jpeg"    => "jpg",
-        "image/png"     => "png",
-        "image/gif"     => "gif",
-        "image/webp"    => "webp",
-        "image/avif"    => "avif",
-        "image/svg+xml" => "svg"
-    );
-
-    $ext = strtolower(pathinfo((string)$uploadedFile["name"], PATHINFO_EXTENSION));
-    if (in_array($ext, $allowed, true)) {
-        return $ext;
-    }
-
-    $mime = strtolower((string)$uploadedFile["type"]);
-    return isset($byMime[$mime]) ? $byMime[$mime] : null;
 }
 
 /**
@@ -1505,6 +1878,12 @@ function formatBytes($bytes, $precision = 2) {
  * @return string|null FFmpeg path if found, null otherwise
  */
 function detectFFmpegPath() {
+    // Asked several times per upload; looked for once per request
+    static $found = false;
+    if ($found !== false) {
+        return $found;
+    }
+
     // Try common paths where FFmpeg might be installed
     $paths = [
         '/usr/bin/ffmpeg',
@@ -1520,6 +1899,7 @@ function detectFFmpegPath() {
             // Verify it's actually FFmpeg by checking output
             if (stripos(implode(' ', $output), 'ffmpeg') !== false) {
                 error_log('FrameTrail: FFmpeg found at: ' . $path);
+                $found = $path;
                 return $path;
             }
         }
@@ -1528,6 +1908,7 @@ function detectFFmpegPath() {
     }
 
     error_log('FrameTrail: FFmpeg not found in common locations');
+    $found = null;
     return null;
 }
 
@@ -1559,7 +1940,7 @@ function transcodeVideoToMP4($sourcePath, $destPath, $maxWidth = 1920) {
     // -movflags +faststart: Enable streaming before complete download
     // -y: Overwrite output file if exists
     $command = sprintf(
-        '%s -i %s -c:v libx264 -crf %d -vf "scale=\'min(%d,iw)\':-2" -c:a aac -b:a 192k -movflags +faststart -y %s 2>&1',
+        '%s ' . FT_FFMPEG_INPUT . ' -i %s -c:v libx264 -crf %d -vf "scale=\'min(%d,iw)\':-2" -c:a aac -b:a 192k -movflags +faststart -y %s 2>&1',
         escapeshellcmd($ffmpegPath),
         escapeshellarg($sourcePath),
         $crf,
@@ -1571,7 +1952,8 @@ function transcodeVideoToMP4($sourcePath, $destPath, $maxWidth = 1920) {
 
     exec($command, $output, $returnCode);
 
-    if ($returnCode === 0 && file_exists($destPath)) {
+    clearstatcache(true, $destPath);
+    if ($returnCode === 0 && file_exists($destPath) && filesize($destPath) > 0) {
         $outputSize = filesize($destPath);
         $inputSize = filesize($sourcePath);
         error_log('FrameTrail: Video transcoding successful. Input: ' . formatBytes($inputSize) . ', Output: ' . formatBytes($outputSize));
@@ -1609,7 +1991,7 @@ function transcodeAudioToMP3($sourcePath, $destPath, $bitrate = 192) {
     // -b:a: Audio bitrate
     // -y: Overwrite output file if exists
     $command = sprintf(
-        '%s -i %s -c:a libmp3lame -b:a %dk -y %s 2>&1',
+        '%s ' . FT_FFMPEG_INPUT . ' -i %s -c:a libmp3lame -b:a %dk -y %s 2>&1',
         escapeshellcmd($ffmpegPath),
         escapeshellarg($sourcePath),
         $bitrate,
@@ -1620,7 +2002,8 @@ function transcodeAudioToMP3($sourcePath, $destPath, $bitrate = 192) {
 
     exec($command, $output, $returnCode);
 
-    if ($returnCode === 0 && file_exists($destPath)) {
+    clearstatcache(true, $destPath);
+    if ($returnCode === 0 && file_exists($destPath) && filesize($destPath) > 0) {
         $outputSize = filesize($destPath);
         $inputSize = filesize($sourcePath);
         error_log('FrameTrail: Audio transcoding successful. Input: ' . formatBytes($inputSize) . ', Output: ' . formatBytes($outputSize));
@@ -1674,7 +2057,7 @@ function fileDownloadFromUrl($url, $name, $licenseType, $licenseAttribution) {
     }
 
     // Validate scheme to prevent SSRF (the host, on every hop, is checked by
-    // ftFetchPublicUrl() below)
+    // ftFetchPublic() below)
     $parsed = parse_url($url);
     $scheme = strtolower($parsed['scheme'] ?? '');
     if (!$parsed || !in_array($scheme, ['http', 'https'])) {
@@ -1687,62 +2070,54 @@ function fileDownloadFromUrl($url, $name, $licenseType, $licenseAttribution) {
         return ["status" => "fail", "code" => 20, "string" => "User not allowed to upload files"];
     }
 
-    // Download image, abandoning it past the upload limit (0 means no limit).
-    $maxBytes = fileGetMaxUploadSize();
-    $maxBytes = ($maxBytes['maxuploadbytes'] > 0) ? $maxBytes['maxuploadbytes'] : PHP_INT_MAX;
-    $fetched = ftFetchPublicUrl($url, 30, $maxBytes);
-    $imageData = ($fetched !== null && $fetched['status'] === 200) ? $fetched['body'] : false;
-    unset($fetched);
-    if ($imageData === false || strlen($imageData) === 0) {
+    // Download the image into a temporary file, abandoning it past the upload
+    // limit (0 means no limit). Public addresses only, on every redirect hop.
+    $maxBytes = ftUploadLimitBytes();
+    $tempPath = tempnam(sys_get_temp_dir(), 'ft_ov_');
+    $fetched = ftFetchPublic($url, array(
+        "timeout"  => 30,
+        "maxBytes" => ($maxBytes > 0) ? $maxBytes : PHP_INT_MAX,
+        "sink"     => $tempPath
+    ));
+    if ($fetched["error"] === "tooLarge") {
+        @unlink($tempPath);
+        return ["status" => "fail", "code" => 10, "string" => "The image exceeds the maximum upload size (" . formatBytes($maxBytes) . ")"];
+    }
+    if ($fetched["error"] !== null || $fetched["status"] !== 200 || $fetched["bytes"] === 0) {
+        @unlink($tempPath);
         return ["status" => "fail", "code" => 4, "string" => "Could not download image from URL"];
     }
 
-    // Check against upload size limit
-    $sizeValidation = validateFileSize(strlen($imageData));
-    if (!$sizeValidation['valid']) {
-        return ["status" => "fail", "code" => 10, "string" => $sizeValidation['error']];
-    }
-
-    // Write to temp file and verify it's a valid image
-    $tempPath = tempnam(sys_get_temp_dir(), 'ft_ov_');
-    file_put_contents($tempPath, $imageData);
-    unset($imageData);
-
+    // Verify it's a valid image
     $imageInfo = @getimagesize($tempPath);
     if (!$imageInfo) {
         unlink($tempPath);
         return ["status" => "fail", "code" => 9, "string" => "Downloaded file is not a valid image"];
     }
 
-    $mimeToExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'jpg'];
-    $ext = $mimeToExt[$imageInfo['mime']] ?? null;
-    if (!$ext) {
-        unlink($tempPath);
-        return ["status" => "fail", "code" => 9, "string" => "Unsupported image type: " . $imageInfo['mime']];
-    }
-
+    // Stored like an uploaded image (ftStoreMedia(): resized to at most 1920px
+    // wide and compressed if GD is available, with a thumbnail), under the
+    // extension of what it is.
     $cTime = time();
-    $safeName = sanitize($name);
-    $filename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_".$safeName, 0, 90).".".$ext;
-    $finalPath = $conf["dir"]["data"]."/resources/".$filename;
-
-    // Optimize (resize to max 1920px wide, compress) if GD is available
-    if (extension_loaded('gd') && in_array($imageInfo['mime'], ['image/jpeg', 'image/png', 'image/gif'])) {
-        $result = optimizeImage($tempPath, $finalPath, 1920, 85);
-        if (isset($result['error'])) {
-            copy($tempPath, $finalPath);
+    $stored = ftStoreMedia("image", $tempPath, basename((string)parse_url($url, PHP_URL_PATH)), array(
+        "name"    => $name,
+        "time"    => $cTime,
+        "formats" => array("jpeg", "png", "gif", "webp")
+    ));
+    @unlink($tempPath);
+    if (isset($stored["error"])) {
+        if ($stored["error"]["code"] === 9) {
+            $stored["error"]["string"] = "Unsupported image type: " . $imageInfo['mime'];
         }
-    } else {
-        copy($tempPath, $finalPath);
+        return $stored["error"];
     }
-    unlink($tempPath);
 
     $newResource = [
         "name"       => $name,
         "creator"    => (string)$_SESSION["ohv"]["user"]["name"],
         "creatorId"  => (string)$_SESSION["ohv"]["user"]["id"],
         "created"    => (int)$cTime,
-        "src"        => $filename,
+        "src"        => $stored["src"],
         "type"       => "image",
         "attributes" => new stdClass(),
     ];
@@ -1753,30 +2128,19 @@ function fileDownloadFromUrl($url, $name, $licenseType, $licenseAttribution) {
     if ($licenseAttribution !== null && $licenseAttribution !== '') {
         $newResource["licenseAttribution"] = $licenseAttribution;
     }
-
-    // Generate thumbnail
-    if (extension_loaded('gd')) {
-        $thumbFilename = substr($_SESSION["ohv"]["user"]["id"]."_".$cTime."_thumb_".$safeName, 0, 90).".png";
-        $thumbResult = generateThumbnail($finalPath, $conf["dir"]["data"]."/resources/".$thumbFilename);
-        if (!isset($thumbResult['error'])) {
-            $newResource["thumb"] = $thumbFilename;
-        }
+    if ($stored["thumb"] !== null) {
+        $newResource["thumb"] = $stored["thumb"];
     }
 
     // Save to _index.json
-    $file = new sharedFile($conf["dir"]["data"]."/resources/_index.json");
-    $res = ftResourceIndexRead($file);
-    $res->{"resources-increment"}++;
-    $res->resources->{$res->{"resources-increment"}} = $newResource;
-    $file->writeClose(json_encode($res, $conf["settings"]["json_flags"]));
+    $newResourceID = ftResourceIndexAdd($newResource);
 
     return [
         "status"   => "success",
         "code"     => 0,
         "string"   => "Image downloaded and saved.",
-        "response" => ["resource" => $newResource, "resId" => $res->{"resources-increment"}],
+        "response" => ["resource" => $newResource, "resId" => $newResourceID],
     ];
 }
-
 
 ?>

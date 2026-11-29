@@ -54,6 +54,17 @@
 	</FilesMatch>
 </IfModule>
 ########################################################
+# Files in a data directory are what their type says: a
+# browser must not make a page or a script of an uploaded
+# file's content
+########################################################
+<IfModule mod_headers.c>
+	<IfModule mod_setenvif.c>
+		SetEnvIf Request_URI "/_data[^/]*/" ft_data_file
+		Header set X-Content-Type-Options "nosniff" env=ft_data_file
+	</IfModule>
+</IfModule>
+########################################################
 # Add Mime Types
 ########################################################
 AddType video/ogg .ogm

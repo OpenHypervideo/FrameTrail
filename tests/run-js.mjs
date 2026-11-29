@@ -2,7 +2,7 @@
  * FrameTrail's tests: the fixtures in tests/fixtures/ against the JSON Schemas
  * in schemas/ (with FrameTrailSchema), through FrameTrailSerializer and
  * FrameTrailLint, plus unit tests of FrameTrailSchema, FrameTrailSerializer,
- * FrameTrailHTMLFormat, FrameTrailLint, FrameTrailKeyframes, FrameTrailWebVTT,
+ * FrameTrailHTMLFormat, FrameTrailMarkup, FrameTrailImport, FrameTrailLint, FrameTrailKeyframes, FrameTrailWebVTT,
  * FrameTrailRingLayout, FrameTrailAreaOpening, FrameTrailQuiz and FrameTrailPairing, the pairing broker contract against the stub in
  * scripts/pairing-broker.mjs, and the storage adapters of a local folder and
  * a project file against an in-memory File System Access API.
@@ -38,6 +38,9 @@ const Keyframes  = require('../src/_shared/frametrail-core/serialization/FrameTr
 const RingLayout = require('../src/_shared/frametrail-core/layout/FrameTrailRingLayout.js');
 const AreaOpening = require('../src/_shared/frametrail-core/layout/FrameTrailAreaOpening.js');
 const HTMLFormat = require('../src/_shared/frametrail-core/serialization/FrameTrailHTMLFormat.js');
+const Markup     = require('../src/_shared/frametrail-core/markup/FrameTrailMarkup.js');
+const Import     = require('../src/_shared/frametrail-core/serialization/FrameTrailImport.js');
+const fflate     = require('../src/_lib/fflate/fflate.min.js');
 const Lint       = require('../src/_shared/frametrail-core/serialization/FrameTrailLint.js');
 const WebVTT     = require('../src/_shared/frametrail-core/serialization/FrameTrailWebVTT.js');
 const Pairing    = require('../src/_shared/frametrail-core/pairing/FrameTrailPairing.js');
@@ -3164,6 +3167,558 @@ describe('themes', () => {
             if (dark ? ground.l > 0.365 : ground.l < 0.835) { middle.push(name); }
         });
         assert.deepStrictEqual({ strong, middle }, { strong: [], middle: [] });
+    });
+
+});
+
+
+/* ---------------------------------------------------------------------- */
+/*  Markup                                                                */
+/* ---------------------------------------------------------------------- */
+
+describe('FrameTrailMarkup', () => {
+
+    test('text and attributes are escaped for where they go', () => {
+        assert.equal(Markup.escapeText('a < b & "c" > d'), 'a &lt; b &amp; "c" &gt; d');
+        assert.equal(Markup.escapeAttribute('"><img src=x onerror=1> \''), '&quot;&gt;&lt;img src=x onerror=1&gt; &#39;');
+        assert.equal(Markup.escapeText(null), '');
+        assert.equal(Markup.escapeText(5), '5');
+    });
+
+    test('class names that could leave the attribute are dropped', () => {
+        assert.equal(Markup.classTokens(['person', 'a"b', 'x y', '<i>', 'tag-2', 'ünï', '', null]), 'person tag-2 ünï');
+        assert.equal(Markup.classTokens('one  two "three'), 'one two');
+    });
+
+    test('safeURL lets http(s) and relative addresses pass, and what is listed', () => {
+        assert.equal(Markup.safeURL('https://example.org/a?b=1'), 'https://example.org/a?b=1');
+        assert.equal(Markup.safeURL('  //example.org/a '), '//example.org/a');
+        assert.equal(Markup.safeURL('1_2_file.mp4'), '1_2_file.mp4');
+        assert.equal(Markup.safeURL('1_2_file.mp4', { relative: false }), '');
+        assert.equal(Markup.safeURL('javascript:alert(1)'), '');
+        assert.equal(Markup.safeURL('JaVa\tScRiPt:alert(1)'), '');
+        assert.equal(Markup.safeURL(' \njavascript://%0aalert(1)'), '');
+        assert.equal(Markup.safeURL('data:text/html,<script>1</script>'), '');
+        assert.equal(Markup.safeURL('data:image/png;base64,AAAA'), '');
+        assert.equal(Markup.safeURL('data:image/png;base64,AAAA', { schemes: ['http', 'https', 'data:image'] }), 'data:image/png;base64,AAAA');
+        assert.equal(Markup.safeURL('data:text/html;base64,AAAA', { schemes: ['http', 'https', 'data:image'] }), '');
+        assert.equal(Markup.safeURL('blob:https://example.org/1'), '');
+        assert.equal(Markup.safeURL('blob:https://example.org/1', { schemes: ['http', 'https', 'blob'] }), 'blob:https://example.org/1');
+        assert.equal(Markup.safeURL('mailto:a@example.org', { schemes: ['mailto'] }), 'mailto:a@example.org');
+        assert.equal(Markup.safeURL(null), '');
+    });
+
+    test('isScriptURL names what would run script when followed', () => {
+        ['javascript:1', ' Java Script:1', 'vbscript:x', 'data:text/html,x', 'data:application/xhtml+xml,x'].forEach((url) => assert.equal(Markup.isScriptURL(url), true, url));
+        ['https://example.org', 'file.mp4', 'data:image/gif;base64,AA', 'mailto:a@example.org', '#javascript:1', 'a/javascript:1'].forEach((url) => assert.equal(Markup.isScriptURL(url), false, url));
+    });
+
+    test('a URL in CSS cannot end its string, its value or its attribute', () => {
+        const css = Markup.cssURL('https://example.org/a b\'c"d(e)f\\g\n<h>');
+        assert.equal(css, "url('https://example.org/a%20b%27c%22d%28e%29f%5Cg%0A%3Ch%3E')");
+        assert.equal(Markup.cssURL(''), 'none');
+    });
+
+    test('formatted text is not active', () => {
+        const html = '<h2 style="color: #fff; font-size: 20px">Title</h2><p class="a">Text with <strong>bold</strong>, <a href="https://example.org" target="_blank">a link</a>, <a href="page.html#x">another</a><br>and a picture <img src="x.png" alt="x">.</p><ul><li data-list="bullet">one</li></ul><table><tr><td>1</td></tr></table>';
+        assert.deepStrictEqual(Markup.activeHTML(html), []);
+        assert.deepStrictEqual(Markup.activeHTML('1 < 2 and 3 > 2 & so on'), []);
+        assert.deepStrictEqual(Markup.activeHTML(''), []);
+    });
+
+    test('every kind of active markup is found', () => {
+        const kinds = (html) => Markup.activeHTML(html).map((entry) => entry.kind).sort();
+        assert.deepStrictEqual(kinds('<script>alert(1)</script>'), ['script']);
+        assert.deepStrictEqual(kinds('<SCRIPT SRC=//x.example/a.js></SCRIPT>'), ['script']);
+        assert.deepStrictEqual(kinds('<img src=x onerror=alert(1)>'), ['handler']);
+        assert.deepStrictEqual(kinds('<p OnClick="x()">a</p>'), ['handler']);
+        assert.deepStrictEqual(kinds('<a href="java&#x09;script:alert(1)">x</a>'), ['scriptURL']);
+        assert.deepStrictEqual(kinds('<a href="data:text/html;base64,PHNjcmlwdD4=">x</a>'), ['scriptURL']);
+        assert.deepStrictEqual(kinds('<iframe src="https://example.org"></iframe>'), ['embed']);
+        assert.deepStrictEqual(kinds('<object data="x.swf"></object><embed src="x">'), ['embed', 'embed']);
+        assert.deepStrictEqual(kinds('<form action="https://example.org"><input name="a"><button>Go</button></form>'), ['form', 'form', 'form']);
+        assert.deepStrictEqual(kinds('<style>body { display: none }</style>'), ['style']);
+        assert.deepStrictEqual(kinds('<p style="background: url(https://example.org/x.png)">a</p>'), ['style']);
+        assert.deepStrictEqual(kinds('<meta http-equiv="refresh" content="0;url=https://example.org"><base href="//x/"><link rel="stylesheet" href="x.css">'), ['head', 'head', 'head']);
+        assert.deepStrictEqual(kinds('<svg><circle r="1"/></svg>'), ['unknown', 'unknown']);
+        assert.deepStrictEqual(kinds('<my-widget></my-widget>'), ['unknown']);
+        // a tag that is never closed is still seen
+        assert.deepStrictEqual(kinds('text <img src=x onerror=alert(1) '), ['handler']);
+        // text in a raw text element is not markup
+        assert.deepStrictEqual(kinds('<textarea><script>1</script></textarea>'), ['form']);
+    });
+
+    test('a line of HTML is cleaned by building it anew', () => {
+        assert.equal(
+            Markup.sanitizeInline('Photo by <a href="https://example.org/u?a=1&amp;b=2" onclick="x()" style="x">Ada</a>, <b>CC BY</b>'),
+            'Photo by <a href="https://example.org/u?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">Ada</a>, <b>CC BY</b>'
+        );
+        assert.equal(Markup.sanitizeInline('<a href="javascript:alert(1)">x</a>'), '<a>x</a>');
+        assert.equal(Markup.sanitizeInline('a<script>alert(1)</script>b<style>p{}</style>c'), 'abc');
+        assert.equal(Markup.sanitizeInline('<img src=x onerror=alert(1)>1 < 2 &amp; 3 &lt; 4'), '1 &lt; 2 &amp; 3 &lt; 4');
+        assert.equal(Markup.sanitizeInline('<b>bold <i>both</b> rest'), '<b>bold <i>both</i></b> rest');
+        assert.equal(Markup.sanitizeInline('<div><p>block</p></div><iframe src="x"></iframe>'), 'block');
+        assert.deepStrictEqual(Markup.activeHTML(Markup.sanitizeInline('<a href=" javascript:1" onmouseover=1>x</a><svg onload=1><form><input>')), []);
+    });
+
+});
+
+
+/* ---------------------------------------------------------------------- */
+/*  Import                                                                */
+/* ---------------------------------------------------------------------- */
+
+describe('FrameTrailImport', () => {
+
+    const IMPORT_FIXTURES = path.join(FIXTURES, 'import'),
+          PAGE     = fs.readFileSync(path.join(IMPORT_FIXTURES, 'page-pieces.html'), 'utf8'),
+          MANIFEST = fs.readFileSync(path.join(IMPORT_FIXTURES, 'manifest.json'), 'utf8'),
+          VTT      = fs.readFileSync(path.join(IMPORT_FIXTURES, 'transcript.vtt'), 'utf8'),
+          PAGE_URL = 'https://tv.example.org/media/EX-0001',
+          API_URL  = 'https://tv.example.org/api/v1/media/EX-0001',
+          VTT_URL  = API_URL + '/transcript.vtt';
+
+    const valid = (bundle) => assert.deepStrictEqual(validator.validate(bundle.bundle + '-bundle.schema.json', bundle), []);
+
+    // The files of a fixture data folder as a map of paths to text.
+    function folderTexts(name, prefix = '') {
+        const dir = path.join(FIXTURES, 'data', name), files = {};
+        (function walk(rel) {
+            fs.readdirSync(path.join(dir, rel)).forEach((entry) => {
+                const file = rel ? rel + '/' + entry : entry;
+                if (fs.statSync(path.join(dir, file)).isDirectory()) { walk(file); }
+                else { files[prefix + file] = fs.readFileSync(path.join(dir, file), 'utf8'); }
+            });
+        })('');
+        return files;
+    }
+
+    // A fetcher over a map of addresses, which notes what it was asked.
+    function fakeFetcher(answers) {
+        const log = [];
+        const fetcher = (url, options) => {
+            log.push(url + ' ' + options.accept);
+            const answer = answers[url];
+            if (answer === undefined) { return Promise.resolve({ status: 404, url, contentType: 'text/html', text: 'Not found' }); }
+            if (answer instanceof Error) { return Promise.reject(answer); }
+            return Promise.resolve({ status: 200, url, contentType: '', text: answer });
+        };
+        fetcher.log = log;
+        return fetcher;
+    }
+
+    const parliament = () => fakeFetcher({ [PAGE_URL]: PAGE, [API_URL]: MANIFEST, [VTT_URL]: VTT });
+
+    test('a bundle, a page in the portable format and the exports before it are recognised', () => {
+        const folder = Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'project' });
+        const json = Import.fromText('﻿' + JSON.stringify(folder));
+        assert.equal(json.kind, 'bundle');
+        assert.deepStrictEqual(json.bundle, folder);
+
+        const page = Import.fromText(HTMLFormat.write(folder.hypervideos['1'], { datapath: 'https://example.org/_data/', library: HTMLFormat.cdnLibrary('2.0.0') }));
+        assert.equal(page.kind, 'html');
+        assert.equal(page.datapath, 'https://example.org/_data/');
+        assert.deepStrictEqual(page.bundle.hypervideo, folder.hypervideos['1'].hypervideo);
+
+        const legacy = Import.fromText(fs.readFileSync(path.join(FIXTURES, 'html', 'legacy-export.html'), 'utf8'));
+        assert.equal(legacy.kind, 'legacy');
+        valid(legacy.bundle);
+
+        const old = Import.fromText(fs.readFileSync(path.join(FIXTURES, 'html', 'legacy-hypervideo.json'), 'utf8'));
+        assert.equal(old.kind, 'hypervideo');
+        valid(old.bundle);
+        assert.equal('dataPath' in old.bundle.hypervideo, false);
+
+        assert.equal(Import.fromText(fs.readFileSync(path.join(FIXTURES, 'data', 'all-types', 'hypervideos', '_index.json'), 'utf8')).kind, 'index');
+        assert.equal(Import.fromText('{"some":"json"}').kind, null);
+        assert.equal(Import.fromText('just text').kind, null);
+        assert.throws(() => Import.fromText('{ not json'), (error) => error.reason === 'invalidJSON');
+    });
+
+    test('several hypervideo blocks of one page become one project', () => {
+        const folder = Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'hypervideo', id: '1' }),
+              second = clone(folder);
+        second.hypervideo.meta.name = 'Second';
+        const block = (bundle) => '<script type="application/ld+json" data-frametrail="hypervideo" data-frametrail-format="1">' + HTMLFormat.blockJSON(bundle) + '</script>';
+        const found = Import.fromText('<!DOCTYPE html><html><body>' + block(folder) + block(second) + '</body></html>');
+        assert.equal(found.kind, 'html');
+        assert.equal(found.blocks, 2);
+        assert.equal(found.bundle.bundle, 'project');
+        assert.deepStrictEqual(Object.keys(found.bundle.hypervideos), ['1', '2']);
+        assert.equal(found.bundle.hypervideos['2'].hypervideo.meta.name, 'Second');
+        assert.deepStrictEqual(Object.keys(found.bundle.resources.resources), Object.keys(folder.resources));
+        valid(found.bundle);
+    });
+
+    test('the pieces of a hypervideo are found in a page without running it', () => {
+        const pieces = Import.readPieces(PAGE, PAGE_URL);
+        assert.equal(pieces.base, PAGE_URL);
+        assert.equal(pieces.annotations.length, 3);
+        assert.equal(pieces.annotations[0].body['frametrail:name'], 'Ada Example');
+        assert.deepStrictEqual(pieces.video, {
+            src: 'https://cdn.example.org/EX-0001_720.mp4', duration: 328, name: 'Speech on the budget',
+            description: 'A speech in the example parliament.', thumb: 'https://tv.example.org/img/EX-0001.jpg'
+        });
+        // a page read from a file says where it is from
+        assert.equal(Import.readPieces(PAGE).base, PAGE_URL);
+        assert.deepStrictEqual(Import.links(PAGE), [{ url: API_URL, kind: 'alternate', type: 'application/json' }]);
+        // the page as a whole is none of FrameTrail's formats
+        assert.equal(Import.fromText(PAGE, { url: PAGE_URL }).kind, 'page');
+    });
+
+    test('scripts that only look like data are passed over, and no more than a few are tried', () => {
+        const junk = '<script>var a = [{ target: 1, "body": x }]; var b = [{"target": "t", "body": "b", }]; var c = [ {"n": 1} ];</script>';
+        assert.deepStrictEqual(Import.readPieces('<html><head><title>T</title></head><body>' + junk + '</body></html>').annotations, []);
+        const many = '<script>' + '[{"target": broken ]'.repeat(Import.LIMITS.candidates + 5) + ' x = [{"target":"https://example.org/v.mp4#t=1,2","body":{"type":"TextualBody","value":"late"}}];</script>';
+        assert.deepStrictEqual(Import.readPieces(many).annotations, []);
+        // the video: a file the page declares, not the address of a player
+        const og = (type, url) => '<meta property="og:video" content="' + url + '"><meta property="og:video:type" content="' + type + '">';
+        assert.equal(Import.readPieces(og('text/html', 'https://www.youtube.com/embed/x'), 'https://example.org/').video, null);
+        assert.equal(Import.readPieces(og('video/mp4', '/files/a'), 'https://example.org/p/').video.src, 'https://example.org/files/a');
+        assert.equal(Import.readPieces('<video poster="p.jpg"><source src="a.webm" type="video/webm"><track src="en.vtt" srclang="en"></video>', 'https://example.org/p/').video.src, 'https://example.org/p/a.webm');
+        assert.deepStrictEqual(Import.readPieces('<video src="a.mp4"><track kind="subtitles" src="de.vtt" srclang="de"><track kind="chapters" src="c.vtt"></video>', 'https://example.org/').tracks, [{ url: 'https://example.org/de.vtt', language: 'de' }]);
+    });
+
+    test('an annotation from elsewhere is completed to one a file can hold', () => {
+        const pieces  = Import.readPieces(PAGE, PAGE_URL),
+              context = { creator: { id: 'guest_x', nickname: 'x' }, created: NOW, source: 'https://cdn.example.org/v.mp4', duration: 328 },
+              done    = Import.completeAnnotation(pieces.annotations[0], context);
+        assert.deepStrictEqual(validator.validate('annotation-file.schema.json', [done]), []);
+        assert.equal(done.target.type, 'Video');
+        assert.deepStrictEqual(done.target.selector, { conformsTo: 'http://www.w3.org/TR/media-frags/', type: 'FragmentSelector', value: 't=32.32,57.92' });
+        assert.equal(done.target.source, context.source);
+        assert.deepStrictEqual(done.creator, { nickname: 'x', type: 'Person', id: 'guest_x' });
+        assert.equal(done.created, new Date(NOW).toISOString());
+        assert.deepStrictEqual(done['frametrail:tags'], ['person', 'memberOfParliament']);
+        assert.equal(done.body['frametrail:resourceId'], 'Q1');
+        // the page's own object is not changed
+        assert.equal(pieces.annotations[0].target.type, 'video');
+        // no time in the video: no annotation of it
+        assert.equal(Import.completeAnnotation(pieces.annotations[2], context), null);
+        // times in other forms
+        const at = (target) => Import.completeAnnotation({ target, body: { type: 'TextualBody', value: 'x' } }, context).target.selector.value;
+        assert.equal(at('https://example.org/canvas#t=10,20'), 't=10,20');
+        assert.equal(at('https://example.org/canvas#xywh=1,2,3,4&t=00:01:05,00:01:10.5'), 't=65,70.5');
+        assert.equal(at({ source: 'https://example.org/canvas', selector: { type: 'PointSelector', t: 12 } }), 't=12,17');
+        assert.equal(at({ id: 'https://example.org/canvas#t=320' }), 't=320,325');
+        assert.equal(at([{ source: 'x', selector: { type: 'FragmentSelector', value: 't=npt:400,500' } }]), 't=328,328');
+    });
+
+    test('an annotation in no FrameTrail format becomes a text annotation, its text escaped', () => {
+        const context = { creator: { id: 'guest_x', nickname: 'x' }, created: NOW, source: 'v.mp4' },
+              done    = Import.completeAnnotation({
+                  motivation: 'tagging', target: 'c#t=1,2',
+                  body: [{ type: 'TextualBody', value: 'Ada <img src=x onerror=alert(1)>' },
+                         { type: 'TextualBody', format: 'text/html', value: '<b onclick="x()">bold</b><script>alert(1)</script>' },
+                         { id: 'http://www.wikidata.org/entity/Q1', type: 'SpecificResource', label: { en: ['Q1 "entity"'] } },
+                         { id: 'javascript:alert(1)' }]
+              }, context),
+              html = HTMLFormat ? Markup.decodeEntities(done.body['frametrail:attributes'].text) : '';
+        assert.deepStrictEqual(validator.validate('annotation-file.schema.json', [done]), []);
+        assert.equal(done.body['frametrail:type'], 'text');
+        assert.equal(done.body['frametrail:name'], 'Ada <img src=x onerror=alert(1)>');
+        assert.equal(html, '<p>Ada &lt;img src=x onerror=alert(1)&gt;</p><p><b>bold</b></p><p><a href="http://www.wikidata.org/entity/Q1" target="_blank" rel="noopener noreferrer">Q1 "entity"</a></p>');
+        assert.deepStrictEqual(Markup.activeHTML(html), []);
+        assert.equal(Import.completeAnnotation({ target: 'c#t=1,2', body: [] }, context), null);
+    });
+
+    test('a IIIF manifest with a video becomes a hypervideo', async () => {
+        const fetcher = fakeFetcher({ [API_URL]: MANIFEST, [VTT_URL]: VTT }),
+              found   = await Import.discover(API_URL, fetcher, { now: NOW, language: 'de' });
+        assert.equal(found.kind, 'iiif');
+        valid(found.bundle);
+        assert.deepStrictEqual(fetcher.log, [API_URL + ' data', VTT_URL + ' vtt']);
+        const hypervideo = found.bundle.hypervideo, annotations = Import.annotationsOf(found.bundle);
+        assert.equal(hypervideo.meta.name, 'Rede zum Haushalt');
+        assert.equal(hypervideo.meta.description, 'A speech in the example parliament.');
+        assert.deepStrictEqual(hypervideo.clips.map((clip) => [clip.src, clip.duration]), [['https://cdn.example.org/EX-0001_720.mp4', 328]]);
+        assert.deepStrictEqual(hypervideo.subtitles, [{ src: 'de.vtt', srclang: 'de' }]);
+        assert.deepStrictEqual(found.bundle.subtitles, { de: VTT });
+        // both views are there, the annotations as the tab shown first (the last one)
+        assert.deepStrictEqual(hypervideo.config.layoutArea.areaRight.map((view) => [view.type, view.transcriptSource]), [['Transcript', 'de'], ['TimedContent', '']]);
+        // the one without a time is left out and counted
+        assert.equal(annotations.length, 1);
+        assert.equal(found.dropped, 1);
+        assert.equal(annotations[0].body['frametrail:name'], 'Ada <Example>');
+        assert.equal(annotations[0].target.selector.value, 't=32.32,57.92');
+        assert.equal(annotations[0].creator.nickname, 'tv.example.org');
+    });
+
+    test('a manifest is read as far as it goes', async () => {
+        const manifest = JSON.parse(MANIFEST);
+        // subtitles that are no WebVTT, or cannot be fetched, are left out and noted
+        const broken = await Import.discover(API_URL, fakeFetcher({ [API_URL]: MANIFEST, [VTT_URL]: '<html>Sign in</html>' }), { now: NOW });
+        assert.deepStrictEqual(broken.notes, [{ kind: 'invalidVTT', url: VTT_URL }]);
+        assert.equal(broken.bundle.subtitles, undefined);
+        assert.deepStrictEqual(broken.bundle.hypervideo.config.layoutArea.areaRight.map((view) => view.type), ['TimedContent']);
+        valid(broken.bundle);
+        const gone = await Import.discover(API_URL, fakeFetcher({ [API_URL]: MANIFEST }), { now: NOW });
+        assert.deepStrictEqual(gone.notes, [{ kind: 'unreachable', url: VTT_URL }]);
+        // annotation pages the manifest only names are fetched
+        const named = clone(manifest), pageURL = 'https://tv.example.org/pages/entities.json';
+        const page = named.items[0].annotations[1];
+        named.items[0].annotations[1] = { id: pageURL, type: 'AnnotationPage' };
+        const fetched = await Import.discover(API_URL, fakeFetcher({ [API_URL]: JSON.stringify(named), [VTT_URL]: VTT, [pageURL]: JSON.stringify(page) }), { now: NOW });
+        assert.equal(Import.annotationsOf(fetched.bundle).length, 1);
+        // two canvases with a video: a project of two hypervideos
+        const two = clone(manifest);
+        two.items.push(clone(two.items[0]));
+        two.items[1].annotations = [];
+        const project = await Import.discover(API_URL, fakeFetcher({ [API_URL]: JSON.stringify(two), [VTT_URL]: VTT }), { now: NOW });
+        assert.equal(project.bundle.bundle, 'project');
+        assert.deepStrictEqual(Object.keys(project.bundle.hypervideos), ['1', '2']);
+        valid(project.bundle);
+        // a stream is used when there is no file, a file before a stream
+        const choice = clone(manifest);
+        choice.items[0].items[0].items[0].body = { type: 'Choice', items: [{ id: 'https://cdn.example.org/a.m3u8', type: 'Video', format: 'application/vnd.apple.mpegurl' }, { id: 'https://cdn.example.org/a.mp4', type: 'Video', format: 'video/mp4' }] };
+        assert.equal(Import.readIIIF(choice).parts[0].src, 'https://cdn.example.org/a.mp4');
+        // nothing to play
+        const picture = clone(manifest);
+        picture.items[0].items[0].items[0].body = { id: 'https://example.org/a.jpg', type: 'Image', format: 'image/jpeg' };
+        assert.throws(() => Import.readIIIF(picture), (error) => error.reason === 'noVideo');
+        assert.throws(() => Import.readIIIF({ type: 'Manifest', '@context': 'http://iiif.io/api/presentation/2/context.json' }), (error) => error.reason === 'notIIIF');
+    });
+
+    test('a page that only holds the pieces is put together, with what the manifest it advertises adds', async () => {
+        const fetcher = parliament(),
+              found   = await Import.discover(PAGE_URL, fetcher, { now: NOW, labels: { annotations: 'Annotationen', transcript: 'Transkript' } });
+        assert.equal(found.kind, 'pieces');
+        valid(found.bundle);
+        assert.deepStrictEqual(fetcher.log, [PAGE_URL + ' data', API_URL + ' data', VTT_URL + ' vtt']);
+        const hypervideo = found.bundle.hypervideo, annotations = Import.annotationsOf(found.bundle);
+        assert.equal(hypervideo.meta.name, 'Speech on the budget');
+        assert.equal(hypervideo.meta.thumb, 'https://tv.example.org/img/EX-0001.jpg');
+        assert.deepStrictEqual(hypervideo.clips.map((clip) => [clip.src, clip.duration]), [['https://cdn.example.org/EX-0001_720.mp4', 328]]);
+        // the page's own annotations, not the manifest's tags of the same things
+        assert.deepStrictEqual(annotations.map((annotation) => annotation.body['frametrail:name']), ['Ada Example', 'Example Office']);
+        assert.equal(found.dropped, 1);
+        assert.deepStrictEqual(annotations.map((annotation) => annotation.created), [new Date(NOW).toISOString(), new Date(NOW + 1).toISOString()]);
+        // the manifest's subtitles
+        assert.deepStrictEqual(found.bundle.subtitles, { de: VTT });
+        assert.deepStrictEqual(hypervideo.config.layoutArea.areaRight.map((view) => view.name), ['Transkript', 'Annotationen']);
+        // the tags its annotations name are defined, so they are no unknown tags after the import
+        assert.deepStrictEqual(found.bundle.tagdefinitions, {
+            person: { label: 'person', description: '' }, memberOfParliament: { label: 'memberOfParliament', description: '' }, organisation: { label: 'organisation', description: '' }
+        });
+        // nothing in it is code
+        const inventory = Import.inventory(found.bundle);
+        assert.deepStrictEqual([inventory.switched, inventory.content, inventory.scriptLinks], [
+            { globalEvents: 0, codeSnippets: 0, hypervideoCSS: 0 }, { overlayEvents: 0, viewClickCode: 0, customHTML: 0, htmlItems: 0, activeText: 0 }, 0
+        ]);
+    });
+
+    test('a saved page and a manifest file are read like their addresses, without asking for them again', async () => {
+        const fetcher = fakeFetcher({ [API_URL]: MANIFEST, [VTT_URL]: VTT }),
+              saved   = await Import.discover(null, fetcher, { text: PAGE, now: NOW });
+        assert.equal(saved.kind, 'pieces');
+        assert.deepStrictEqual(fetcher.log, [API_URL + ' data', VTT_URL + ' vtt']);
+        assert.deepStrictEqual(saved.bundle, (await Import.discover(PAGE_URL, parliament(), { now: NOW })).bundle);
+        const file = await Import.discover(null, fakeFetcher({ [VTT_URL]: VTT }), { text: MANIFEST, now: NOW });
+        assert.equal(file.kind, 'iiif');
+        assert.deepStrictEqual(file.bundle.subtitles, { de: VTT });
+        // a bundle in a file: its datapath counts only when it is an address of its own
+        const bundle = Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'hypervideo', id: '1' }),
+              page   = (datapath) => HTMLFormat.write(bundle, { datapath, library: HTMLFormat.cdnLibrary('2.0.0') });
+        assert.equal((await Import.discover(null, fakeFetcher({}), { text: page('https://example.org/_data/') })).datapath, 'https://example.org/_data/');
+        assert.equal((await Import.discover(null, fakeFetcher({}), { text: page('./') })).datapath, null);
+        assert.equal((await Import.discover(null, fakeFetcher({}), { text: page(null) })).datapath, null);
+        // the same page at an address: relative to where it is
+        const at = (datapath) => Import.discover('https://example.org/films/page.html', fakeFetcher({ 'https://example.org/films/page.html': page(datapath) }), {}).then((found) => found.datapath);
+        assert.equal(await at('./'), 'https://example.org/films/');
+        assert.equal(await at(null), 'https://example.org/films/_data/');
+        assert.equal(await at('https://cdn.example.org/_data/'), 'https://cdn.example.org/_data/');
+        // what a file is not, is said as it is
+        await assert.rejects(Import.discover(null, fakeFetcher({}), { text: '{ broken' }), (error) => error.reason === 'invalidJSON');
+        await assert.rejects(Import.discover(null, fakeFetcher({}), { text: 'Some notes.' }), (error) => error.reason === 'noData');
+        await assert.rejects(Import.discover(null, fakeFetcher({}), { text: fs.readFileSync(path.join(FIXTURES, 'data', 'all-types', 'hypervideos', '_index.json'), 'utf8') }), (error) => error.reason === 'noData');
+    });
+
+    test('an address is refused in words the dialog can show', async () => {
+        const reasonOf = (url, answers) => Import.discover(url, fakeFetcher(answers), { now: NOW }).then(() => 'found', (error) => error.reason);
+        assert.equal(await reasonOf('not an address', {}), 'invalidURL');
+        assert.equal(await reasonOf('file:///etc/passwd', {}), 'invalidURL');
+        assert.equal(await reasonOf('https://example.org/gone', {}), 'unreachable');
+        assert.equal(await reasonOf('https://example.org/blocked', { 'https://example.org/blocked': new Error('CORS') }), 'unreachable');
+        assert.equal(await reasonOf('https://example.org/page', { 'https://example.org/page': '<html><head><title>Hello</title></head><body><p>Nothing here</p></body></html>' }), 'noData');
+        assert.equal(await reasonOf('https://example.org/video', { 'https://example.org/video': '<html><body><video src="a.mp4"></video></body></html>' }), 'videoOnly');
+        assert.equal(await reasonOf('https://example.org/list.json', { 'https://example.org/list.json': '[{"target":"c#t=1,2","body":{"type":"TextualBody","value":"x"}}]' }), 'noVideo');
+        // a page whose annotations name no time at all holds nothing to import
+        const empty = PAGE.replace(/"value":"t=[0-9.,]+"/g, '"value":"xywh=1,2,3,4"');
+        assert.equal(await reasonOf(PAGE_URL, { [PAGE_URL]: empty }), 'videoOnly');
+    });
+
+    test('an address never causes more than a fixed number of requests', async () => {
+        const index = { 'hypervideo-increment': 500, hypervideos: {} };
+        for (let i = 1; i <= 500; i++) { index.hypervideos[i] = './' + i; }
+        let asked = 0;
+        const fetcher = (url) => {
+            asked++;
+            if (/hypervideos\/_index\.json$/.test(url)) { return Promise.resolve({ status: 200, url, text: JSON.stringify(index) }); }
+            if (/hypervideo\.json$/.test(url)) { return Promise.resolve({ status: 200, url, text: JSON.stringify({ meta: { name: 'One of many' }, config: {}, clips: [] }) }); }
+            return Promise.resolve({ status: 404, url, text: '' });
+        };
+        // of a large instance, only so many hypervideos are read, and their annotations are too many to ask for
+        const names = await Import.discover('https://example.org/app/', fetcher, { now: NOW, details: false });
+        assert.equal(names.remote.ids.length, 500);
+        assert.equal(names.remote.loaded.length, Import.LIMITS.remoteHypervideos);
+        assert.ok(asked <= Import.LIMITS.fetches, asked + ' requests');
+        asked = 0;
+        await assert.rejects(Import.discover('https://example.org/app/', fetcher, { now: NOW }), (error) => error.reason === 'tooManyRequests');
+        assert.ok(asked <= Import.LIMITS.fetches, asked + ' requests');
+    });
+
+    test('another instance is read from the _data folder beside its page', async () => {
+        const base    = 'https://example.org/app/_data/',
+              answers = {};
+        Object.entries(folderTexts('all-types')).forEach(([file, text]) => { answers[base + file] = text; });
+        answers['https://example.org/app/'] = '<!DOCTYPE html><html><head><title>FrameTrail</title></head><body><script>FrameTrail.init({ contents: null, startID: null }, "PlayerLauncher");</script></body></html>';
+        answers[base + 'users.json'] = '{"user":{"1":{"passwd":"x"}}}';
+
+        assert.equal(Import.dataFolderOf('https://example.org/app/index.html?x=1#hypervideo=1'), base);
+        assert.equal(Import.dataFolderOf('https://example.org/app/_data/hypervideos/1/hypervideo.json'), base);
+        assert.equal(Import.dataFolderOf('https://example.org/app/_data-two/'), 'https://example.org/app/_data-two/');
+
+        const fetcher = fakeFetcher(answers),
+              found   = await Import.discover('https://example.org/app/#hypervideo=1', fetcher, { now: NOW });
+        assert.equal(found.kind, 'folder');
+        assert.equal(found.datapath, base);
+        valid(found.bundle);
+        assert.deepStrictEqual(found.bundle, Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'project' }));
+        assert.equal(fetcher.log.some((entry) => /users\.json/.test(entry)), false);
+        assert.deepStrictEqual(found.remote.loaded, ['1']);
+
+        // the index itself, and an address inside the folder
+        assert.equal((await Import.discover(base + 'hypervideos/_index.json', fakeFetcher(answers), { now: NOW })).datapath, base);
+        // names first, the rest for those that are chosen
+        const names = await Import.loadRemoteFolder(base, fakeFetcher(answers), {});
+        assert.equal(names.details, false);
+        assert.equal(names.bundle.hypervideos['1'].annotations, undefined);
+        assert.equal(names.bundle.hypervideos['1'].hypervideo.meta.name, 'All Item Types');
+        const second = fakeFetcher(answers),
+              all    = await Import.loadRemoteFolder(base, second, { files: names.files, ids: ['1'], details: true });
+        assert.deepStrictEqual(all.bundle, found.bundle);
+        assert.equal(second.log.some((entry) => /hypervideo\.json|resources\/_index\.json/.test(entry)), false, 'what was read is not asked for again');
+        // a hypervideo that is listed but not there is left out
+        const partly = Object.assign({}, answers);
+        partly[base + 'hypervideos/_index.json'] = JSON.stringify({ 'hypervideo-increment': 2, hypervideos: { 1: './1', 2: './2', 3: '../../etc' } });
+        const one = await Import.loadRemoteFolder(base, fakeFetcher(partly), { details: true });
+        assert.deepStrictEqual([one.ids, one.loaded, Object.keys(one.bundle.hypervideos)], [['1', '2'], ['1'], ['1']]);
+    });
+
+    test('a folder is read from wherever its _data folder is, without users and hidden folders', () => {
+        const entries = folderTexts('all-types', 'Export 2026/_data/');
+        Object.assign(entries, {
+            'Export 2026/_data/users.json': '{"user":{}}',
+            'Export 2026/_data/.auth/config.php': true,
+            'Export 2026/_data/resources/1_1790000000_fixture-lecture.mp4': true,
+            'Export 2026/_data/resources/notes.html': true,
+            'Export 2026/_data/resources/sub/deeper.png': true,
+            'Export 2026/readme.txt': true,
+            'Export 2026/_data/old/hypervideos/_index.json': '{"hypervideos":{"9":"./9"}}'
+        });
+        const read = Import.fromFolder(entries);
+        assert.equal(read.root, 'Export 2026/_data/');
+        assert.deepStrictEqual(read.bundle, Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'project' }));
+        assert.deepStrictEqual(read.media, ['1_1790000000_fixture-lecture.mp4', 'notes.html']);
+        assert.equal('users.json' in read.files, false);
+        assert.throws(() => Import.fromFolder({ 'a/b.txt': true }), (error) => error.reason === 'noData');
+        // the folder of one hypervideo
+        const single = {};
+        Object.entries(folderTexts('all-types')).forEach(([file, text]) => { if (file.indexOf('hypervideos/1/') === 0) { single['My video/' + file.slice('hypervideos/1/'.length)] = text; } });
+        const one = Import.fromFolder(single);
+        assert.deepStrictEqual(Object.keys(one.bundle.hypervideos), ['1']);
+        assert.deepStrictEqual(one.bundle.hypervideos['1'].annotations, read.bundle.hypervideos['1'].annotations);
+        valid(one.bundle);
+    });
+
+    test('the directory of a zip is read without reading the zip', async () => {
+        const text  = new TextEncoder().encode('{"hypervideos":{}}'),
+              media = new Uint8Array(300000).fill(7),
+              zip   = fflate.zipSync({
+                  '_data/hypervideos/_index.json': [text, { level: 6 }],
+                  '_data/resources/1_video.mp4':   [media, { level: 0 }],
+                  '_data/resources/ünï.png':       [new Uint8Array([1, 2, 3]), { level: 0 }]
+              });
+        const reads = [],
+              read  = (start, end) => { reads.push(end - start); return Promise.resolve(zip.subarray(start, end)); },
+              entries = await Import.zipEntries(read, zip.length);
+        assert.deepStrictEqual(entries.map((entry) => [entry.name, entry.method, entry.size]), [
+            ['_data/hypervideos/_index.json', 8, text.length], ['_data/resources/1_video.mp4', 0, 300000], ['_data/resources/ünï.png', 0, 3]
+        ]);
+        assert.ok(reads.reduce((sum, length) => sum + length, 0) < 70000, 'only the end of the archive is read: ' + reads);
+        // a stored entry is a slice of the archive
+        const where = await Import.zipData(read, entries[1]);
+        assert.deepStrictEqual([...zip.subarray(where.start, where.end)], [...media]);
+        // a deflated one unpacks to what the directory says, and never to more
+        const packed = await Import.zipData(read, entries[0]);
+        assert.deepStrictEqual([...fflate.inflateSync(zip.subarray(packed.start, packed.end), { out: new Uint8Array(entries[0].size) })], [...text]);
+        const bomb = fflate.deflateSync(new Uint8Array(1024 * 1024));
+        assert.equal(fflate.inflateSync(bomb, { out: new Uint8Array(1024) }).length, 1024);
+        await assert.rejects(Import.zipEntries((start, end) => Promise.resolve(new Uint8Array(end - start)), 400), (error) => error.reason === 'notZip');
+        // more files than are read
+        const end = zip.length - 22, lying = zip.slice();
+        lying[end + 8] = lying[end + 10] = 0x21; lying[end + 9] = lying[end + 11] = 0x4e;   // 20001 entries
+        await assert.rejects(Import.zipEntries((start, stop) => Promise.resolve(lying.subarray(start, stop)), lying.length), (error) => error.reason === 'tooMany');
+    });
+
+    test('what in a bundle is code is counted', () => {
+        const bundle  = Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'project' }),
+              before  = Import.inventory(bundle),
+              hv      = bundle.hypervideos['1'].hypervideo,
+              overlay = hv.contents.filter((item) => item['frametrail:type'] === 'Overlay'),
+              notes   = bundle.hypervideos['1'].annotations.files['1'];
+
+        hv.globalEvents = { onReady: 'console.log(1)', onPlay: '  ', onPause: '', onEnded: 'x()' };
+        hv.customCSS = '.a { color: red }';
+        bundle.customCSS = 'body { color: red }';
+        overlay.forEach((item) => { delete item['frametrail:events']; });
+        overlay[0]['frametrail:events'] = { onClick: 'alert(1)' };
+        overlay[1]['frametrail:events'] = { onStart: "FrameTrail.module('HypervideoController').pause();" };   // the pause switch of earlier versions
+        overlay[2]['frametrail:events'] = { onStart: '', onEnd: '' };
+        notes.filter((item) => item.body['frametrail:type'] === 'text')[0].body['frametrail:attributes'].text = '&lt;p&gt;x&lt;/p&gt;&lt;img src=x onerror=alert(1)&gt;';
+        notes[2].body['frametrail:name'] = 'A name &amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;';
+        notes[5].body.source = 'javascript:alert(1)';
+        hv.config.layoutArea.areaTop.push({ type: 'TimedContent', onClickContentItem: 'go()' });
+
+        const after = Import.inventory(bundle);
+        assert.equal(after.switched.globalEvents, 2);
+        assert.equal(after.switched.hypervideoCSS, 1);
+        assert.equal(after.switched.codeSnippets, hv.contents.filter((item) => item['frametrail:type'] === 'CodeSnippet').length);
+        assert.equal(after.content.overlayEvents, 1);
+        assert.equal(after.content.viewClickCode, before.content.viewClickCode + 1);
+        assert.equal(after.content.activeText, before.content.activeText + 2);
+        assert.equal(after.content.htmlItems, hv.contents.concat(notes).filter((item) => item.body && item.body['frametrail:type'] === 'html').length);
+        assert.equal(after.content.customHTML, Object.values(hv.config.layoutArea).flat().filter((view) => view.type === 'CustomHTML' && view.html).length);
+        assert.equal(after.projectCSS, true);
+        assert.equal(after.scriptLinks, before.scriptLinks + 1);
+        assert.deepStrictEqual(Object.keys(after.hypervideos), ['1']);
+        assert.ok(after.hypervideos['1'].switched > 0 && after.hypervideos['1'].content > 0);
+    });
+
+    test('the media of a bundle: files it may carry, and addresses that could be copied', () => {
+        const bundle = Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'project' }),
+              media  = Import.mediaOf(bundle);
+        assert.ok(media.files.indexOf('1_1790000000_fixture-lecture.mp4') >= 0, media.files.join(', '));
+        assert.ok(media.files.every((file) => /\.(jpe?g|png|gif|webp|avif|svg|mp4|m4v|mov|webm|ogv|mp3|wav|ogg|m4a|aac|pdf)$/i.test(file)));
+        bundle.hypervideos['1'].hypervideo.clips[0].src = 'evil.html';
+        bundle.hypervideos['1'].hypervideo.meta.thumb = '../config.json';
+        assert.equal(Import.mediaOf(bundle).files.some((file) => /html|json/.test(file)), false);
+        // of a hypervideo that names its video by address
+        const pieces = Import.buildHypervideo({ url: PAGE_URL, name: 'x', src: 'https://cdn.example.org/a.mp4', now: NOW }).bundle;
+        assert.deepStrictEqual(Import.mediaOf(pieces), { files: [], urls: [{ url: 'https://cdn.example.org/a.mp4', type: 'video' }] });
+        const stream = Import.buildHypervideo({ url: PAGE_URL, name: 'x', src: 'https://cdn.example.org/a.m3u8', now: NOW }).bundle;
+        assert.deepStrictEqual(Import.mediaOf(stream).urls, []);
+    });
+
+    test('what would stop an import half-way is found before it starts', () => {
+        const bundle = Serializer.readBundle(folderTexts('all-types'), 'folder', { bundle: 'project' });
+        assert.deepStrictEqual(Import.preflight(bundle, { datapath: 'https://example.org/_data/' }), { blocking: [], subtitles: {}, notes: [] });
+        assert.deepStrictEqual(Import.preflight(bundle, { datapath: './_data/', base: 'https://example.org/app/' }).blocking, []);
+        ['javascript:alert(1)//', 'data:text/html,x', './relative/without/base/'].forEach((datapath) => {
+            assert.deepStrictEqual(Import.preflight(bundle, { datapath }).blocking, [{ kind: 'datapath', datapath }], datapath);
+        });
+        bundle.hypervideos['1'].subtitles = { en: bundle.hypervideos['1'].subtitles.en, de: 'Not a subtitle file', '../x': 'WEBVTT\n' };
+        assert.deepStrictEqual(Import.preflight(bundle).subtitles, { 1: ['de', '../x'] });
     });
 
 });

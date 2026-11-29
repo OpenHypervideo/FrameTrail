@@ -1982,6 +1982,7 @@
         tagLabelKey:             tagLabelKey,
         tagID:                   tagID,
         usedTagIds:              usedTagIds,
+        usedResourceIds:         usedResourceIds,
 
         dedupeCreated:          dedupeCreated,
         mergeStored:             mergeStored,

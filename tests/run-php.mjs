@@ -31,12 +31,33 @@
  *   hypervideo index, annotation files, config);
  * - annotationfileDelete: only the user's own file and its index entry,
  *   compare-and-swap on that entry (code 7), 5 when there is none.
+ *
+ * And what must not be possible ("server security"):
+ *
+ * - actions that change something are taken by POST only (405), also those of
+ *   server extensions; a request from another site that carries the session
+ *   cookie is refused (403: Sec-Fetch-Site, else Origin), requests with a
+ *   personal API token and without a session are not;
+ * - the server fetches for signed-in users only, and only public addresses, on
+ *   every redirect hop (importFetch, fileImportFromUrl, fileGetUrlInfo,
+ *   oembedProxy): tried against a listener of this runner, which PHP may reach
+ *   through FT_TEST_FETCH_ALLOW (see ftFetchAllowedForTests() in
+ *   functions.incl.php), since a listener on this machine is not public;
+ * - uploads: two files never get one name, a file is stored by its content
+ *   (an MP4 sent as application/octet-stream), an SVG without script, a URL
+ *   resource is an http(s) address; with ffmpeg on this machine also
+ *   transcoding, thumbnails and scrub sprites;
+ * - a hypervideo is a JSON object whose author is the signed-in user, and stays
+ *   so unless an admin changes it;
+ * - dataExport and serve.php hand out no dotfiles; serve.php says nosniff.
  */
 
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
+import http from 'node:http';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -68,6 +89,154 @@ function freePort() {
 
 let server, base;
 const folders = [];
+// Server extensions a test installed (src/_server/extensions/<name>/), removed afterwards.
+const extensions = [];
+
+// A 1×1 GIF, and the smallest files that are an MP4, an MP3 and a WAV by their first bytes.
+const PIXEL_GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+const box = (type, ...content) => {
+    const body = Buffer.concat(content), size = Buffer.alloc(4);
+    size.writeUInt32BE(8 + body.length);
+    return Buffer.concat([size, Buffer.from(type, 'latin1'), body]);
+};
+const MINIMAL_MP4 = Buffer.concat([box('ftyp', Buffer.from('isom\0\0\x02\0isommp41', 'latin1')), box('moov'), box('mdat', Buffer.alloc(8))]);
+const MINIMAL_MP3 = Buffer.concat([Buffer.from('ID3\x03\0\0\0\0\0\0', 'latin1'), Buffer.from([0xff, 0xfb, 0x90, 0x64]), Buffer.alloc(413)]);
+const MINIMAL_WAV = (() => {
+    const samples = Buffer.alloc(3200), header = Buffer.alloc(44);
+    header.write('RIFF', 0, 'latin1'); header.writeUInt32LE(36 + samples.length, 4); header.write('WAVEfmt ', 8, 'latin1');
+    header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22); header.writeUInt32LE(8000, 24);
+    header.writeUInt32LE(16000, 28); header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34);
+    header.write('data', 36, 'latin1'); header.writeUInt32LE(samples.length, 40);
+    return Buffer.concat([header, samples]);
+})();
+const BIG_BYTES = 6 * 1024 * 1024;
+
+// An SVG with everything in it that is not drawing, and what a drawing may keep.
+const ACTIVE_SVG = `<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="https://evil.example/style.css" type="text/css"?>
+<!-- A drawing -->
+<!DOCTYPE svg [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100" onload="alert(1)">
+  <title>Drawing</title>
+  <defs>
+    <linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient>
+    <rect id="shape" width="10" height="10"/>
+    <style>.a { fill: red; }</style>
+    <style>@import url("https://evil.example/x.css"); .b { background: url(https://evil.example/pixel) }</style>
+  </defs>
+  <script>alert(2)</script>
+  <script xlink:href="https://evil.example/x.js"/>
+  <rect class="a" width="100" height="100" fill="url(#g)" mask="url('#shape')" onclick="alert(3)"/>
+  <rect width="5" height="5" fill="url(https://evil.example/paint)" style="fill: url(https://evil.example/style)"/>
+  <use xlink:href="#shape" x="20"/>
+  <use href="https://evil.example/sprite.svg#icon"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" width="1" height="1"/>
+  <image href="https://pictures.example/a.png" width="1" height="1"/>
+  <image href="javascript:alert(4)" width="1" height="1"/>
+  <a href="https://frametrail.org/"><text y="20">Link</text></a>
+  <a xlink:href="java&#9;script:alert(5)"><text y="40">Bad link &xxe;</text></a>
+  <foreignObject width="100" height="100"><body xmlns="http://www.w3.org/1999/xhtml"><iframe src="https://evil.example/"></iframe></body></foreignObject>
+  <iframe xmlns="http://www.w3.org/1999/xhtml" src="https://evil.example/frame"/>
+  <animate attributeName="opacity" from="0" to="1" dur="1s"/>
+  <set attributeName="href" to="javascript:alert(6)"/>
+  <animate xlink:href="#shape" attributeName="xlink:href" values="javascript:alert(7)"/>
+</svg>
+`;
+
+/*
+ * "Somewhere else": a listener of this runner that the PHP server fetches from.
+ * What it was asked is kept in seen (the last request's headers, by path) and
+ * hits (how often, by path).
+ */
+let remote, remoteServer;
+const seen = {}, hits = {};
+
+function startRemote() {
+    const redirect = (location) => (res) => { res.writeHead(302, { Location: location }); res.end('Moved'); };
+    const send = (type, body) => (res) => {
+        const headers = { 'Content-Length': Buffer.byteLength(body) };
+        if (type) { headers['Content-Type'] = type; }
+        res.writeHead(200, headers);
+        res.end(body);
+    };
+    const routes = {
+        '/data.json':      send('application/ld+json; charset=utf-8', JSON.stringify({ hello: 'wörld' })),
+        '/redirect-json':  redirect('/data.json'),
+        '/page.html':      send('text/html; charset=iso-8859-1', Buffer.from('<!DOCTYPE html><html><head><title>A page</title><meta property="og:title" content="A page"></head><body><p>Grüße</p><svg><circle r="1"/></svg></body></html>', 'latin1')),
+        '/subs.vtt':       send('application/octet-stream', '\ufeffWEBVTT\n\n00:00.000 --> 00:01.000\nHi\n'),
+        '/script.js':      send('application/javascript', 'alert(1)'),
+        '/untyped-binary': send(null, Buffer.from([0x00, 0x01, 0x02, 0xff, 0xfe, 0x00])),
+        '/pixel.png':      send('image/png', Buffer.from(PIXEL_PNG, 'base64')),
+        '/to-pixel':       redirect('/pixel.png'),
+        '/clip.mp4':       send('application/octet-stream', MINIMAL_MP4),
+        '/sound':          send('audio/mpeg', MINIMAL_MP3),
+        '/drawing.svg':    send('image/svg+xml', ACTIVE_SVG),
+        '/broken.svg':     send('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"><g></svg>'),
+        '/playlist.m3u8':  send('application/vnd.apple.mpegurl', '#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:10,\nsegment0.ts\n#EXT-X-ENDLIST\n'),
+        '/big.txt':        send('text/plain', Buffer.alloc(BIG_BYTES, 'a')),
+        '/big.mp4':        send('video/mp4', Buffer.concat([MINIMAL_MP4, Buffer.alloc(BIG_BYTES)])),
+        '/big-chunked.txt': (res) => {
+            res.writeHead(200, { 'Content-Type': 'text/plain' });
+            const piece = Buffer.alloc(256 * 1024, 'a');
+            let sent = 0;
+            const more = () => {
+                if (sent >= BIG_BYTES || res.destroyed) { res.end(); return; }
+                sent += piece.length;
+                res.write(piece, more);
+            };
+            more();
+        },
+        '/missing':        (res) => { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not here, but a secret'); },
+        '/to-metadata':    redirect('http://169.254.169.254/latest/meta-data/'),
+        '/to-file':        redirect('file:///etc/passwd'),
+        '/to-ftp':         redirect('ftp://example.org/file.json'),
+        '/loop':           redirect('/loop')
+    };
+    return new Promise((resolve, reject) => {
+        remoteServer = http.createServer((req, res) => {
+            const route = req.url.split('?')[0];
+            seen[route] = req.headers;
+            hits[route] = (hits[route] || 0) + 1;
+            res.on('error', () => {});
+            (routes[route] || routes['/missing'])(res);
+        });
+        remoteServer.on('error', reject);
+        remoteServer.listen(0, '127.0.0.1', () => {
+            remote = 'http://127.0.0.1:' + remoteServer.address().port;
+            resolve();
+        });
+    });
+}
+
+/**
+ * A request with every header as given (fetch sets or refuses some: Origin, Sec-Fetch-Site), by any method.
+ * query: an object for the URL; form: an object sent as a form body; client: whose cookies and token go along.
+ */
+function raw({ method = 'POST', path: target = '/_server/ajaxServer.php', query, form, headers = {}, client, cookies }) {
+    return new Promise((resolve, reject) => {
+        const body = form ? new URLSearchParams(form).toString() : null;
+        const all  = Object.assign({}, headers);
+        if (body !== null) {
+            all['Content-Type'] = 'application/x-www-form-urlencoded';
+            all['Content-Length'] = Buffer.byteLength(body);
+        }
+        const jar = cookies || (client && client.cookies);
+        if (jar && jar.size) { all.Cookie = [...jar].map(([k, v]) => k + '=' + v).join('; '); }
+        if (client && client.bearer) { all.Authorization = 'Bearer ' + client.bearer; }
+        const request = http.request(base + target + (query ? '?' + new URLSearchParams(query) : ''), { method, headers: all }, (res) => {
+            const chunks = [];
+            res.on('data', (chunk) => chunks.push(chunk));
+            res.on('end', () => {
+                const buffer = Buffer.concat(chunks), text = buffer.toString('utf8');
+                let json = null;
+                try { json = JSON.parse(text); } catch (e) {}
+                resolve({ status: res.statusCode, headers: res.headers, body: buffer, text, json });
+            });
+        });
+        request.on('error', reject);
+        request.end(body === null ? undefined : body);
+    });
+}
 
 /** A data folder made through setup: Admin A (1, admin), User B (2), Admin C (3), and the all-types hypervideo as 1. */
 async function makeDataFolder() {
@@ -168,9 +337,11 @@ function saveAnnotations(client, uid, items, baseVersion) {
 }
 
 before(async () => {
+    await startRemote();
     const port = await freePort();
     base = 'http://127.0.0.1:' + port;
-    server = spawn('php', ['-S', '127.0.0.1:' + port, '-t', SRC], { stdio: 'ignore' });
+    // FT_TEST_FETCH_ALLOW: PHP may fetch from the listener above, though it is not on the public internet.
+    server = spawn('php', ['-S', '127.0.0.1:' + port, '-t', SRC], { stdio: 'ignore', env: Object.assign({}, process.env, { FT_TEST_FETCH_ALLOW: remote.replace('http://', '') }) });
     for (let i = 0; i < 50; i++) {
         try { await fetch(base + '/favico.png'); return; } catch (e) { await sleep(100); }
     }
@@ -179,7 +350,8 @@ before(async () => {
 
 after(() => {
     if (server) { server.kill(); }
-    for (const dir of folders) { fs.rmSync(dir, { recursive: true, force: true }); }
+    if (remoteServer) { remoteServer.closeAllConnections(); remoteServer.close(); }
+    for (const dir of folders.concat(extensions)) { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 
@@ -513,6 +685,554 @@ describe('server contract (src/_server/)', () => {
 
         assert.equal(await code(a, { a: 'annotationfileDelete', hypervideoID: '1' }), '0', 'without baseVersion');
         assert.deepStrictEqual(readJSON(annotationIndexFile(folder)).annotationfiles, {}, "no files left is {}, not PHP's []");
+    });
+
+});
+
+/*
+ * What other sites, other schemes and other people's files must not be able to do.
+ */
+describe('server security (src/_server/)', () => {
+
+    let folder, a, b;
+    const resourcesDir = () => path.join(folder.dir, 'resources'),
+          resources    = () => readJSON(path.join(resourcesDir(), '_index.json')).resources,
+          code         = async (client, params) => String((await client.post(params)).code),
+          upload       = (client, fields, bytes, fileName, mime) => {
+              const form = new FormData();
+              form.append('a', 'fileUpload');
+              form.append('description', '');
+              Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+              form.append('file', new Blob([bytes], { type: mime }), fileName);
+              return client.post(form);
+          };
+
+    before(async () => {
+        folder = await makeDataFolder();
+        a = await Client.signedIn(folder, 'a@example.org', 'adminadmin');
+        b = await Client.signedIn(folder, 'b@example.org', 'userbuser');
+    });
+
+    test('actions that change something are taken by POST only (405); reading works with GET', async () => {
+        const name = readJSON(hypervideoFile(folder)).meta.name;
+        const get  = (client, params) => raw({ method: 'GET', query: Object.assign({ dataPath: folder.dataPath }, params), client });
+
+        const deleted = await get(a, { a: 'hypervideoDelete', hypervideoID: '1', hypervideoName: name });
+        assert.equal(deleted.status, 405, deleted.text);
+        assert.equal(String(deleted.json.code), '405');
+        assert.match(String(deleted.headers.allow), /POST/);
+        assert.ok(fs.existsSync(hypervideoFile(folder)), 'a GET deletes nothing');
+
+        assert.equal((await get(a, { a: 'userLogout' })).status, 405);
+        assert.equal(String((await a.post({ a: 'userCheckLogin' })).code), '1', 'and signs nobody out');
+        assert.equal((await get(a, { a: 'tagAdd', tagName: 'by-get', label: 'By GET' })).status, 405);
+        assert.ok(!('by-get' in readJSON(path.join(folder.dir, 'tagdefinitions.json'))));
+        assert.equal((await get(a, { a: 'oembedProxy', url: 'https://embed.bsky.app/oembed?url=x' })).status, 405);
+        assert.equal((await get(a, { a: 'importFetch', url: remote + '/data.json' })).status, 405);
+        assert.equal((await get(a, { a: 'fileImportFromUrl', url: remote + '/pixel.png', name: 'Pixel' })).status, 405);
+        assert.equal((await get(a, { a: 'someExtensionAction' })).status, 405, 'a name FrameTrail does not know is POST only too');
+        assert.equal((await get(a, {})).status, 405, 'and so is no action at all');
+
+        const capabilities = await get(new Client(folder), { a: 'fileGetCapabilities' });
+        assert.equal(capabilities.status, 200, capabilities.text);
+        assert.equal(String(capabilities.json.code), '0');
+        assert.equal(String((await get(a, { a: 'userCheckLogin' })).json.code), '1');
+        assert.equal(String((await get(a, { a: 'configVersions' })).json.code), '0');
+        assert.equal(String((await get(a, { a: 'tagUsage' })).json.code), '0');
+    });
+
+    test('a request from another site that carries the session is refused (403); same site, no session and API tokens pass', async () => {
+        const file = path.join(folder.dir, 'tagdefinitions.json');
+        const add  = (id, headers, client = a, more = {}) => raw(Object.assign({ form: { a: 'tagAdd', tagName: id, label: id, dataPath: folder.dataPath }, headers, client }, more));
+
+        const crossSite = await add('cross-site', { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://evil.example' });
+        assert.equal(crossSite.status, 403, crossSite.text);
+        assert.equal(String(crossSite.json.code), '403');
+        const foreignOrigin = await add('foreign-origin', { Origin: 'https://evil.example' });
+        assert.equal(foreignOrigin.status, 403, 'without Sec-Fetch-Site, Origin decides: ' + foreignOrigin.text);
+        assert.equal((await add('null-origin', { Origin: 'null' })).status, 403);
+        assert.equal((await add('other-port', { Origin: 'http://127.0.0.1:1' })).status, 403, 'another port is another origin');
+        for (const id of ['cross-site', 'foreign-origin', 'null-origin', 'other-port']) {
+            assert.ok(!(id in readJSON(file)), id + ' must not have been added');
+        }
+
+        const ok = async (id, headers, client, more) => {
+            const answer = await add(id, headers, client, more);
+            assert.equal(answer.status, 200, id + ': ' + answer.text);
+            assert.equal(String(answer.json.code), '0', id + ': ' + answer.text);
+            assert.ok(id in readJSON(file), id);
+        };
+        await ok('same-origin-header', { Origin: base });
+        await ok('same-origin', { 'Sec-Fetch-Site': 'same-origin', Origin: base });
+        await ok('same-site', { 'Sec-Fetch-Site': 'same-site', Origin: 'https://other.example' });
+        await ok('typed', { 'Sec-Fetch-Site': 'none' });
+        await ok('behind-a-proxy', { Origin: 'https://frametrail.example', 'X-Forwarded-Host': 'frametrail.example' });
+        await ok('behind-another-proxy', { Origin: 'https://frametrail.example:8443', Forwarded: 'for=192.0.2.1;host="frametrail.example:8443";proto=https' });
+        await ok('no-headers', {});
+
+        // A personal API token: a script, whatever it says about where it comes from.
+        const created = await a.post({ a: 'userTokenCreate', label: 'cross-site test' });
+        assert.equal(String(created.code), '0', JSON.stringify(created));
+        const script = new Client(folder);
+        script.bearer = created.response.token;
+        await ok('by-token', { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://evil.example' }, script);
+        // … also when a cookie comes along
+        await ok('by-token-and-cookie', { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://evil.example' }, script, { cookies: a.cookies });
+
+        // Without the session cookie there is nothing to forge: the action answers as to anybody.
+        const nobody = await add('nobody', { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://evil.example' }, new Client(folder));
+        assert.equal(nobody.status, 200, nobody.text);
+        assert.equal(String(nobody.json.code), '1');
+
+        // Reading is not refused.
+        const read = await raw({ method: 'GET', query: { a: 'userCheckLogin', dataPath: folder.dataPath }, headers: { 'Sec-Fetch-Site': 'cross-site' }, client: a });
+        assert.equal(String(read.json.code), '1', read.text);
+    });
+
+    test('server extensions: actions by POST only, routes that change something not from another site', async (t) => {
+        const name = 'fttest' + process.pid,
+              dir  = path.join(SRC, '_server', 'extensions', name),
+              configFile = path.join(folder.dir, 'config.json'),
+              config = readJSON(configFile);
+        fs.mkdirSync(dir, { recursive: true });
+        extensions.push(dir);
+        fs.writeFileSync(path.join(dir, 'extension.php'), `<?php
+if (!function_exists("ftExtensionStorage")) { http_response_code(404); exit; }
+function ftTestTouch($ext) {
+    file_put_contents(ftExtensionStorage($ext["name"]) . "/touched.txt", "x", FILE_APPEND);
+    return array("status" => "success", "code" => 0, "string" => "touched");
+}
+return array("actions" => array("fttestTouch" => "ftTestTouch"), "routes" => array("touch" => "ftTestTouch"));
+`);
+        writeJSON(configFile, Object.assign({}, config, { extensions: [name] }));
+        t.after(() => writeJSON(configFile, config));
+
+        const touched = () => { try { return fs.readFileSync(path.join(folder.dir, '.extensions', name, 'touched.txt'), 'utf8').length; } catch (e) { return 0; } };
+        const route = (method, headers, client = a) => raw({ method, path: '/_server/extension.php', query: { e: name, r: 'touch', dataPath: folder.dataPath }, headers, client });
+
+        assert.equal((await raw({ method: 'GET', query: { a: 'fttestTouch', dataPath: folder.dataPath }, client: a })).status, 405);
+        assert.equal(touched(), 0, 'an action is not run by GET');
+        assert.equal(String((await a.post({ a: 'fttestTouch' })).code), '0');
+        assert.equal(touched(), 1);
+        assert.equal((await raw({ form: { a: 'fttestTouch', dataPath: folder.dataPath }, headers: { 'Sec-Fetch-Site': 'cross-site' }, client: a })).status, 403);
+        assert.equal(touched(), 1);
+
+        assert.equal((await route('POST', { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+        assert.equal((await route('POST', { Origin: 'https://evil.example' })).status, 403);
+        assert.equal((await route('DELETE', { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+        assert.equal(touched(), 1, 'a route is not run for another site');
+        assert.equal((await route('POST', { 'Sec-Fetch-Site': 'same-origin' })).status, 200);
+        assert.equal((await route('POST', { 'Sec-Fetch-Site': 'cross-site' }, new Client(folder))).status, 200, 'without a session there is nothing to forge');
+        assert.equal((await route('GET', { 'Sec-Fetch-Site': 'cross-site' })).status, 200, 'GET routes are for reading');
+        assert.equal(touched(), 4);
+    });
+
+    test('lookups that make the server fetch need a login', async () => {
+        const anonymous = new Client(folder);
+        assert.equal(await code(anonymous, { a: 'fileGetUrlInfo', url: remote + '/page.html' }), '1');
+        assert.equal(await code(anonymous, { a: 'oembedProxy', url: 'https://embed.bsky.app/oembed?url=x' }), '1');
+        assert.equal(await code(anonymous, { a: 'importFetch', url: remote + '/data.json' }), '1');
+        assert.equal(await code(anonymous, { a: 'fileImportFromUrl', url: remote + '/pixel.png', name: 'Pixel' }), '1');
+        assert.equal(hits['/page.html'] || 0, 0, 'nothing was fetched for them');
+
+        // Signed in: only the hosts the proxy knows, by https.
+        assert.equal(await code(a, { a: 'oembedProxy', url: remote + '/data.json' }), '403');
+        assert.equal(await code(a, { a: 'oembedProxy', url: 'http://embed.bsky.app/oembed?url=x' }), '403');
+        assert.equal(await code(a, { a: 'oembedProxy', url: 'file:///etc/passwd' }), '403');
+        assert.equal(await code(a, { a: 'oembedProxy', url: 'https://embed.bsky.app.evil.example/oembed' }), '403');
+
+        const info = await a.post({ a: 'fileGetUrlInfo', url: remote + '/page.html' });
+        assert.equal(String(info.code), '0', JSON.stringify(info));
+        assert.equal(info.urlInfo.title, 'A page');
+        assert.equal(String((await a.post({ a: 'fileGetUrlInfo', url: remote + '/to-metadata' })).code), '1', 'not through a redirect to a private address');
+    });
+
+    test('addresses that are not the public internet, by every spelling', () => {
+        const run = spawnSync('php', ['-r', `
+            error_reporting(E_ALL & ~E_DEPRECATED);
+            require ${JSON.stringify(path.join(SRC, '_server', 'functions.incl.php'))};
+            $out = array();
+            foreach (json_decode($argv[1]) as $address) { $out[$address] = ftAddressIsPublic($address); }
+            $out["localhost"] = ftPublicAddresses("localhost") !== null;
+            $out["[::1]"] = ftPublicAddresses("[::1]") !== null;
+            echo json_encode($out);
+        `, JSON.stringify([
+            '8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '::ffff:8.8.8.8',
+            '127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '0.0.0.0',
+            '100.64.0.1', '100.127.255.254', '192.0.0.8', '198.18.0.1', '198.19.255.254', '224.0.0.1', '255.255.255.255',
+            '::1', '::', 'fe80::1', 'fc00::1', 'fd12:3456::1', '64:ff9b::a00:1', '64:ff9b::808:808',
+            '::ffff:10.0.0.1', '::ffff:127.0.0.1', '::ffff:169.254.169.254', '2002:a00:1::1', '2001:db8::1', '2001::1', 'ff02::1',
+            'not an address'
+        ])], { encoding: 'utf8' });
+        assert.equal(run.status, 0, run.stderr);
+        const result = JSON.parse(run.stdout);
+        const expectPublic = ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '::ffff:8.8.8.8'];
+        for (const [address, isPublic] of Object.entries(result)) {
+            assert.equal(isPublic, expectPublic.includes(address), address);
+        }
+    });
+
+    test('importFetch: text from a public address, by POST, for a signed-in browser', async () => {
+        const fetched = (params, client = a) => client.post(Object.assign({ a: 'importFetch' }, params));
+
+        const data = await fetched({ url: remote + '/redirect-json', accept: 'data' });
+        assert.equal(String(data.code), '0', JSON.stringify(data));
+        assert.equal(data.status, 200, 'status is the address\'s HTTP status');
+        assert.equal(data.url, remote + '/data.json', 'the address after redirects');
+        assert.match(data.contentType, /^application\/ld\+json/);
+        assert.deepStrictEqual(JSON.parse(data.text), { hello: 'wörld' });
+        assert.match(seen['/data.json'].accept, /^application\/ld\+json;profile="http:\/\/iiif\.io\/api\/presentation\/3\/context\.json"/);
+        assert.match(seen['/data.json']['user-agent'], /FrameTrail/);
+
+        const page = await fetched({ url: remote + '/page.html', accept: 'page' });
+        assert.equal(String(page.code), '0', JSON.stringify(page));
+        assert.match(page.text, /<title>A page<\/title>/);
+        assert.match(page.text, /Grüße/, 'converted from the character set the server names');
+        assert.match(seen['/page.html'].accept, /^text\/html/);
+
+        const vtt = await fetched({ url: remote + '/subs.vtt', accept: 'vtt' });
+        assert.equal(String(vtt.code), '0', 'a file without a type that is text: ' + JSON.stringify(vtt));
+        assert.ok(vtt.text.startsWith('WEBVTT'), 'without the byte order mark');
+        assert.match(seen['/subs.vtt'].accept, /^text\/vtt/);
+        await fetched({ url: remote + '/data.json', accept: 'something else' });
+        assert.match(seen['/data.json'].accept, /^application\/ld\+json/, 'an unknown accept key asks for data');
+
+        const refused = async (params, reason, codeExpected, what) => {
+            const answer = await fetched(params);
+            assert.equal(answer.reason, reason, (what || params.url) + ': ' + JSON.stringify(answer));
+            assert.equal(String(answer.code), String(codeExpected), JSON.stringify(answer));
+            assert.ok(!('text' in answer), 'no text with a failure');
+            return answer;
+        };
+        const binary = await refused({ url: remote + '/pixel.png' }, 'notText', 8);
+        assert.equal(binary.contentType, 'image/png');
+        await refused({ url: remote + '/script.js' }, 'notText', 8, 'scripts are not passed on');
+        await refused({ url: remote + '/untyped-binary' }, 'notText', 8);
+        await refused({ url: remote + '/big.txt' }, 'tooLarge', 7);
+        await refused({ url: remote + '/big-chunked.txt' }, 'tooLarge', 7, 'counted, whatever Content-Length says');
+        const missing = await refused({ url: remote + '/missing' }, 'http', 6);
+        assert.equal(missing.status, 404);
+        assert.equal(missing.remoteStatus, 404);
+        await refused({ url: remote + '/to-metadata' }, 'refused', 2, 'a redirect to a private address');
+        await refused({ url: remote + '/to-file' }, 'refused', 2, 'a redirect to a file');
+        await refused({ url: remote + '/to-ftp' }, 'refused', 2, 'a redirect to another scheme');
+        await refused({ url: remote + '/loop' }, 'network', 10, 'too many redirects');
+        await refused({ url: 'http://127.0.0.1:1/' }, 'refused', 2);
+        await refused({ url: 'http://localhost/' }, 'refused', 2);
+        await refused({ url: 'http://169.254.169.254/latest/meta-data/' }, 'refused', 2);
+        await refused({ url: 'http://100.64.0.1/' }, 'refused', 2);
+        await refused({ url: 'http://[::ffff:10.0.0.1]/' }, 'refused', 2);
+        await refused({ url: 'http://[64:ff9b::a00:1]/' }, 'refused', 2);
+        await refused({ url: remote.replace('http://', 'http://user:secret@') + '/data.json' }, 'refused', 2, 'credentials in the URL');
+        await refused({ url: 'ftp://example.org/file.json' }, 'refused', 2);
+        await refused({ url: 'file:///etc/passwd' }, 'refused', 2);
+        await refused({ url: '' }, 'refused', 2);
+        await refused({ url: 'http://frametrail-test.invalid/data.json' }, 'dns', 3);
+
+        // Not with a personal API token.
+        const created = await a.post({ a: 'userTokenCreate', label: 'import test' });
+        const script = new Client(folder);
+        script.bearer = created.response.token;
+        assert.equal(String((await fetched({ url: remote + '/data.json' }, script)).code), '403');
+
+        // 120 fetches in ten minutes per user; then 429 until the window ends.
+        const digest = crypto.createHash('sha256').update('2').digest('hex').slice(0, 32),
+              state  = path.join(folder.dir, '.auth', 'ratelimit', 'importFetch', digest);
+        assert.equal(String((await fetched({ url: remote + '/data.json' }, b)).code), '0');
+        assert.equal(readJSON(state).count, 1, 'counted per user');
+        writeJSON(state, { since: Math.floor(Date.now() / 1000), count: 120 });
+        const limited = await fetched({ url: remote + '/data.json' }, b);
+        assert.equal(limited.httpStatus, 429, JSON.stringify(limited));
+        assert.equal(limited.reason, 'rateLimited');
+        assert.equal(String(limited.code), '9');
+        assert.ok(limited.retryAfter > 0 && limited.retryAfter <= 600);
+        assert.equal(String((await fetched({ url: remote + '/data.json' })).code), '0', 'another user is not held up');
+        writeJSON(state, { since: Math.floor(Date.now() / 1000) - 601, count: 120 });
+        assert.equal(String((await fetched({ url: remote + '/data.json' }, b)).code), '0', 'a new window');
+    });
+
+    test('fileImportFromUrl: a media file copied from an address, stored as an upload is', async () => {
+        const imported = (params, client = a) => client.post(Object.assign({ a: 'fileImportFromUrl' }, params));
+
+        const pixel = await imported({ url: remote + '/to-pixel', name: 'Imported pixel', description: 'From there', licenseType: 'CC-BY', licenseAttribution: 'Somebody' });
+        assert.equal(String(pixel.code), '0', JSON.stringify(pixel));
+        const resource = pixel.response.resource;
+        assert.equal(resource.type, 'image');
+        assert.match(resource.src, /^1_\d+_imported-pixel\.png$/);
+        assert.ok(fs.statSync(path.join(resourcesDir(), resource.src)).size > 0);
+        assert.deepStrictEqual(resources()[String(pixel.response.resId)], resource, 'the entry of the index is the answer');
+        assert.deepStrictEqual(
+            Object.assign({}, resource, { src: '', created: 0, thumb: undefined }),
+            { name: 'Imported pixel', creator: 'Admin A', creatorId: '1', created: 0, description: 'From there', src: '', type: 'image', attributes: {}, thumb: undefined, licenseType: 'CC-BY', licenseAttribution: 'Somebody' });
+
+        // An MP4 by its content, whatever the server calls it; no FFmpeg is needed for it.
+        const clip = await imported({ url: remote + '/clip.mp4', name: 'Imported clip' });
+        assert.equal(String(clip.code), '0', JSON.stringify(clip));
+        assert.equal(clip.response.resource.type, 'video');
+        assert.match(clip.response.resource.src, /\.mp4$/);
+        assert.deepStrictEqual(fs.readFileSync(path.join(resourcesDir(), clip.response.resource.src)), MINIMAL_MP4);
+
+        const sound = await imported({ url: remote + '/sound', name: 'Imported sound' });
+        assert.equal(String(sound.code), '0', JSON.stringify(sound));
+        assert.equal(sound.response.resource.type, 'audio');
+        assert.match(sound.response.resource.src, /\.mp3$/);
+
+        const drawing = await imported({ url: remote + '/drawing.svg', name: 'Imported drawing' });
+        assert.equal(String(drawing.code), '0', JSON.stringify(drawing));
+        const svg = fs.readFileSync(path.join(resourcesDir(), drawing.response.resource.src), 'utf8');
+        assert.ok(!/script|onload|alert/i.test(svg), svg);
+        assert.match(svg, /linearGradient/);
+
+        const refused = async (params, reason, codeExpected) => {
+            const count  = Object.keys(resources()).length,
+                  files  = fs.readdirSync(resourcesDir()).length,
+                  answer = await imported(params);
+            assert.equal(answer.reason, reason, params.url + ': ' + JSON.stringify(answer));
+            assert.equal(String(answer.code), String(codeExpected), JSON.stringify(answer));
+            assert.equal(Object.keys(resources()).length, count, 'no resource is made');
+            assert.equal(fs.readdirSync(resourcesDir()).length, files, 'and no file is left');
+            return answer;
+        };
+        await refused({ url: remote + '/page.html', name: 'A page' }, 'notMedia', 9);
+        await refused({ url: remote + '/playlist.m3u8', name: 'A playlist' }, 'notMedia', 9);
+        await refused({ url: remote + '/broken.svg', name: 'Broken' }, 'notMedia', 9);
+        await refused({ url: remote + '/data.json', name: 'Data' }, 'notMedia', 9);
+        await refused({ url: remote + '/to-metadata', name: 'Metadata' }, 'refused', 11);
+        await refused({ url: 'http://127.0.0.1:1/x.png', name: 'Local' }, 'refused', 11);
+        await refused({ url: 'file:///etc/passwd', name: 'File' }, 'refused', 11);
+        assert.equal((await refused({ url: remote + '/missing', name: 'Missing' }, 'http', 4)).remoteStatus, 404);
+        await refused({ url: remote + '/pixel.png', name: '' }, 'missing', 8);
+        const limit = (await a.post({ a: 'fileGetCapabilities' })).maxUploadBytes;
+        if (limit > 0 && limit < BIG_BYTES) {
+            await refused({ url: remote + '/big.mp4', name: 'Too big' }, 'tooLarge', 10);
+        }
+
+        // Uploads switched off: no copies either.
+        const configFile = path.join(folder.dir, 'config.json'), config = readJSON(configFile);
+        writeJSON(configFile, Object.assign({}, config, { allowUploads: false }));
+        try { await refused({ url: remote + '/pixel.png', name: 'Pixel' }, 'uploadsOff', 20); }
+        finally { writeJSON(configFile, config); }
+
+        // As uploads, also with a personal API token.
+        const created = await b.post({ a: 'userTokenCreate', label: 'media import test' });
+        const script = new Client(folder);
+        script.bearer = created.response.token;
+        const byToken = await imported({ url: remote + '/pixel.png', name: 'By token' }, script);
+        assert.equal(String(byToken.code), '0', JSON.stringify(byToken));
+        assert.equal(byToken.response.resource.creatorId, '2');
+    });
+
+    test('fileUpload: two files never share a name; stored by what they are, not by what they are sent as', async (t) => {
+        // Two uploads within a second, named alike (a name of which sanitize() leaves nothing).
+        let first, second;
+        for (let attempt = 0; attempt < 5; attempt++) {
+            first  = await upload(a, { type: 'image', name: '日本語' }, Buffer.from(PIXEL_PNG, 'base64'), 'pixel.png', 'image/png');
+            second = await upload(a, { type: 'image', name: '日本語' }, PIXEL_GIF, 'pixel.gif', 'image/gif');
+            assert.equal(String(first.code), '0', JSON.stringify(first));
+            assert.equal(String(second.code), '0', JSON.stringify(second));
+            if (first.response.resource.created === second.response.resource.created) { break; }
+        }
+        assert.equal(first.response.resource.created, second.response.resource.created, 'both within one second');
+        const third = await upload(a, { type: 'image', name: '日本語' }, Buffer.from(PIXEL_PNG, 'base64'), 'pixel.png', 'image/png');
+        const names = [first, second, third].map((answer) => answer.response.resource.src);
+        assert.equal(new Set(names).size, 3, names.join(', '));
+        names.forEach((name) => assert.ok(fs.statSync(path.join(resourcesDir(), name)).size > 0, name));
+        assert.match(names[0], /^1_\d+_file\.png$/, 'named "file" where nothing is left of the name');
+        const thumbs = [first, second, third].map((answer) => answer.response.resource.thumb).filter(Boolean);
+        assert.equal(new Set(thumbs).size, thumbs.length, 'nor a thumbnail: ' + thumbs.join(', '));
+
+        // The thumbnail the client sends along gets a name of its own, too.
+        const withThumb = async () => {
+            const form = new FormData();
+            form.append('a', 'fileUpload'); form.append('type', 'image'); form.append('name', 'Same'); form.append('description', '');
+            form.append('thumb', 'data:image/png;base64,' + PIXEL_PNG);
+            form.append('file', new Blob([Buffer.from(PIXEL_PNG, 'base64')], { type: 'image/png' }), 'pixel.png');
+            return (await a.post(form)).response.resource;
+        };
+        const same = [await withThumb(), await withThumb(), await withThumb()];
+        assert.equal(new Set(same.map((r) => r.src)).size, 3);
+        assert.equal(new Set(same.map((r) => r.thumb)).size, 3);
+
+        // An MP4 sent as "some file" (the Import dialog's media from a zip) is an MP4: stored as it is, with or without FFmpeg.
+        const clip = await upload(a, { type: 'video', name: 'Octet clip' }, MINIMAL_MP4, 'clip.mp4', 'application/octet-stream');
+        assert.equal(String(clip.code), '0', JSON.stringify(clip));
+        assert.match(clip.response.resource.src, /\.mp4$/);
+        assert.deepStrictEqual(fs.readFileSync(path.join(resourcesDir(), clip.response.resource.src)), MINIMAL_MP4);
+        const sound = await upload(a, { type: 'audio', name: 'Octet sound' }, MINIMAL_MP3, 'sound.mp3', 'application/octet-stream');
+        assert.equal(String(sound.code), '0', JSON.stringify(sound));
+        const unnamed = await upload(a, { type: 'video', name: 'No extension' }, MINIMAL_MP4, 'clip', 'application/octet-stream');
+        assert.equal(String(unnamed.code), '0', 'neither a MIME type nor an extension: ' + JSON.stringify(unnamed));
+        assert.equal(unnamed.response.resource.type, 'video');
+
+        // What a file is sent as, it must be.
+        assert.equal(String((await upload(a, { type: 'image', name: 'A page' }, Buffer.from('<!DOCTYPE html><html><script>alert(1)</script></html>'), 'page.png', 'image/png')).code), '9');
+        assert.equal(String((await upload(a, { type: 'pdf', name: 'No PDF' }, Buffer.from(PIXEL_PNG, 'base64'), 'pixel.pdf', 'application/pdf')).code), '9');
+        assert.equal(String((await upload(a, { type: 'video', name: 'No video' }, Buffer.from(PIXEL_PNG, 'base64'), 'pixel.mp4', 'video/mp4')).code), '9');
+        assert.equal(String((await upload(a, { type: 'image', name: 'A script' }, Buffer.from('<?php echo 1;'), 'x.php', 'image/png')).code), '9');
+        const pdf = await upload(a, { type: 'pdf', name: 'A PDF' }, Buffer.from('%PDF-1.4\n%âãÏÓ\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n', 'latin1'), 'doc.pdf', 'application/pdf');
+        assert.equal(String(pdf.code), '0', JSON.stringify(pdf));
+
+        // Other formats are transcoded where FFmpeg is installed, and refused (6) where it is not.
+        const ffmpeg  = (await a.post({ a: 'fileGetCapabilities' })).ffmpegAvailable,
+              wav     = await upload(a, { type: 'audio', name: 'A wave' }, MINIMAL_WAV, 'sound.wav', 'application/octet-stream');
+        if (!ffmpeg) {
+            assert.equal(String(wav.code), '6', JSON.stringify(wav));
+            t.diagnostic('FFmpeg is not installed: transcoding, video thumbnails and scrub sprites were not run.');
+            return;
+        }
+        const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout || '';
+        if (/libmp3lame/.test(encoders)) {
+            assert.equal(String(wav.code), '0', JSON.stringify(wav));
+            assert.match(wav.response.resource.src, /\.mp3$/);
+            assert.ok(fs.statSync(path.join(resourcesDir(), wav.response.resource.src)).size > 0);
+        }
+        const made = path.join(folder.dir, 'made.mkv');
+        const make = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x90:rate=10', '-c:v', 'mpeg4', '-y', made]);
+        if (make.status !== 0 || !/libx264/.test(encoders)) {
+            t.diagnostic('This FFmpeg cannot make the test video (lavfi, mpeg4) or has no libx264: transcoding a video was not run.');
+            return;
+        }
+        const video = await upload(a, { type: 'video', name: 'A matroska' }, fs.readFileSync(made), 'made.mkv', 'application/octet-stream');
+        fs.rmSync(made);
+        assert.equal(String(video.code), '0', JSON.stringify(video));
+        const stored = video.response.resource;
+        assert.match(stored.src, /\.mp4$/);
+        assert.equal(fs.readFileSync(path.join(resourcesDir(), stored.src)).subarray(4, 8).toString('latin1'), 'ftyp', 'transcoded to MP4');
+        assert.ok(stored.thumb && fs.statSync(path.join(resourcesDir(), stored.thumb)).size > 0, 'with a thumbnail');
+        assert.ok(fs.statSync(path.join(resourcesDir(), stored.src.replace(/\.mp4$/, '_scrub.jpg'))).size > 0, 'and a scrub sprite');
+        // FFmpeg reads the uploaded file and nothing it names: a playlist is no video.
+        const playlist = await upload(a, { type: 'video', name: 'A playlist' }, Buffer.from('#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:10,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n'), 'list.m3u8', 'video/mp4');
+        assert.equal(String(playlist.code), '6', JSON.stringify(playlist));
+    });
+
+    test('fileUpload: an SVG is stored without script; a URL resource is an http(s) address', async () => {
+        const svg = await upload(a, { type: 'image', name: 'Drawing' }, Buffer.from(ACTIVE_SVG), 'drawing.svg', 'image/svg+xml');
+        assert.equal(String(svg.code), '0', JSON.stringify(svg));
+        assert.match(svg.response.resource.src, /\.svg$/);
+        const stored = fs.readFileSync(path.join(resourcesDir(), svg.response.resource.src), 'utf8');
+        for (const gone of [/<script/i, /onload/i, /onclick/i, /alert/, /foreignObject/i, /javascript:/i, /evil\.example/, /<iframe/i, /@import/, /xml-stylesheet/, /<!DOCTYPE/, /<!ENTITY/, /&xxe;/, /attributeName="href"/]) {
+            assert.ok(!gone.test(stored), String(gone) + ' in ' + stored);
+        }
+        for (const kept of [/<linearGradient id="g"/, /fill="url\(#g\)"/, /mask="url\('#shape'\)"/, /<use (xlink:)?href="#shape"/, /<style>\s*\.a\s*\{\s*fill: red;?\s*\}\s*<\/style>/, /data:image\/png;base64,/, /<image [^>]*href="https:\/\/pictures\.example\/a\.png"/, /<a [^>]*href="https:\/\/frametrail\.org\/"/, /<title>Drawing<\/title>/, /<animate attributeName="opacity"/]) {
+            assert.match(stored, kept);
+        }
+
+        // Illustrator writes its namespaces as entities: plain ones are filled in, others are not (and the file is no SVG without them).
+        const entities = (more) => Buffer.from('<?xml version="1.0"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [\n<!ENTITY ns_svg "http://www.w3.org/2000/svg">\n' + more + ']>\n<svg xmlns="&ns_svg;"><path d="M0,0h1v1z"/><text>&ns_svg;</text></svg>');
+        const illustrator = await upload(a, { type: 'image', name: 'Illustrator' }, entities(''), 'ai.svg', 'image/svg+xml');
+        assert.equal(String(illustrator.code), '0', JSON.stringify(illustrator));
+        assert.match(fs.readFileSync(path.join(resourcesDir(), illustrator.response.resource.src), 'utf8'), /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"><path d="M0,0h1v1z"\/>/);
+        assert.equal(String((await upload(a, { type: 'image', name: 'A file as entity' }, entities('<!ENTITY xxe SYSTEM "file:///etc/passwd">\n'), 'xxe.svg', 'image/svg+xml')).code), '9');
+        assert.equal(String((await upload(a, { type: 'image', name: 'Entities of entities' }, entities('<!ENTITY a "aaaaaaaaaa">\n<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">\n'), 'laughs.svg', 'image/svg+xml')).code), '9');
+
+        assert.equal(String((await upload(a, { type: 'image', name: 'Broken' }, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><g></svg>'), 'broken.svg', 'image/svg+xml')).code), '9');
+        assert.equal(String((await upload(a, { type: 'image', name: 'No drawing' }, Buffer.from('<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><script>alert(1)</script></html>'), 'page.svg', 'image/svg+xml')).code), '9');
+        assert.equal(String((await upload(a, { type: 'image', name: 'No namespace' }, Buffer.from('<svg><circle r="1"/></svg>'), 'bare.svg', 'image/svg+xml')).code), '9', 'not an SVG to a browser either');
+
+        const url = (src) => a.post({ a: 'fileUpload', type: 'url', name: 'A link', description: '', attributes: JSON.stringify({ src, type: 'webpage', attributes: {} }) });
+        for (const src of ['javascript://example.org/%0Aalert(1)', 'data://text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'ftp://example.org/file', 'vbscript://x', 'https://', 'example.org/page']) {
+            assert.equal(String((await url(src)).code), '11', src);
+        }
+        assert.equal(String((await url('https://example.org/page')).code), '0');
+        assert.equal(String((await url('HTTP://example.org/page')).code), '0');
+    });
+
+    test('hypervideos: a JSON object, whose author is who is signed in', async () => {
+        const hv = readJSON(hypervideoFile(folder));
+        hv.meta.name = 'By B';
+        hv.meta.creator = 'Admin A';
+        hv.meta.creatorId = '1';
+        // What a re-encoded document must keep: empty maps and lists, numbers, text.
+        hv.keep = { map: {}, list: [], nested: { map: {}, list: [{}] }, numbers: [0, -1, 0.1, 12.5, 1e21, 1.5e-7, 1788942480663, 9007199254740993], text: 'Grüße / "quoted" \\   🎬 <b>', nothing: null, yes: true, '': 'empty key' };
+
+        for (const src of ['"a string, not a document"', '[1, 2, 3, 4, 5, 6]', '12345678901', 'null', '{"meta": {"name": "Unfinished"', '']) {
+            const refused = await b.post({ a: 'hypervideoAdd', src });
+            assert.equal(refused.httpStatus, 200, src + ': ' + JSON.stringify(refused));
+            assert.equal(String(refused.code), '4', src + ': ' + JSON.stringify(refused));
+        }
+        assert.deepStrictEqual(readJSON(path.join(folder.dir, 'hypervideos', '_index.json')).hypervideos, { 1: './1' }, 'nothing was added');
+
+        const added = await b.post({ a: 'hypervideoAdd', src: JSON.stringify(hv, null, 4) });
+        assert.equal(String(added.code), '0', JSON.stringify(added));
+        const id = String(added.newHypervideoID), file = path.join(folder.dir, 'hypervideos', id, 'hypervideo.json');
+        const stored = readJSON(file);
+        assert.equal(stored.meta.creatorId, '2', 'the author is who added it, whatever the document says');
+        assert.equal(stored.meta.creator, 'User B');
+        hv.meta.creator = 'User B';
+        hv.meta.creatorId = '2';
+        assert.deepStrictEqual(stored, hv, 'and nothing else of the document changed');
+        assert.match(fs.readFileSync(file, 'utf8'), /"map": \{\}/, '{} stays {}');
+        assert.deepStrictEqual(JSON.parse(added.response), hv, 'the answer is the document as stored');
+
+        // Changing it: its author stays its author, unless an admin says otherwise.
+        const change = (client, edit, src) => {
+            const doc = readJSON(file), version = doc.meta.lastchanged;
+            edit(doc);
+            return client.post({ a: 'hypervideoChange', hypervideoID: id, src: src === undefined ? JSON.stringify(doc, null, 4) : src, baseVersion: String(version) });
+        };
+        assert.equal(String((await change(b, (doc) => { doc.meta.description = 'Mine'; })).code), '0');
+        assert.equal(String((await change(b, (doc) => { doc.meta.creatorId = '1'; })).code), '5', 'not given to somebody else');
+        assert.equal(String((await change(b, (doc) => { delete doc.meta.creatorId; })).code), '5', 'nor to nobody');
+        assert.equal(String((await change(b, (doc) => { doc.meta.creatorId = 2; })).code), '0', 'the same id as a number is the same author');
+        for (const src of ['"a string that is long enough"', '[1, 2, 3, 4, 5, 6, 7, 8]', '{"meta": {"name": "Unfinished", "creatorId": "2"', '123456789012345']) {
+            assert.equal(String((await change(b, () => {}, src)).code), '6', src);
+        }
+        const after = readJSON(file);
+        assert.equal(String(after.meta.creatorId), '2');
+        assert.equal(after.meta.description, 'Mine', 'the file is still the document');
+        assert.equal(String((await change(a, (doc) => { doc.meta.creatorId = '3'; doc.meta.creator = 'Admin C'; })).code), '0', 'an admin can');
+        assert.equal(readJSON(file).meta.creatorId, '3');
+        assert.equal(String((await change(b, (doc) => { doc.meta.description = 'Still mine?'; })).code), '5', 'and then it is no longer B\'s');
+
+        // A clone is its maker's.
+        const cloned = await b.post({ a: 'hypervideoClone', hypervideoID: id, src: JSON.stringify(Object.assign({}, hv, { meta: Object.assign({}, hv.meta, { name: 'Clone', creator: 'Admin A', creatorId: '1' }) })) });
+        assert.equal(String(cloned.code), '0', JSON.stringify(cloned));
+        const clone = readJSON(path.join(folder.dir, 'hypervideos', String(cloned.newHypervideoID), 'hypervideo.json'));
+        assert.equal(clone.meta.creatorId, '2');
+        assert.equal(clone.meta.creator, 'User B');
+        assert.deepStrictEqual(clone.keep, hv.keep);
+        assert.equal(String((await b.post({ a: 'hypervideoClone', hypervideoID: id, src: '[1, 2, 3]' })).code), '4');
+
+        assert.equal(String((await a.post({ a: 'hypervideoDelete', hypervideoID: String(cloned.newHypervideoID), hypervideoName: 'Clone' })).code), '0');
+        assert.equal(String((await a.post({ a: 'hypervideoDelete', hypervideoID: id, hypervideoName: 'By B' })).code), '0');
+    });
+
+    test('dataExport and serve.php: no dotfiles, and files as what their type says', async (t) => {
+        fs.writeFileSync(path.join(folder.dir, '.htaccess-test'), 'secret');
+        fs.writeFileSync(path.join(folder.dir, 'resources', '.hidden'), 'secret');
+        fs.mkdirSync(path.join(folder.dir, 'hypervideos', '1', '.cache'), { recursive: true });
+        fs.writeFileSync(path.join(folder.dir, 'hypervideos', '1', '.cache', 'x.json'), '{}');
+        t.after(() => {
+            fs.rmSync(path.join(folder.dir, '.htaccess-test'), { force: true });
+            fs.rmSync(path.join(folder.dir, 'resources', '.hidden'), { force: true });
+            fs.rmSync(path.join(folder.dir, 'hypervideos', '1', '.cache'), { recursive: true, force: true });
+        });
+
+        const zip = await raw({ method: 'GET', query: { a: 'dataExport', dataPath: folder.dataPath }, client: new Client(folder) });
+        if (zip.status === 200 && /^application\/zip/.test(String(zip.headers['content-type']))) {
+            const names = [];
+            for (let at = zip.body.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])); at >= 0; at = zip.body.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), at + 46)) {
+                names.push(zip.body.subarray(at + 46, at + 46 + zip.body.readUInt16LE(at + 28)).toString('utf8'));
+            }
+            assert.ok(names.includes('_data/config.json') && names.includes('_data/hypervideos/1/hypervideo.json'), names.join(', '));
+            assert.deepStrictEqual(names.filter((name) => name.split('/').some((part) => part.startsWith('.'))), [], 'nothing whose name starts with a dot');
+            assert.ok(!names.includes('_data/users.json'));
+        } else {
+            t.diagnostic('dataExport: PHP has no ZipArchive here; the export was not checked.');
+        }
+
+        const svg = await upload(a, { type: 'image', name: 'Served' }, Buffer.from(ACTIVE_SVG), 'drawing.svg', 'image/svg+xml');
+        const serve = (file) => raw({ method: 'GET', path: '/_server/serve.php', query: { file, dataPath: folder.dataPath }, client: a });
+        const drawing = await serve('resources/' + svg.response.resource.src);
+        assert.equal(drawing.status, 200, drawing.text);
+        assert.equal(drawing.headers['content-type'], 'image/svg+xml');
+        assert.equal(drawing.headers['x-content-type-options'], 'nosniff');
+        assert.match(String(drawing.headers['content-security-policy']), /^sandbox; default-src 'none'/);
+        const json = await serve('config.json');
+        assert.equal(json.headers['x-content-type-options'], 'nosniff');
+        assert.ok(!('content-security-policy' in json.headers));
+        assert.equal((await serve('.htaccess-test')).status, 403);
+        assert.equal((await serve('resources/.hidden')).status, 403);
     });
 
 });

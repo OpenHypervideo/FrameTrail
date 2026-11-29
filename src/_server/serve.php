@@ -146,6 +146,8 @@ $allowed = array(
     "jpeg" => "image/jpeg",
     "gif"  => "image/gif",
     "webp" => "image/webp",
+    "avif" => "image/avif",
+    "svg"  => "image/svg+xml",
     "pdf"  => "application/pdf",
 );
 
@@ -161,6 +163,12 @@ $filesize    = filesize($target);
 while (ob_get_level() > 0) { ob_end_clean(); }
 
 header("Content-Type: " . $contentType);
+// The type above is what the file is served as; a browser must not make something else of its content.
+header("X-Content-Type-Options: nosniff");
+// An SVG is a document that can carry script. Drawn through <img> or CSS this header changes nothing; opened directly, it renders without running any of it. The same header the app's .htaccess sets where files are served without this gate.
+if ($ext === "svg") {
+    header("Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+}
 header("Accept-Ranges: bytes");
 header("Cache-Control: private, max-age=0, must-revalidate");
 

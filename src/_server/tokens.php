@@ -529,7 +529,10 @@ function ftBearerRefusesAction($action) {
         "userTokenCreate", "userTokenList", "userTokenRevoke",
         "setupCheckDetailed", "setupInit",
         // A pairing grant is for the phones paired with a player in a browser.
-        "pairingGrant"
+        "pairingGrant",
+        // Fetching an address somebody names is for the Import dialog of a
+        // signed-in browser (import.php); a script can fetch by itself.
+        "importFetch"
     );
 
     if (!ftIsBearerRequest() || !in_array($action, $accountActions, true)) {

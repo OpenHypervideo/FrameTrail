@@ -530,7 +530,7 @@ function ftNormalizeAvatar($avatar) {
  * is the shape of an SSRF: a token claiming `picture: http://169.254.169.254/…`
  * would otherwise have this instance read its own cloud metadata and store the
  * result where anyone can fetch it. Hence: https only, the resolved address
- * must be a public one, one redirect at most, a byte cap, and the response has
+ * must be a public one on every redirect hop, a byte cap, and the response has
  * to actually decode as an image.
  *
  * The image is re-encoded rather than copied, because a file can be a valid
@@ -558,44 +558,18 @@ function ftCacheAvatar($url) {
         return 'resources/' . $name;
     }
 
-    $host = parse_url($url, PHP_URL_HOST);
-    if (!$host || !ftIsPublicHost($host)) {
-        return '';
-    }
-
-    $ch = curl_init($url);
-    curl_setopt_array($ch, array(
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_MAXREDIRS      => 1,
-        CURLOPT_TIMEOUT        => 5,
-        CURLOPT_CONNECTTIMEOUT => 3,
-        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
-        CURLOPT_USERAGENT      => 'FrameTrail',
-        // Stop reading rather than trust a Content-Length nobody has to send.
-        CURLOPT_BUFFERSIZE     => 16384,
-        CURLOPT_NOPROGRESS     => false,
-        CURLOPT_PROGRESSFUNCTION => function ($res, $expected, $got) {
-            return ($got > 2097152) ? 1 : 0;
-        },
+    // https only, public addresses only on every hop, and never more than 2 MB (ftFetchPublic() in functions.incl.php). It used to let curl follow a redirect and check the host it ended at afterwards, when the request to it had already been made.
+    $fetched = ftFetchPublic($url, array(
+        "timeout"   => 5,
+        "maxBytes"  => 2097152,
+        "userAgent" => 'FrameTrail',
+        "schemes"   => array("https")
     ));
 
-    $body = curl_exec($ch);
-    $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $final = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
-    curl_close($ch);
-
-    if ($body === false || $code !== 200 || strncmp($type, 'image/', 6) !== 0) {
+    if ($fetched["error"] !== null || $fetched["status"] !== 200 || strncmp($fetched["contentType"], 'image/', 6) !== 0) {
         return '';
     }
-
-    // A redirect can leave the allowlist the first request satisfied.
-    $finalHost = parse_url($final, PHP_URL_HOST);
-    if (!$finalHost || !ftIsPublicHost($finalHost)) {
-        return '';
-    }
+    $body = $fetched["body"];
 
     $image = @imagecreatefromstring($body);
     if ($image === false) {
@@ -633,28 +607,8 @@ function ftCacheAvatar($url) {
  */
 function ftIsPublicHost($host) {
 
-    $addresses = array();
-
-    foreach (array(DNS_A, DNS_AAAA) as $type) {
-        foreach ((array)@dns_get_record($host, $type) as $record) {
-            if (isset($record['ip']))   $addresses[] = $record['ip'];
-            if (isset($record['ipv6'])) $addresses[] = $record['ipv6'];
-        }
-    }
-
-    if (!$addresses) {
-        // A literal address rather than a name, or a name that does not resolve.
-        $addresses = array($host);
-    }
-
-    foreach ($addresses as $address) {
-        if (!filter_var($address, FILTER_VALIDATE_IP,
-                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-            return false;
-        }
-    }
-
-    return true;
+    // Every address the name resolves to must be public (ftPublicAddresses() in functions.incl.php, which also knows the blocks PHP's own filter leaves out).
+    return ftPublicAddresses($host) !== null;
 
 }
 

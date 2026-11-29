@@ -1,0 +1,426 @@
+/* The import dialog shows one of its parts at a time: where to import from (source), a spinner while a source is read or imported (reading, running), what the source holds (review), what was imported (done). */
+
+.importDialog > .importSource,
+.importDialog > .importBusy,
+.importDialog > .importReview,
+.importDialog > .importResult {
+    display: none;
+}
+
+.importDialog[data-state="source"] > .importSource,
+.importDialog[data-state="review"] > .importReview,
+.importDialog[data-state="done"] > .importResult {
+    display: block;
+}
+
+.importDialog[data-state="reading"] > .importBusy,
+.importDialog[data-state="running"] > .importBusy {
+    display: flex;
+}
+
+.importDialog {
+    --import-line: color-mix(in srgb, currentColor 18%, transparent);
+    --import-quiet: color-mix(in srgb, currentColor 62%, transparent);
+    --import-warning: #b45309;
+    --import-warning-ground: #fff7e6;
+    --import-warning-line: #f0b429;
+}
+
+/* SOURCE */
+
+/* The drop zone (ResourceManager/style.css) with two buttons in it. The whole dialog takes a drop; the zone shows it. */
+.importDialog .importDropZone {
+    padding: 30px 20px 24px;
+    margin-bottom: 18px;
+}
+
+.importDialog .importDropZone .dropZoneContent p {
+    margin-bottom: 14px;
+}
+
+.importDialog .importDropZone .dropZoneContent p [class^="icon-"] {
+    margin-right: 4px;
+}
+
+.importDialog .importChoose {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+.importDialog .importFormats {
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--import-quiet);
+}
+
+.importDialog .importAddress > label {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.importDialog .importAddressRow {
+    display: flex;
+    gap: 6px;
+}
+
+.importDialog .importAddressRow .importURL {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.importDialog .importAddressRow .importFind {
+    flex: none;
+    margin: 0;
+}
+
+.importDialog .importAddress .fieldHint {
+    margin-top: 6px;
+    margin-bottom: 0;
+}
+
+/* BUSY */
+
+.importDialog .importBusy {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    min-height: 220px;
+}
+
+.importDialog .importBusy .workingSpinner {
+    position: relative;
+    top: auto;
+    left: auto;
+    margin: 0;
+    width: 44px;
+    height: 44px;
+    flex: none;
+}
+
+.importDialog .importBusy span {
+    color: var(--import-quiet);
+}
+
+/* REVIEW */
+
+.importDialog .importSourceHeader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--import-line);
+}
+
+.importDialog .importSourceHeader > [class^="icon-"] {
+    flex: none;
+    font-size: 22px;
+    line-height: 1;
+    opacity: .7;
+}
+
+.importDialog .importSourceName {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.importDialog .importSourceName strong {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.importDialog .importSourceName small {
+    display: block;
+    color: var(--import-quiet);
+}
+
+.importDialog .importSourceHeader .importChooseAnother {
+    flex: none;
+    margin: 0;
+}
+
+.importDialog .importNotes {
+    margin-bottom: 12px;
+    padding: 6px 10px;
+    border: 1px solid var(--import-line);
+    border-radius: 4px;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.importDialog .importSection {
+    margin-bottom: 14px;
+}
+
+.importDialog .importSection:last-child {
+    margin-bottom: 0;
+}
+
+.importDialog .importSection h4 {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1.3;
+}
+
+.importDialog .importSection h4 [class^="icon-"] {
+    margin-right: 2px;
+}
+
+.importDialog .importHint {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--import-quiet);
+}
+
+.importDialog .importSelectAll {
+    margin: -2px 0 6px;
+    font-size: 13px;
+}
+
+.importDialog .importHypervideos {
+    border: 1px solid var(--import-line);
+    border-radius: 4px;
+    margin-bottom: 12px;
+}
+
+.importDialog .importHypervideos.scrolls,
+.importDialog .importResultList.scrolls {
+    max-height: 212px;
+    overflow-y: auto;
+}
+
+.importDialog .importHypervideo {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: auto;
+    margin: 0;
+    padding: 6px 10px;
+    line-height: 1.4;
+    cursor: default;
+}
+
+.importDialog .importHypervideo + .importHypervideo {
+    border-top: 1px solid var(--import-line);
+}
+
+.importDialog .importHypervideo input[type="checkbox"] {
+    flex: none;
+    width: auto;
+    margin: 0;
+    align-self: center;
+}
+
+.importDialog .importHypervideo:has(input[type="checkbox"]) {
+    cursor: pointer;
+}
+
+.importDialog .importHypervideo > [class^="icon-"] {
+    flex: none;
+    opacity: .7;
+}
+
+.importDialog .importHypervideoName {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: bold;
+}
+
+.importDialog .importHypervideoDetails {
+    flex: 1 0 auto;
+    max-width: 62%;
+    text-align: right;
+    font-size: 13px;
+    color: var(--import-quiet);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.importDialog .importBadge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 6px;
+    border: 1px solid var(--import-line);
+    border-radius: 9px;
+    font-size: 11px;
+    line-height: 16px;
+    color: inherit;
+}
+
+/* A switch with its text, and below the text what it would do. */
+.importDialog .importSwitch {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.importDialog .importSwitch .switch {
+    flex: none;
+}
+
+.importDialog .importSwitch label:not(.switch) {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.4;
+}
+
+.importDialog .importSwitch small {
+    display: block;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--import-quiet);
+    overflow-wrap: anywhere;
+}
+
+.importDialog .importSwitch.disabled label:not(.switch) {
+    opacity: .5;
+}
+
+.importDialog .importInfo {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--import-quiet);
+}
+
+/* Code: what there is, in two lists. */
+.importDialog .importCode,
+.importDialog .importProject {
+    padding: 10px 12px 4px;
+    border: 1px solid var(--import-line);
+    border-radius: 4px;
+}
+
+.importDialog .importCodeGroup {
+    margin-bottom: 8px;
+}
+
+.importDialog .importCodeTitle {
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 1.4;
+}
+
+.importDialog .importCodeGroup ul,
+.importDialog .importProblems ul {
+    margin: 2px 0 8px;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* What changes this project: apart from the rest, and it says so. */
+.importDialog .importProject {
+    border-color: var(--import-warning-line);
+    background: var(--import-warning-ground);
+    color: #333;
+}
+
+.importDialog .importProject h4 {
+    color: var(--import-warning);
+}
+
+.importDialog .importProject .importHint {
+    color: #5c4a1e;
+}
+
+.importDialog .importProject .importSwitch small {
+    color: #6b6b6b;
+}
+
+.importDialog .importProject .importSwitch small strong {
+    color: #333;
+}
+
+/* The button that imports and changes the project says so, too. */
+.importDialogFrame .ft-dialog-buttonpane button.importChanges {
+    border-color: var(--import-warning);
+    box-shadow: inset 0 0 0 1px var(--import-warning);
+}
+
+/* DONE */
+
+.importDialog .importResultHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    line-height: 1.3;
+}
+
+.importDialog .importResultHead [class^="icon-"] {
+    font-size: 22px;
+    line-height: 1;
+}
+
+.importDialog .importResultHead.success [class^="icon-"] {
+    color: #5a8a00;
+}
+
+.importDialog .importResultHead.failed [class^="icon-"] {
+    color: #cd0a0a;
+}
+
+.importDialog .importResultList {
+    border: 1px solid var(--import-line);
+    border-radius: 4px;
+    margin-bottom: 12px;
+}
+
+.importDialog .importResultList .importOpen {
+    display: block;
+    padding: 6px 10px;
+    line-height: 1.4;
+    color: inherit;
+    text-decoration: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.importDialog .importResultList .importOpen + .importOpen {
+    border-top: 1px solid var(--import-line);
+}
+
+.importDialog .importResultList .importOpen:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.importDialog .importResultList .importOpen [class^="icon-"] {
+    opacity: .7;
+    margin-right: 4px;
+}
+
+.importDialog .importProblems {
+    padding: 8px 12px 2px;
+    border: 1px solid var(--import-warning-line);
+    border-radius: 4px;
+    background: var(--import-warning-ground);
+    color: #333;
+    overflow-wrap: anywhere;
+}
+
+/* A file is dragged over the dialog. */
+.importDialog.dragover .importReview,
+.importDialog.dragover .importResult {
+    outline: 3px dashed #4caf50;
+    outline-offset: 6px;
+    border-radius: 4px;
+}

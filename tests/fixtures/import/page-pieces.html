@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Speech on the budget | Example Parliament TV</title>
+<meta property="og:url" content="https://tv.example.org/media/EX-0001">
+<meta property="og:title" content="Speech on the budget">
+<meta property="og:image" content="https://tv.example.org/img/EX-0001.jpg">
+<link rel="canonical" href="https://tv.example.org/media/EX-0001">
+<link rel="alternate" type="application/json" href="https://tv.example.org/api/v1/media/EX-0001">
+<link rel="stylesheet" href="/client/player.css">
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "name": "Speech on the budget",
+    "description": "A speech in the example parliament.",
+    "contentUrl": "https://cdn.example.org/EX-0001_720.mp4",
+    "duration": "PT5M28S"
+}
+</script>
+</head>
+<body>
+<div id="player"></div>
+<script src="https://cdn.jsdelivr.net/npm/@frametrail/frametrail@v1.2.7/frametrail.min.js"></script>
+<script>
+var videoSource = "https://cdn.example.org/EX-0001_1080.mp4";
+var searchHits = [ { 'start': 1, 'end': 2 } ];
+playerData = {
+    'title': '',
+    'documents': [],
+    'mediaSource': videoSource,
+    'transcriptHTML': "<div class=\"tab-content\"><span class=\"timebased\" data-start=\"1.000\" data-end=\"6.400\">Mister President! <\/span><\/div>",
+    'finds': [ ],
+    'annotations':
+[{"@context":["http://www.w3.org/ns/anno.jsonld",{"frametrail":"http://frametrail.org/ns/"}],"type":"Annotation","frametrail:type":"Annotation","frametrail:tags":["person","memberOfParliament"],"target":{"type":"video","source":"https://cdn.example.org/EX-0001_720.mp4","selector":{"confirmsTo":"http://www.w3.org/TR/media-frags/","type":"FragmentSelector","value":"t=32.32,57.92"}},"body":{"type":"TextualBody","frametrail:type":"text","format":"text/html","value":"","frametrail:name":"Ada Example","frametrail:thumb":"https://tv.example.org/entity-image.php?type=person&id=Q1","frametrail:resourceId":"Q1","frametrail:attributes":{"text":"&lt;div class=&quot;entity-card&quot;&gt;&lt;a href=&quot;https://tv.example.org/person/Q1&quot;&gt;Ada Example&lt;/a&gt; [member]&lt;/div&gt;"}}},{"@context":["http://www.w3.org/ns/anno.jsonld",{"frametrail":"http://frametrail.org/ns/"}],"type":"Annotation","frametrail:type":"Annotation","frametrail:tags":["organisation"],"target":{"type":"video","source":"https://cdn.example.org/EX-0001_720.mp4","selector":{"confirmsTo":"http://www.w3.org/TR/media-frags/","type":"FragmentSelector","value":"t=60,75.5"}},"body":{"type":"TextualBody","frametrail:type":"text","format":"text/html","value":"","frametrail:name":"Example Office","frametrail:thumb":null,"frametrail:resourceId":"Q2","frametrail:attributes":{"text":"&lt;div class=&quot;entity-card&quot;&gt;Example Office&lt;/div&gt;"}}},{"@context":["http://www.w3.org/ns/anno.jsonld"],"type":"Annotation","target":{"type":"video","source":"https://cdn.example.org/EX-0001_720.mp4"},"body":{"type":"TextualBody","frametrail:type":"text","frametrail:name":"The speaker, for the whole speech","frametrail:attributes":{"text":""}}}]
+};
+currentMediaID = "EX-0001";
+</script>
+</body>
+</html>

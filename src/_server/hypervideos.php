@@ -117,6 +117,83 @@ function ftHypervideoIndexRead($file) {
 }
 
 /**
+ * I decode a hypervideo document as a client sent it (the content of a
+ * hypervideo.json), or return null for anything that is not a JSON object.
+ * Decoded as objects, so that {} stays {} when it is encoded again.
+ *
+ * @param $src
+ * @return stdClass|null
+ */
+function ftHypervideoDecode($src) {
+
+    if (!is_string($src)) {
+        return null;
+    }
+    // As sharedFile::write() reads text that is not UTF-8.
+    if (!mb_check_encoding($src, "UTF-8")) {
+        $src = mb_convert_encoding($src, "UTF-8", "ISO-8859-1");
+    }
+
+    $hypervideo = json_decode($src);
+
+    return ($hypervideo instanceof stdClass) ? $hypervideo : null;
+
+}
+
+/**
+ * I encode a hypervideo document for its file, as the other data files are
+ * written. Numbers keep their value: the shortest text that reads back as the
+ * same number, whatever serialize_precision is set to on this server.
+ *
+ * @param stdClass $hypervideo
+ * @return String
+ */
+function ftHypervideoEncode($hypervideo) {
+
+    global $conf;
+
+    $precision = ini_get("serialize_precision");
+    ini_set("serialize_precision", "-1");
+    $json = json_encode($hypervideo, $conf["settings"]["json_flags"]);
+    ini_set("serialize_precision", $precision);
+
+    return $json;
+
+}
+
+/**
+ * I make the signed-in user the author of a hypervideo document: who made a
+ * hypervideo decides who may change and delete it, and is not for the client
+ * to say.
+ *
+ * @param stdClass $hypervideo
+ */
+function ftHypervideoSetCreator($hypervideo) {
+
+    if (!isset($hypervideo->meta) || !($hypervideo->meta instanceof stdClass)) {
+        $hypervideo->meta = new stdClass();
+    }
+    $hypervideo->meta->creator   = (string)$_SESSION["ohv"]["user"]["name"];
+    $hypervideo->meta->creatorId = (string)$_SESSION["ohv"]["user"]["id"];
+
+}
+
+/**
+ * The name of a hypervideo document, or "" when it has none.
+ *
+ * @param stdClass|null $hypervideo
+ * @return String
+ */
+function ftHypervideoName($hypervideo) {
+
+    return ($hypervideo !== null && isset($hypervideo->meta) && ($hypervideo->meta instanceof stdClass)
+            && isset($hypervideo->meta->name) && is_scalar($hypervideo->meta->name))
+        ? (string)$hypervideo->meta->name
+        : "";
+
+}
+
+/**
  * @param $src
  * @param $subtitles      uploaded subtitle files, keyed by language
  * @param $subtitleTexts  (optional) WebVTT texts keyed by language, for callers
@@ -126,7 +203,7 @@ function ftHypervideoIndexRead($file) {
  * Returning Code:
  * 0       =   Success. Hypervideo has been added. Returns new object in response.
  * 1       =   failed. User not logged in or inactive. See resp["string"]
- * 4       =   failed. Name (min 3 chars) has not been submitted.
+ * 4       =   failed. $src is not a JSON object, or its name (min 3 chars) has not been submitted.
  * 8       =   failed. $subtitleTexts is not WebVTT keyed by language code.
  */
 function hypervideoAdd($src, $subtitles = false, $subtitleTexts = false) {
@@ -149,14 +226,21 @@ function hypervideoAdd($src, $subtitles = false, $subtitleTexts = false) {
         return $return;
     }
 
-    $newHV = json_decode($src, true);
+    // The document, not the text: what is written below is this object encoded
+    // again, with the signed-in user as its author. The text used to be written
+    // as it came, and with it whatever author it named: anyone signed in could
+    // add a hypervideo in another user's name.
+    $newHV = ftHypervideoDecode($src);
 
-    if ((!$newHV["meta"]["name"]) || (strlen($newHV["meta"]["name"]) <3)) {
+    if (strlen(ftHypervideoName($newHV)) < 3) {
         $return["status"] = "fail";
         $return["code"] = 4;
         $return["string"] = "Name (min 3 chars) has not been submitted.";
         return $return;
     }
+
+    ftHypervideoSetCreator($newHV);
+    $src = ftHypervideoEncode($newHV);
 
     $file = new sharedFile($conf["dir"]["data"]."/hypervideos/_index.json");
     $hvi = ftHypervideoIndexRead($file);
@@ -184,7 +268,6 @@ function hypervideoAdd($src, $subtitles = false, $subtitleTexts = false) {
     $newAi["annotationfiles"]["1"]["hidden"] = false;
     $newAi["annotationfiles"]["1"]["owner"] = $_SESSION["ohv"]["user"]["name"];
     $newAi["annotationfiles"]["1"]["ownerId"] = (string)$_SESSION["ohv"]["user"]["id"];
-    $newHV["annotation-increment"] = 1;
 
     file_put_contents($newHVdir."/annotations/_index.json",json_encode($newAi,$conf["settings"]["json_flags"]));
     file_put_contents($newHVdir."/annotations/1.json","[]");
@@ -217,7 +300,7 @@ function hypervideoAdd($src, $subtitles = false, $subtitleTexts = false) {
  * 0       =   Success. Hypervideo has been cloned. Returns new object in response.
  * 1       =   failed. User not logged in or inactive
  * 3       =   failed. Could not find the resources folder
- * 4       =   failed. Name (min 3 chars) has not been submitted.
+ * 4       =   failed. $src is not a JSON object, or its name (min 3 chars) has not been submitted.
  * 5       =   failed. hypervideoID has not been found
  */
 function hypervideoClone($hypervideoID, $src) {
@@ -232,14 +315,19 @@ function hypervideoClone($hypervideoID, $src) {
         return $return;
     }
 
-    $newHV = json_decode($src,true);
+    // As in hypervideoAdd(): the document encoded again, its author the
+    // signed-in user, who makes the clone.
+    $cloneHV = ftHypervideoDecode($src);
 
-    if ((!$newHV["meta"]["name"]) || (strlen($newHV["meta"]["name"]) <3)) {
+    if (strlen(ftHypervideoName($cloneHV)) < 3) {
         $return["status"] = "fail";
         $return["code"] = 4;
         $return["string"] = "Name (min 3 chars) has not been submitted.";
         return $return;
     }
+
+    ftHypervideoSetCreator($cloneHV);
+    $src = ftHypervideoEncode($cloneHV);
 
     $file = new sharedFile($conf["dir"]["data"]."/hypervideos/_index.json");
     $hvi = ftHypervideoIndexRead($file);
@@ -432,8 +520,8 @@ function hypervideoDelete($hypervideoID,$hypervideoName) {
  * 1       =   failed. Not logged in or user not active. See resp["string"]
  * 3       =   failed. Type not correct.
  * 4       =   failed. HypervideoID not found.
- * 5       =   failed. Permission denied! The user is not an admin, nor is it their own hypervideo.
- * 6       =   failed. $src too short (< 10 chars)
+ * 5       =   failed. Permission denied! The user is not an admin, nor is it their own hypervideo; or $src names another author (meta.creatorId) and the user is not an admin.
+ * 6       =   failed. $src too short (< 10 chars), or not a JSON object
  * 7       =   failed. The hypervideo was changed by someone else (baseVersion).
  * 8       =   failed. $subtitleTexts is not WebVTT keyed by language code.
  */
@@ -442,7 +530,11 @@ function hypervideoChange($hypervideoID, $src, $subtitlesToDelete = false, $subt
     global $conf;
     if ($err = requireLogin()) return $err;
 
-    if (strlen($src) < 10) {
+    // The file is hypervideo.json, a JSON object: anything else is refused
+    // before it is touched. It used to be written as it came.
+    $newHV = (is_string($src) && strlen($src) >= 10) ? ftHypervideoDecode($src) : null;
+
+    if ($newHV === null) {
         $return["status"] = "fail";
         $return["code"] = 6;
         $return["string"] = "Hypervideo JSON has not been sent.";
@@ -474,6 +566,21 @@ function hypervideoChange($hypervideoID, $src, $subtitlesToDelete = false, $subt
         $return["status"] = "fail";
         $return["code"] = 5;
         $return["string"] = "Permission denied! The User is not an admin, nor is it his own hypervideo.";
+        return $return;
+    }
+
+    // Whose hypervideo it is, is not its author's to change: meta.creatorId
+    // decides who may write and delete it, so a document that names another
+    // author would hand the hypervideo to that user (or take it from its
+    // author's reach). Only an admin may do that.
+    $storedCreator = (isset($hv["meta"]["creatorId"]) && is_scalar($hv["meta"]["creatorId"])) ? (string)$hv["meta"]["creatorId"] : null;
+    $sentCreator   = (isset($newHV->meta) && ($newHV->meta instanceof stdClass)
+                      && isset($newHV->meta->creatorId) && is_scalar($newHV->meta->creatorId)) ? (string)$newHV->meta->creatorId : null;
+    if ($sentCreator !== $storedCreator && $_SESSION["ohv"]["user"]["role"] != "admin") {
+        $file->close();
+        $return["status"] = "fail";
+        $return["code"] = 5;
+        $return["string"] = "Permission denied! Only an admin can give a hypervideo to another user.";
         return $return;
     }
 

@@ -578,7 +578,7 @@
     /*  Earlier exports                                                   */
     /* ------------------------------------------------------------------ */
 
-    // The JSON object that starts at text[from] ("{"), up to its closing brace.
+    // The JSON object or array that starts at text[from] ("{" or "["), up to the bracket that closes it.
     function jsonObjectAt(text, from) {
         var depth = 0, inString = false;
         for (var i = from; i < text.length; i++) {
@@ -588,9 +588,9 @@
                 else if (c === '"') { inString = false; }
             } else if (c === '"') {
                 inString = true;
-            } else if (c === '{') {
+            } else if (c === '{' || c === '[') {
                 depth++;
-            } else if (c === '}') {
+            } else if (c === '}' || c === ']') {
                 if (--depth === 0) { return text.slice(from, i + 1); }
             }
         }
@@ -709,6 +709,8 @@
         hypervideoBundle: hypervideoBundle,
         cdnLibrary:       cdnLibrary,
         blockJSON:        blockJSON,
+        scriptElements:   scriptElements,
+        jsonAt:           jsonObjectAt,
 
         firstBlockText:   firstBlockText,
         replaceBlock:     replaceBlock,
