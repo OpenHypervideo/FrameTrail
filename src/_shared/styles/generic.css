@@ -788,6 +788,10 @@ input:checked + .slider:before {
 
 /* Option Cards */
 
+.optionCards {
+    margin-left: 4px;
+}
+
 .optionCards > div[data-value] {
     display: inline-flex;
     flex-direction: column;
