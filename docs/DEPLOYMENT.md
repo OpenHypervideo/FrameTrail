@@ -9,7 +9,9 @@ This guide covers the three ways to run FrameTrail (server, local folder, and in
 Full multi-user mode with file uploads and user management.
 
 **Requirements:**
-- PHP 7.4+
+- PHP 7.4+ with the extensions curl, mbstring and dom (dom cleans uploaded SVGs: without it no SVG is accepted); gd for resizing pictures and thumbnails, FFmpeg for transcoding video and sound (both optional)
+- CA certificates curl can find (`curl.cainfo` in php.ini, or the system's): the server verifies every https address it fetches (Import from an address, Copy media files, link previews, Openverse, avatars), and fetches nothing over https without them
+- On Apache, `mod_rewrite` and `mod_headers`
 - The directory needs write permissions so FrameTrail can create `_data/`
 
 **Quickest local setup:**
@@ -22,7 +24,13 @@ Then open `http://localhost:8080`. No Apache, no XAMPP needed if PHP is installe
 
 Among those rules, two keep uploaded files inert, and on nginx both need an equivalent of their own: no `.php` (or `.phtml`, `.phar`, …) is executed anywhere except directly in `_server/`, and `.svg` files are served with `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:`, so an SVG opened directly cannot run script on the instance's origin. With nginx, make sure your `location ~ \.php$` block only matches `_server/`, and add the header in a `location ~* \.svgz?$` block.
 
-The rules also deny the dot-directories in `_data/`: `.auth/` (secrets and external-auth state), `.collab/` (presence and locks) and `.extensions/` (server extensions' private storage). On nginx, deny every path inside `_data/` with a segment that starts with a dot.
+The rules also deny the dot-directories in `_data/`: `.auth/` (secrets, external-auth state, rate limits), `.collab/` (presence and locks) and `.extensions/` (server extensions' private storage). On nginx, deny every path inside `_data/` with a segment that starts with a dot. Files in a data directory are served with `X-Content-Type-Options: nosniff` (on nginx, add it for the `_data` paths), so a browser never makes a page or a script of an uploaded file.
+
+What the server takes, and from whom:
+
+- **Actions that change something are taken by POST only** (an answer 405 to GET), also those of server extensions; only actions that read (`userGet`, `userCheckLogin`, `userTokenList`, `fileGetByFilter`, `fileGetCapabilities`, `tagUsage`, `configVersions`, `dataExport`) answer GET too. A request **from another site** that carries the visitor's session is refused (403): the browser's `Sec-Fetch-Site`, and `Origin`, which must be the host the request went to. Behind a reverse proxy that changes the host, pass the original one on (`X-Forwarded-Host` or `Forwarded: host=…`), or saving is refused. Requests with a [personal API token](#personal-api-tokens-apitokens) and requests without a session are not affected.
+- **Uploads are stored by what they are**, not by the type or name the browser sends: a file whose content is not the picture, video, sound or PDF it claims to be is refused (code 9). SVGs are stored without script, links to elsewhere and stylesheets that load anything. A resource that points elsewhere must be an http(s) address. The author of a new hypervideo is whoever is signed in; only an administrator can give a hypervideo to another user.
+- **The server fetches addresses for signed-in users only**, and only on the public internet: every address a name resolves to must be public (not this machine, the private network, link-local and cloud metadata addresses, and the other reserved blocks), checked again on every redirect, and connected to as checked (DNS rebinding cannot slip a private address in between).
 
 **Steps:**
 
@@ -174,19 +182,36 @@ Until a FrameTrail release that reads the portable HTML format is published on n
 
 ### Import
 
-The **Import** button next to "Create Hypervideo" (sidebar, edit mode; in server, local-folder and project-file mode — in memory there is nothing to import into) reads:
+The **Import** button next to "Create Hypervideo" (sidebar, edit mode; in server, local-folder and project-file mode — in memory there is nothing to import into) opens a dialog that takes a drop anywhere on it, "Choose file", "Choose folder", or an address.
 
-- a page in the portable HTML format, or an HTML export of an earlier FrameTrail (its data is read, never run);
+**From a file or a folder:**
+
+- a page in the portable HTML format (all its data blocks), or an HTML export of an earlier FrameTrail;
 - a bundle (`.json`), or a `hypervideo.json` that Save As JSON wrote earlier;
-- a zip of a `_data` folder: Export's ZIP Archive (with or without media files), or the server's backup (`dataExport`).
+- a zip of a `_data` folder: Export's ZIP Archive (with or without media files), or the server's backup (`dataExport`). Only its directory and the files the import needs are read, so a zip with large videos never has to fit in memory;
+- a `_data` folder, or a folder that holds one (`users.json` and hidden folders are never read);
+- a page saved from a site that offers its data (see "From an address"; its own address is taken from `og:url` or its canonical link).
 
-The dialog lists the hypervideos, their annotations, subtitles and code, and imports them:
+**From an address** (http or https): FrameTrail looks for its data there, in this order, and runs nothing it finds:
 
-- every hypervideo gets a **new id** and **belongs to you**; jumps between hypervideos of the same file are pointed at the new ids;
-- **resources** this instance already has (the same URL or file) are reused, the others are added. Media files a zip carries are copied (uploaded on a server, which needs uploads to be allowed; not into a project file, which holds none); all other relative media paths point at the folder the file came from, and files that cannot be found anywhere are listed;
+- what the address itself holds: anything of the list above, or a [IIIF Presentation 3](https://iiif.io/api/presentation/3.0/) manifest with a video (its label becomes the name, the video the clip, WebVTT files it names as `supplementing` the subtitles, `tagging` and `commenting` annotations with a time text annotations);
+- what a page there advertises: `<link rel="alternate" type="application/json">` (or `application/ld+json`) to such data, and `<video data-frametrail-annotations="…">`;
+- FrameTrail annotations a page holds as JSON in an inline script, with the video it declares (schema.org `VideoObject`, `og:video`, `<video>`/`<source>`); completed by a manifest the page advertises (its transcript), and given a default layout: a Transcript view and an annotations view on the right;
+- another FrameTrail: the `_data` folder beside the page. Its hypervideos are listed and only the chosen ones read in full; `#hypervideo=<id>` at the end of the address chooses one.
+
+The browser reads the address first. What it may not read (a site that does not allow other sites to read it, no CORS), a server reads instead, for signed-in users (`importFetch`: text only, at most 5 MB, 600 addresses per user in 10 minutes). Without a server, such an address cannot be read: save the page and drop it, or use the address of the data itself. A zip at an address is read by the browser only.
+
+**The review** lists what is imported and keeps everything that changes the project apart:
+
+- every hypervideo gets a **new id** and **belongs to you**; jumps between hypervideos of the same source are pointed at the new ids. Of a project, the hypervideos are chosen one by one; only the resources the chosen ones use come along;
+- **resources** this instance already has (the same URL or file) are reused, the others are added. **Media** stay where they are and are linked, unless "Copy media files" is switched on (on a server that allows uploads, and in local-folder mode): the server copies them from their addresses and checks what they are (`fileImportFromUrl`), in a local folder the browser does. Media files a zip or a folder carries are copied (not into a project file, which holds none). Streams (HLS) are always linked. What cannot be copied stays linked and is listed;
 - **annotations** of all users go into your own annotations of each hypervideo, each keeping its author, so you can edit them from then on (a switch, on by default);
-- **code** — global events, code snippets, the hypervideo's custom CSS and the global CSS — is imported only when "Import code" is switched on, and on a server only by an administrator;
-- of a **project**, the overview map (it replaces this instance's), the playback settings (theme, language, video fit, transition between hypervideos, overview, pairing with phones) and the global CSS (added to this instance's) are switches of their own: on when this instance has no hypervideos yet, administrators only on a server, and the settings and CSS not at all when a platform manages them (`externalSettings`). Tags this instance lacks are added under the ids the imported items name.
+- **code**: the review lists all of it. Global events, code snippets and the hypervideo's custom CSS come only with "Import code" (off by default; any editor may switch it on). Code that is part of the content — overlays with code for their events, views with code for a click, Custom HTML views, HTML items, texts with scripts, frames or forms in them — comes with the content, and runs for everyone who opens the hypervideo: import only from sources you trust;
+- **changes to this project**, of a project only, in a box of their own: replace the overview map, take over the playback settings (each one that would change is listed, old and new), add the global CSS. They are always off by default, on a server for administrators only, and the settings and CSS not at all when a platform manages them (`externalSettings`). Settings that take effect at the next start (the overview's grid or map, the language) offer a reload. Tags this instance lacks are added under the ids the imported items name.
+
+Before anything is written, the import is validated against the schemas and checked for what would stop it half-way (media paths that point where this page cannot load from, subtitles that are not WebVTT); then nothing is written. The result lists the imported hypervideos, with links, and what was not copied or not found.
+
+**To make a page importable**, link its data: a bundle, a page in the portable format or a IIIF manifest, through `<link rel="alternate" type="application/json" href="…">`, served with `Access-Control-Allow-Origin: *` so a browser without a server can read it too.
 
 ## Player Initialization
 

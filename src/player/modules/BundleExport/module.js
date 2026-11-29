@@ -675,7 +675,7 @@ FrameTrail.defineModule('BundleExport', function(FrameTrail){
             handle = chosen;
             return StorageAdapterLocal.isEmptyFolder(handle);
         }).then(function(empty) {
-            if (!empty) { throw new Error(labels['ExportFolderNotEmpty'].replace('%s', handle.name)); }
+            if (!empty) { throw new Error(labels['ExportFolderNotEmpty'].replace('%s', function() { return handle.name; })); }
             target = new StorageAdapterLocal();
             return target.init(handle);
         }).then(function() {

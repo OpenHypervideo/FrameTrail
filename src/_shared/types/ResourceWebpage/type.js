@@ -45,6 +45,8 @@ FrameTrail.defineType(
                 renderContent: function() {
 
                     var iFrameSource = (this.resourceData.src.indexOf('//') != -1) ? this.resourceData.src.replace(/^\/\//, 'https://') : FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.src);
+                    // A page on the web or a file of the instance, never a javascript: or data: URL
+                    iFrameSource = FrameTrailMarkup.safeURL(iFrameSource, { schemes: ['http', 'https', 'blob', 'file'], relative: false });
 
                     var resourceDetail = document.createElement('div');
                     resourceDetail.className = 'resourceDetail';
@@ -59,7 +61,7 @@ FrameTrail.defineType(
                         if (this.resourceData.thumb) {
                             thumbSource = /^(https?:)?\/\//.test(this.resourceData.thumb)
                                 ? this.resourceData.thumb.replace(/^\/\//, 'https://')
-                                : FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb);
+                                : this.mediaURL(this.resourceData.thumb);
                         }
 
                         var domain = '';
@@ -71,17 +73,17 @@ FrameTrail.defineType(
                         var cardHtml = '<div class="resourceCardHeader">'
                             + '<span class="resourceCardTypeIcon"><span class="icon-window"></span></span>'
                             + '<div class="resourceCardMeta">'
-                            + '<div class="resourceCardTitle">' + (this.resourceData.name || domain || '') + '</div>'
-                            + '<div class="resourceCardSubtitle">' + domain + '</div>'
+                            + '<div class="resourceCardTitle">' + FrameTrailMarkup.escapeText(this.resourceData.name || domain || '') + '</div>'
+                            + '<div class="resourceCardSubtitle">' + FrameTrailMarkup.escapeText(domain) + '</div>'
                             + '</div>'
                             + '</div>';
 
                         if (thumbSource) {
-                            cardHtml += '<div class="resourceCardThumb"><img src="' + thumbSource + '" alt=""></div>';
+                            cardHtml += '<div class="resourceCardThumb"><img src="' + FrameTrailMarkup.escapeAttribute(thumbSource) + '" alt=""></div>';
                         }
 
                         if (this.resourceData.attributes.description) {
-                            cardHtml += '<div class="resourceCardContent"><p>' + this.resourceData.attributes.description + '</p></div>';
+                            cardHtml += '<div class="resourceCardContent"><p>' + FrameTrailMarkup.escapeText(this.resourceData.attributes.description) + '</p></div>';
                         }
 
                         card.innerHTML = cardHtml;
@@ -89,10 +91,18 @@ FrameTrail.defineType(
 
                     } else {
 
+                        // A page from another site keeps its own origin in the frame. A page of this origin (or a blob:
+                        // or file: URL) must not: with scripts and the page's origin it could lift its own sandbox.
+                        var keepsOrigin = false;
+                        try {
+                            var frameURL = new URL(iFrameSource, window.location.href);
+                            keepsOrigin = /^https?:$/.test(frameURL.protocol) && frameURL.origin !== window.location.origin;
+                        } catch (e) { keepsOrigin = false; }
+
                         var _iframeWrapper = document.createElement('div');
                         _iframeWrapper.innerHTML = '<iframe frameborder="0" webkitAllowFullScreen mozallowfullscreen allowFullScreen src="'
-                            + iFrameSource
-                            + '" sandbox="allow-same-origin allow-scripts allow-popups allow-forms"></iframe>';
+                            + FrameTrailMarkup.escapeAttribute(iFrameSource || 'about:blank')
+                            + '" sandbox="' + (keepsOrigin ? 'allow-same-origin ' : '') + 'allow-scripts allow-popups allow-forms"></iframe>';
                         var iFrame = _iframeWrapper.firstElementChild;
                         iFrame.addEventListener('error', function() { return true; });
                         iFrame.addEventListener('message', function() { return true; });
@@ -133,9 +143,9 @@ FrameTrail.defineType(
                     }
 
                     var thumbBackground = (this.resourceData.thumb ?
-                            "--thumb-bg: url('"+ FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb) +"'); background-image: var(--thumb-bg);" : "" );
+                            "--thumb-bg: "+ FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb)) +"; background-image: var(--thumb-bg);" : "" );
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
 
                     // The site's icon, from the icon service the ResourceManager asks
                     // where no server can read the page: shown at icon size
@@ -144,9 +154,9 @@ FrameTrail.defineType(
                     }
 
                     var _thumbWrapper = document.createElement('div');
-                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-resourceID="'+ trueID +'" data-type="'+ this.resourceData.type +'" style="'+ thumbBackground +'">'
+                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-resourceID="'+ FrameTrailMarkup.escapeAttribute(String(trueID)) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'" style="'+ thumbBackground +'">'
                         + '<div class="resourceOverlay"><div class="resourceIcon"><span class="icon-window"></span></div></div>'
-                        + '<div class="resourceTitle">'+ this.resourceData.name +'</div>'
+                        + '<div class="resourceTitle">'+ FrameTrailMarkup.escapeText(this.resourceData.name) +'</div>'
                         + '</div>';
                     var thumbElement = _thumbWrapper.firstElementChild;
 

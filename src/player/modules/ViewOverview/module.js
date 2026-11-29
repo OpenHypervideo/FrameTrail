@@ -104,7 +104,7 @@ FrameTrail.defineModule('ViewOverview', function(FrameTrail){
         // spend their whole retry budget waiting for a layout that is never
         // coming; skipping them here puts a filtered-out hypervideo on the same
         // footing as one that is not on the map — no anchor, no animation.
-        return domElement.querySelector('[data-hypervideoid="' + hypervideoID + '"]:not(.filteredOut)');
+        return domElement.querySelector('[data-hypervideoid="' + CSS.escape(String(hypervideoID)) + '"]:not(.filteredOut)');
 
     }
 
@@ -137,7 +137,7 @@ FrameTrail.defineModule('ViewOverview', function(FrameTrail){
         if (!hypervideoID) return;
 
         // A hypervideo placed on the map more than once has a pin per place.
-        domElement.querySelectorAll('[data-hypervideoid="' + hypervideoID + '"]').forEach(function(el) {
+        domElement.querySelectorAll('[data-hypervideoid="' + CSS.escape(String(hypervideoID)) + '"]').forEach(function(el) {
             el.classList.add('activeHypervideo');
         });
 
@@ -153,8 +153,7 @@ FrameTrail.defineModule('ViewOverview', function(FrameTrail){
      * them in place, because a map that reflowed would no longer be a map.
      *
      * The title is read from the database rather than from the elements'
-     * data-name attribute, which is interpolated unescaped when a thumb is
-     * built and cannot be trusted to survive a quote in the title.
+     * data-name attribute.
      *
      * Note what this does *not* do on the map: a hypervideo that was never
      * placed has no pin, so it cannot be found here. That is the same bargain
@@ -653,7 +652,7 @@ FrameTrail.defineModule('ViewOverview', function(FrameTrail){
         function findThumbAndAnimate() {
             // Find the element representing this hypervideo: a grid thumb or a
             // map pin, the one it was opened from if it has several
-            var thumbElement = (openedFromPin && domElement.querySelector('[data-hypervideoid="' + hypervideoID + '"][data-pin="' + openedFromPin + '"]:not(.filteredOut)'))
+            var thumbElement = (openedFromPin && domElement.querySelector('[data-hypervideoid="' + CSS.escape(String(hypervideoID)) + '"][data-pin="' + CSS.escape(String(openedFromPin)) + '"]:not(.filteredOut)'))
                              || getElementForHypervideo(hypervideoID),
                 thumbRect    = thumbElement ? thumbElement.getBoundingClientRect() : null;
 
@@ -828,7 +827,7 @@ FrameTrail.defineModule('ViewOverview', function(FrameTrail){
                 // opened from, not to its first.
                 if (thumbToAnimate && !thumbToAnimate.isConnected) {
                     thumbToAnimate = thumbToAnimate.dataset.pin
-                                   ? domElement.querySelector('[data-pin="' + thumbToAnimate.dataset.pin + '"]:not(.filteredOut)')
+                                   ? domElement.querySelector('[data-pin="' + CSS.escape(thumbToAnimate.dataset.pin) + '"]:not(.filteredOut)')
                                    : null;
                 }
 

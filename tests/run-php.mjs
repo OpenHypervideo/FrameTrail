@@ -730,6 +730,9 @@ describe('server security (src/_server/)', () => {
         assert.equal((await get(a, { a: 'oembedProxy', url: 'https://embed.bsky.app/oembed?url=x' })).status, 405);
         assert.equal((await get(a, { a: 'importFetch', url: remote + '/data.json' })).status, 405);
         assert.equal((await get(a, { a: 'fileImportFromUrl', url: remote + '/pixel.png', name: 'Pixel' })).status, 405);
+        assert.equal((await get(a, { a: 'setupCheck' })).status, 405, 'setupCheck can change folder permissions');
+        assert.equal((await get(a, { a: 'setupCheckDetailed' })).status, 405, 'setupCheckDetailed writes the session');
+        assert.equal(String((await a.post({ a: 'setupCheck' })).code), '1', 'by POST it answers');
         assert.equal((await get(a, { a: 'someExtensionAction' })).status, 405, 'a name FrameTrail does not know is POST only too');
         assert.equal((await get(a, {})).status, 405, 'and so is no action at all');
 
@@ -741,7 +744,7 @@ describe('server security (src/_server/)', () => {
         assert.equal(String((await get(a, { a: 'tagUsage' })).json.code), '0');
     });
 
-    test('a request from another site that carries the session is refused (403); same site, no session and API tokens pass', async () => {
+    test('a request from another site that carries the session is refused (403); same origin, no session and API tokens pass', async () => {
         const file = path.join(folder.dir, 'tagdefinitions.json');
         const add  = (id, headers, client = a, more = {}) => raw(Object.assign({ form: { a: 'tagAdd', tagName: id, label: id, dataPath: folder.dataPath }, headers, client }, more));
 
@@ -752,7 +755,10 @@ describe('server security (src/_server/)', () => {
         assert.equal(foreignOrigin.status, 403, 'without Sec-Fetch-Site, Origin decides: ' + foreignOrigin.text);
         assert.equal((await add('null-origin', { Origin: 'null' })).status, 403);
         assert.equal((await add('other-port', { Origin: 'http://127.0.0.1:1' })).status, 403, 'another port is another origin');
-        for (const id of ['cross-site', 'foreign-origin', 'null-origin', 'other-port']) {
+        // Another subdomain or another port of this site: the cookie goes there too, so Origin decides.
+        assert.equal((await add('same-site-subdomain', { 'Sec-Fetch-Site': 'same-site', Origin: 'https://other.example' })).status, 403);
+        assert.equal((await add('same-site-port', { 'Sec-Fetch-Site': 'same-site', Origin: 'http://127.0.0.1:1' })).status, 403);
+        for (const id of ['cross-site', 'foreign-origin', 'null-origin', 'other-port', 'same-site-subdomain', 'same-site-port']) {
             assert.ok(!(id in readJSON(file)), id + ' must not have been added');
         }
 
@@ -764,7 +770,6 @@ describe('server security (src/_server/)', () => {
         };
         await ok('same-origin-header', { Origin: base });
         await ok('same-origin', { 'Sec-Fetch-Site': 'same-origin', Origin: base });
-        await ok('same-site', { 'Sec-Fetch-Site': 'same-site', Origin: 'https://other.example' });
         await ok('typed', { 'Sec-Fetch-Site': 'none' });
         await ok('behind-a-proxy', { Origin: 'https://frametrail.example', 'X-Forwarded-Host': 'frametrail.example' });
         await ok('behind-another-proxy', { Origin: 'https://frametrail.example:8443', Forwarded: 'for=192.0.2.1;host="frametrail.example:8443";proto=https' });
@@ -935,19 +940,19 @@ return array("actions" => array("fttestTouch" => "ftTestTouch"), "routes" => arr
         script.bearer = created.response.token;
         assert.equal(String((await fetched({ url: remote + '/data.json' }, script)).code), '403');
 
-        // 120 fetches in ten minutes per user; then 429 until the window ends.
+        // 600 fetches in ten minutes per user; then 429 until the window ends.
         const digest = crypto.createHash('sha256').update('2').digest('hex').slice(0, 32),
               state  = path.join(folder.dir, '.auth', 'ratelimit', 'importFetch', digest);
         assert.equal(String((await fetched({ url: remote + '/data.json' }, b)).code), '0');
         assert.equal(readJSON(state).count, 1, 'counted per user');
-        writeJSON(state, { since: Math.floor(Date.now() / 1000), count: 120 });
+        writeJSON(state, { since: Math.floor(Date.now() / 1000), count: 600 });
         const limited = await fetched({ url: remote + '/data.json' }, b);
         assert.equal(limited.httpStatus, 429, JSON.stringify(limited));
         assert.equal(limited.reason, 'rateLimited');
         assert.equal(String(limited.code), '9');
         assert.ok(limited.retryAfter > 0 && limited.retryAfter <= 600);
         assert.equal(String((await fetched({ url: remote + '/data.json' })).code), '0', 'another user is not held up');
-        writeJSON(state, { since: Math.floor(Date.now() / 1000) - 601, count: 120 });
+        writeJSON(state, { since: Math.floor(Date.now() / 1000) - 601, count: 600 });
         assert.equal(String((await fetched({ url: remote + '/data.json' }, b)).code), '0', 'a new window');
     });
 
@@ -1103,6 +1108,61 @@ return array("actions" => array("fttestTouch" => "ftTestTouch"), "routes" => arr
         // FFmpeg reads the uploaded file and nothing it names: a playlist is no video.
         const playlist = await upload(a, { type: 'video', name: 'A playlist' }, Buffer.from('#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:10,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n'), 'list.m3u8', 'video/mp4');
         assert.equal(String(playlist.code), '6', JSON.stringify(playlist));
+    });
+
+    test('fileUpload: a thumbnail sent along is taken in any data: form; one that is no picture leaves it to the server', async () => {
+        const sent = async (name, thumb) => {
+            const answer = await upload(a, { type: 'image', name, thumb }, Buffer.from(PIXEL_PNG, 'base64'), 'pixel.png', 'image/png');
+            assert.equal(String(answer.code), '0', JSON.stringify(answer));
+            return resources()[String(answer.response.resId)];
+        };
+
+        // As a FileReader writes a blob without a type (a file of a zip)
+        const untyped = await sent('Untyped thumb', 'data:application/octet-stream;base64,' + PIXEL_GIF.toString('base64'));
+        assert.ok(untyped.thumb, JSON.stringify(untyped));
+        assert.ok(fs.readFileSync(path.join(resourcesDir(), untyped.thumb)).equals(PIXEL_GIF), 'the picture sent');
+
+        // Not a picture: as if none was sent, the server makes its own (with GD)
+        const broken = await sent('Broken thumb', 'data:image/png;base64,' + Buffer.from('<html></html>').toString('base64'));
+        const gd = spawnSync('php', ['-r', 'echo extension_loaded("gd") ? 1 : 0;'], { encoding: 'utf8' }).stdout === '1';
+        if (gd) {
+            assert.ok(broken.thumb, 'the server made one: ' + JSON.stringify(broken));
+            assert.ok(fs.readFileSync(path.join(resourcesDir(), broken.thumb)).subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])));
+        } else {
+            assert.equal(broken.thumb, undefined);
+        }
+    });
+
+    test('fileUploadThumb: the new picture is where annotations and overlays find the old one', async () => {
+        const thumbOf = (resource) => fs.readFileSync(path.join(resourcesDir(), resource.thumb));
+        const made = async (name) => {
+            const answer = await upload(a, { type: 'image', name, thumb: 'data:image/png;base64,' + PIXEL_PNG }, PIXEL_GIF, 'pixel.gif', 'image/gif');
+            assert.equal(String(answer.code), '0', JSON.stringify(answer));
+            return String(answer.response.resId);
+        };
+
+        // Items keep a copy of their resource's thumb: a new thumbnail goes into the same file.
+        const first = await made('Thumb one'), before = resources()[first].thumb;
+        const changed = await a.post({ a: 'fileUploadThumb', resourcesID: first, thumb: 'data:image/png;base64,' + PIXEL_GIF.toString('base64') });
+        assert.equal(String(changed.code), '0', JSON.stringify(changed));
+        assert.equal(resources()[first].thumb, before, 'the same file');
+        assert.ok(thumbOf(resources()[first]).equals(PIXEL_GIF), 'holding the new picture');
+
+        // A file two resources share (made before names were reserved) is not the one resource's to change.
+        const second = await made('Thumb two');
+        const index = readJSON(path.join(resourcesDir(), '_index.json'));
+        index.resources[second].thumb = before;
+        writeJSON(path.join(resourcesDir(), '_index.json'), index);
+        const shared = await a.post({ a: 'fileUploadThumb', resourcesID: second, thumb: 'data:image/png;base64,' + PIXEL_PNG });
+        assert.equal(String(shared.code), '0', JSON.stringify(shared));
+        assert.notEqual(resources()[second].thumb, before, 'a file of its own');
+        assert.ok(thumbOf(resources()[first]).equals(PIXEL_GIF), 'the other resource keeps its picture');
+        assert.ok(thumbOf(resources()[second]).equals(Buffer.from(PIXEL_PNG, 'base64')));
+
+        // Pictures only.
+        const page = await a.post({ a: 'fileUploadThumb', resourcesID: second, thumb: Buffer.from('<html><script>alert(1)</script></html>').toString('base64') });
+        assert.equal(String(page.code), '9', JSON.stringify(page));
+        assert.ok(thumbOf(resources()[second]).equals(Buffer.from(PIXEL_PNG, 'base64')), 'unchanged');
     });
 
     test('fileUpload: an SVG is stored without script; a URL resource is an http(s) address', async () => {

@@ -37,20 +37,22 @@ FrameTrail.defineType(
                  */
                 renderThumb: function() {
 
-                    var hypervideoID    = FrameTrail.module('Database').getIdOfHypervideo(this.data),
+                    var Markup          = FrameTrailMarkup,
+
+                        hypervideoID    = FrameTrail.module('Database').getIdOfHypervideo(this.data),
 
                         href            =     '#hypervideo='
                                             + hypervideoID,
 
                         thumbBackground = (this.data.thumb ?
-                            'background-image: url('+ FrameTrail.module('RouteNavigation').getResourceURL(this.data.thumb) +');' : '' );
+                            'background-image: '+ Markup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(this.data.thumb)) +';' : '' );
 
                     var _thumbWrapper = document.createElement('div');
-                    _thumbWrapper.innerHTML = '<div class="hypervideoThumb" data-hypervideoid="'+ hypervideoID +'" data-name="'+ this.data.name +'" style="'+ thumbBackground +'">'
+                    _thumbWrapper.innerHTML = '<div class="hypervideoThumb" data-hypervideoid="'+ Markup.escapeAttribute(hypervideoID) +'" data-name="'+ Markup.escapeAttribute(this.data.name) +'" style="'+ thumbBackground +'">'
                                             + '<div class="hypervideoThumbContent">'
-                                            + '    <a href="'+ href +'" class="hypervideoIcon"><span class="icon-play-circled"></span></a>'
+                                            + '    <a href="'+ Markup.escapeAttribute(href) +'" class="hypervideoIcon"><span class="icon-play-circled"></span></a>'
                                             + '</div>'
-                                            + '<div class="hypervideoTitle">'+ this.data.name +'</div>'
+                                            + '<div class="hypervideoTitle">'+ Markup.escapeText(this.data.name) +'</div>'
                                             + '</div>';
 
                     return _thumbWrapper.firstElementChild;

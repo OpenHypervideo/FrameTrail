@@ -2045,7 +2045,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
 
             if (shownIn.length) {
                 text.className = 'annotationDisplayShownIn';
-                text.textContent = labels['AnnotationDisplayShownIn'].replace('%s', shownIn.join(', '));
+                text.textContent = labels['AnnotationDisplayShownIn'].replace('%s', function() { return shownIn.join(', '); });
             } else {
                 text.className = 'message active';
                 text.textContent = labels[canShow ? 'MessageAnnotationDisplayFiltered' : 'MessageAnnotationDisplayNoViews'];

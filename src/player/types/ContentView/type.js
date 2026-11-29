@@ -21,6 +21,19 @@ FrameTrail.defineType(
         // the playback for this long, so somebody who swiped can look at what they swiped to.
         var TOUCH_FOLLOW_PAUSE = 6000;
 
+        // What can stand in a class attribute (FrameTrailMarkup, markup/), as names: a view's cssClass, tags.
+        var Markup = FrameTrailMarkup;
+        function classNames(list) {
+            var names = Markup.classTokens(list);
+            return names ? names.split(' ') : [];
+        }
+
+        // The markup of a view's tab name: its icon (class names) around its name (text).
+        function tabNameHTML(data) {
+            var name = Markup.escapeText(data.name);
+            return data.icon ? '<span class="'+ Markup.classTokens(data.icon) +'">'+ name +'</span>' : name;
+        }
+
         /**
          * I delegate to the single schematic generator owned by the ViewLayout
          * module, so the Layout Editor palette and these previews can never
@@ -510,8 +523,7 @@ FrameTrail.defineType(
                     var self = this;
 
                     self.contentViewTab.setAttribute('data-type', self.contentViewData.type);
-                    self.contentViewTab.querySelector('.contentViewTabName').innerHTML =
-                        self.contentViewData.icon ? '<span class="'+ self.contentViewData.icon +'">'+ self.contentViewData.name +'</span>' : self.contentViewData.name;
+                    self.contentViewTab.querySelector('.contentViewTabName').innerHTML = tabNameHTML(self.contentViewData);
 
                     self.contentViewContainer.setAttribute('data-type', self.contentViewData.type);
                     self.contentViewContainer.setAttribute('data-size', self.contentViewData.contentSize);
@@ -522,13 +534,12 @@ FrameTrail.defineType(
                         if (quizSummary) { quizSummary.remove(); }
                     }
 
-                    // Sync cssClass on container
+                    // Sync cssClass on container: the names it holds that can be class names (it may hold several,
+                    // and one with a space or a quote made classList throw, which stopped the whole player)
                     if (self._prevCssClass && self._prevCssClass !== self.contentViewData.cssClass) {
-                        self.contentViewContainer.classList.remove(self._prevCssClass);
+                        classNames(self._prevCssClass).forEach(function(name) { self.contentViewContainer.classList.remove(name); });
                     }
-                    if (self.contentViewData.cssClass) {
-                        self.contentViewContainer.classList.add(self.contentViewData.cssClass);
-                    }
+                    classNames(self.contentViewData.cssClass).forEach(function(name) { self.contentViewContainer.classList.add(name); });
                     self._prevCssClass = self.contentViewData.cssClass;
 
                     // "Start collapsed" says how the area starts, not how it stays: it is applied when the view is
@@ -887,7 +898,7 @@ FrameTrail.defineType(
                         if (!tag.known) { return; }
                         var label = document.createElement('span');
                         label.className = 'resourceTag';
-                        try { label.classList.add(tag.id); } catch (e) { /* an id that is no class name */ }
+                        classNames(tag.id).forEach(function(name) { label.classList.add(name); });
                         label.setAttribute('data-tag', tag.id);
                         label.textContent = tag.label;
                         line.appendChild(label);
@@ -1796,8 +1807,7 @@ FrameTrail.defineType(
                     var self = this;
 
                     self.contentViewPreviewTab.setAttribute('data-type', self.contentViewData.type);
-                    self.contentViewPreviewTab.querySelector('.contentViewTabName').innerHTML =
-                        self.contentViewData.icon ? '<span class="'+ self.contentViewData.icon +'">'+ self.contentViewData.name +'</span>' : self.contentViewData.name;
+                    self.contentViewPreviewTab.querySelector('.contentViewTabName').innerHTML = tabNameHTML(self.contentViewData);
 
                     self.contentViewPreviewElement.setAttribute('data-type', self.contentViewData.type);
                     self.contentViewPreviewElement.setAttribute('data-size', self.contentViewData.contentSize);
@@ -1815,7 +1825,7 @@ FrameTrail.defineType(
                     tabElement.className = 'contentViewTab';
                     tabElement.setAttribute('data-type', self.contentViewData.type);
                     tabElement.innerHTML = '    <div class="contentViewTabName">'
-                                         + (self.contentViewData.icon ? '<span class="'+ self.contentViewData.icon +'">'+ self.contentViewData.name +'</span>' : self.contentViewData.name)
+                                         + tabNameHTML(self.contentViewData)
                                          + '</div>'
                                          + (withCloseButton ? '    <div class="layoutAreaToggleCloseButton"></div>' : '');
                     tabElement.addEventListener('click', function() { onActivate.call(self); });
@@ -1870,8 +1880,8 @@ FrameTrail.defineType(
                     var self = this,
                         _w = document.createElement('div');
                     _w.innerHTML = '<div class="contentViewContainer"'
-                                 + ' data-size="'+ self.contentViewData.contentSize +'"'
-                                 + ' data-type="'+ self.contentViewData.type +'">'
+                                 + ' data-size="'+ Markup.escapeAttribute(self.contentViewData.contentSize) +'"'
+                                 + ' data-type="'+ Markup.escapeAttribute(self.contentViewData.type) +'">'
                                  + '    <div class="contentViewScroll">'
                                  + '        <div class="contentViewContents"></div>'
                                  + '    </div>'
@@ -1881,9 +1891,7 @@ FrameTrail.defineType(
                                  + '</div>';
                     var containerElement = _w.firstElementChild;
 
-                    if (self.contentViewData.cssClass) {
-                        containerElement.classList.add(self.contentViewData.cssClass);
-                    }
+                    classNames(self.contentViewData.cssClass).forEach(function(name) { containerElement.classList.add(name); });
 
                     return containerElement;
 
@@ -2261,8 +2269,8 @@ FrameTrail.defineType(
                     var self = this,
                         _wp = document.createElement('div');
                     _wp.innerHTML = '<div class="contentViewPreview"'
-                                  + ' data-size="'+ self.contentViewData.contentSize +'"'
-                                  + ' data-type="'+ self.contentViewData.type +'">'
+                                  + ' data-size="'+ Markup.escapeAttribute(self.contentViewData.contentSize) +'"'
+                                  + ' data-type="'+ Markup.escapeAttribute(self.contentViewData.type) +'">'
                                   + '    <div class="contentViewOptions">'
                                   + '        <button class="editContentView"><span class="icon-pencil"></span></button>'
                                   + '        <button class="deleteContentView"><span class="icon-trash"></span></button>'
@@ -3292,7 +3300,7 @@ FrameTrail.defineType(
                         column    = tileIndex % sprite.columns,
                         row       = Math.floor(tileIndex / sprite.columns);
 
-                    element.style.backgroundImage    = 'url("' + sprite.url + '")';
+                    element.style.backgroundImage    = Markup.cssURL(sprite.url);
                     element.style.backgroundSize     = (sprite.columns * 100) + '% ' + (sprite.rows * 100) + '%';
                     element.style.backgroundPosition = (column * 100 / (sprite.columns - 1)) + '% '
                                                      + (row * 100 / (sprite.rows - 1)) + '%';
@@ -4021,18 +4029,18 @@ FrameTrail.defineType(
                     editingUI.innerHTML = '    <div class="layoutRow">'
                                     +'        <div class="generic column-4">'
                                     +'            <label>'+ self.labels['GenericName'] +':</label>'
-                                    +'            <input type="text" class="contentViewData" data-property="name" value="'+ contentViewData.name +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'            <input type="text" class="contentViewData" data-property="name" value="'+ Markup.escapeAttribute(contentViewData.name) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'        </div>'
                                     +'        <div class="generic column-4">'
                                     +'            <label>Icon:</label>'
                                     +'            <div class="iconInputRow">'
-                                    +'                <span class="iconPreview '+ contentViewData.icon +'"></span>'
-                                    +'                <input type="text" class="contentViewData" data-property="icon" value="'+ contentViewData.icon +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'                <span class="iconPreview '+ Markup.classTokens(contentViewData.icon) +'"></span>'
+                                    +'                <input type="text" class="contentViewData" data-property="icon" value="'+ Markup.escapeAttribute(contentViewData.icon) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'            </div>'
                                     +'        </div>'
                                     +'        <div class="generic column-2">'
                                     +'            <label>CSS Class:</label>'
-                                    +'            <input type="text" class="contentViewData" data-property="cssClass" value="'+ contentViewData.cssClass +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'            <input type="text" class="contentViewData" data-property="cssClass" value="'+ Markup.escapeAttribute(contentViewData.cssClass) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'        </div>'
                                     +'        <div class="generic column-2">'
                                     +'            <label for="'+ idPrefix +'-initClosed">'+ self.labels['SettingsStartCollapsed'] +':</label>'
@@ -4041,7 +4049,7 @@ FrameTrail.defineType(
                                     +'    </div>'
                                     +'    <hr>'
                                     +'    <div class="layoutRow">'
-                                    +'        <div class="contentViewData optionCards column-6" data-property="type" data-value="'+ contentViewData.type +'">'
+                                    +'        <div class="contentViewData optionCards column-6" data-property="type" data-value="'+ Markup.escapeAttribute(contentViewData.type) +'">'
                                     +'            <label>'+ self.labels['GenericType'] +':</label>'
                                     +'            <div '+ (contentViewData.type == 'TimedContent' ? 'class="active"' : '') +' data-value="TimedContent">'+ self.labels['GenericAnnotationCollection'] +'</div>'
                                     + (circular ? '' :
@@ -4052,7 +4060,7 @@ FrameTrail.defineType(
                                     +'            <div '+ (contentViewData.type == 'CustomHTML' ? 'class="active"' : '') +' data-value="CustomHTML">'+ self.labels['GenericCustomHTML'] +'</div>')
                                     +'        </div>'
                                     +'        <div class="generic column-6">'
-                                    +'            <div class="contentViewData optionCards" data-property="contentSize" data-value="'+ contentViewData.contentSize +'">'
+                                    +'            <div class="contentViewData optionCards" data-property="contentSize" data-value="'+ Markup.escapeAttribute(contentViewData.contentSize) +'">'
                                     +'                <label>'+ self.labels['SettingsContentViewSize'] +':</label>'
                                     // A phone has no "small" (see the constructor).
                                     + ((self.whichArea == 'companion') ? '' : '                <div '+ (contentViewData.contentSize == 'small' ? 'class="active"' : '') +' data-value="small">'+ self.labels['SettingsContentViewSmall'] +'</div>')
@@ -4076,7 +4084,7 @@ FrameTrail.defineType(
                                     +'            <div class="column-3">'
                                     +'                <label>'+ self.labels['SettingsFilterByTags'] +'</label>'
                                     +'                <div class="collectionFilterTags"></div>'
-                                    +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-tags" data-value="'+ contentViewData.collectionFilter.tags +'" value="'+ contentViewData.collectionFilter.tags +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-tags" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.tags) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.tags) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'            </div>'
                                     +'            <div class="column-3">'
                                     +'                <label>'+ self.labels['SettingsFilterByTypes'] +'</label>'
@@ -4085,7 +4093,7 @@ FrameTrail.defineType(
                                     +'                    <span class="icon-plus">'+ self.labels['GenericAdd'] +'</span>'
                                     +'                    <div class="contextSelectList"></div>'
                                     +'                </div>'
-                                    +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-types" data-value="'+ contentViewData.collectionFilter.types +'" value="'+ contentViewData.collectionFilter.types +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-types" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.types) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.types) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'            </div>'
                                     +'            <div class="column-3">'
                                     +'                <label>'+ self.labels['SettingsFilterByUsers'] +'</label>'
@@ -4094,11 +4102,11 @@ FrameTrail.defineType(
                                     +'                    <span class="icon-plus">'+ self.labels['GenericAdd'] +'</span>'
                                     +'                    <div class="contextSelectList"></div>'
                                     +'                </div>'
-                                    +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-users" data-value="'+ contentViewData.collectionFilter.users +'" value="'+ contentViewData.collectionFilter.users +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-users" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.users) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.users) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'            </div>'
                                     +'            <div class="column-3">'
                                     +'                <label>'+ self.labels['SettingsFilterByTitle'] +'</label>'
-                                    +'                <input type="text" class="contentViewData" data-property="collectionFilter-text" data-value="'+ contentViewData.collectionFilter.text +'" value="'+ contentViewData.collectionFilter.text +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'                <input type="text" class="contentViewData" data-property="collectionFilter-text" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.text) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.text) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'            </div>'
                                     +'        </div>'
                                     +'        <div class="message active">'+ self.labels['SettingsItemsInCollection'] +': <span class="collectionCounter"></span></div>'
@@ -4502,7 +4510,9 @@ FrameTrail.defineType(
                         containerSel: '.existingUsers',
                         buttonSel:  '.newUserButton',
                         getLabel: function(id) {
-                            return FrameTrail.module('Database').users[id].name;
+                            // A view from elsewhere can name users this instance does not have
+                            var user = (FrameTrail.module('Database').users || {})[id];
+                            return (user && user.name) || String(id);
                         },
                         getAllItems: function() {
                             var allUsers = FrameTrail.module('Database').users,

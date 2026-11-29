@@ -62,7 +62,7 @@ FrameTrail.defineType(
 
                         var _iframeWrapper = document.createElement('div');
                         _iframeWrapper.innerHTML = '<iframe src="'
-                            +    mobileUri + hash
+                            +    FrameTrailMarkup.escapeAttribute(FrameTrailMarkup.safeURL(mobileUri + hash, { relative: false }) || 'about:blank')
                             +    '" frameborder="0" webkitAllowFullScreen mozallowfullscreen allowFullScreen>'
                             +    '</iframe>';
                         var legacyIframe = _iframeWrapper.firstElementChild;
@@ -83,10 +83,16 @@ FrameTrail.defineType(
                     if (data.thumb) {
                         thumbSrc = /^(https?:)?\/\//.test(data.thumb)
                             ? data.thumb
-                            : FrameTrail.module('RouteNavigation').getResourceURL(data.thumb);
+                            : this.mediaURL(data.thumb);
                     }
 
-                    var extractHtml = data.attributes.extract_html || '<p>' + (data.attributes.extract || '') + '</p>';
+                    // extract_html comes from Wikipedia's API, but imported data can hold anything there: its formatting is
+                    // built anew (FrameTrailMarkup.sanitizeFormatted), never taken as it is. A check of what is in it was not
+                    // enough: markup a browser reads otherwise than it looks ("<!-->…") passed it.
+                    var extractHtml = (typeof data.attributes.extract_html === 'string') ? FrameTrailMarkup.sanitizeFormatted(data.attributes.extract_html) : '';
+                    if (!extractHtml.replace(/<[^>]*>/g, '').trim()) {
+                        extractHtml = '<p>' + FrameTrailMarkup.escapeText(data.attributes.extract || '') + '</p>';
+                    }
                     var description = data.attributes.description || '';
 
                     var card = document.createElement('div');
@@ -95,16 +101,16 @@ FrameTrail.defineType(
                     var cardHtml = '<div class="resourceCardHeader">'
                         + '<span class="resourceCardTypeIcon"><span class="icon-wikipedia-w"></span></span>'
                         + '<div class="resourceCardMeta">'
-                        + '<div class="resourceCardTitle">' + (data.name || '') + '</div>'
-                        + (description ? '<div class="resourceCardSubtitle">' + description + '</div>' : '')
+                        + '<div class="resourceCardTitle">' + FrameTrailMarkup.escapeText(data.name || '') + '</div>'
+                        + (description ? '<div class="resourceCardSubtitle">' + FrameTrailMarkup.escapeText(description) + '</div>' : '')
                         + '</div>'
                         + '</div>';
 
                     if (thumbSrc) {
-                        cardHtml += '<div class="resourceCardThumb"><img src="' + thumbSrc + '" alt=""></div>';
+                        cardHtml += '<div class="resourceCardThumb"><img src="' + FrameTrailMarkup.escapeAttribute(thumbSrc) + '" alt=""></div>';
                     }
 
-                    cardHtml += '<div class="resourceCardContent" dir="' + dir + '" lang="' + lang + '">'
+                    cardHtml += '<div class="resourceCardContent" dir="' + FrameTrailMarkup.escapeAttribute(dir) + '" lang="' + FrameTrailMarkup.escapeAttribute(lang) + '">'
                         + extractHtml
                         + '</div>';
 
@@ -147,14 +153,14 @@ FrameTrail.defineType(
                     }
 
                     var thumbBackground = (this.resourceData.thumb ?
-                            '--thumb-bg: url('+ FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb) +'); background-image: var(--thumb-bg);' : '' );
+                            '--thumb-bg: '+ FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb)) +'; background-image: var(--thumb-bg);' : '' );
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
                     
                     var _thumbWrapper = document.createElement('div');
-                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-resourceID="'+ trueID +'" data-type="'+ this.resourceData.type +'" style="'+ thumbBackground +'">'
+                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-resourceID="'+ FrameTrailMarkup.escapeAttribute(String(trueID)) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'" style="'+ thumbBackground +'">'
                         + '<div class="resourceOverlay"><div class="resourceIcon"><span class="icon-wikipedia-w"></span></div></div>'
-                        + '<div class="resourceTitle">'+ this.resourceData.name +'</div>'
+                        + '<div class="resourceTitle">'+ FrameTrailMarkup.escapeText(this.resourceData.name) +'</div>'
                         + '</div>';
                     var thumbElement = _thumbWrapper.firstElementChild;
 

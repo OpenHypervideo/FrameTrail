@@ -1130,7 +1130,7 @@ FrameTrail.defineModule('Collaboration', function(FrameTrail){
         probe.referrerPolicy = 'no-referrer';
 
         probe.onload = function() {
-            chip.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+            chip.style.backgroundImage = FrameTrailMarkup.cssURL(url);
             chip.style.color = 'transparent';
         };
 
@@ -1198,8 +1198,8 @@ FrameTrail.defineModule('Collaboration', function(FrameTrail){
             chip.className = 'collaborationChip' + (isEditing ? ' editing' : '');
             chip.textContent = initialsOf(participant.name);
             chip.setAttribute('data-tooltip-bottom-right',
-                isEditing ? labels['MessageCollabLockedBy'].replace('%s', participant.name)
-                          : labels[tooltip].replace('%s', participant.name));
+                isEditing ? labels['MessageCollabLockedBy'].replace('%s', function() { return participant.name; })
+                          : labels[tooltip].replace('%s', function() { return participant.name; }));
 
             if (participant.color) {
                 // Stored without a leading # in users.json.

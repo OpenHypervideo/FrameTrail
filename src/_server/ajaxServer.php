@@ -22,7 +22,6 @@ $ftReadActions = array(
     "userGet", "userCheckLogin", "userTokenList",
     "fileGetByFilter", "fileGetCapabilities",
     "tagUsage", "configVersions",
-    "setupCheck", "setupCheckDetailed",
     "dataExport"
 );
 $ftIsRead = in_array($ftAction, $ftReadActions, true);

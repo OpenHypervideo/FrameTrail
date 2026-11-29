@@ -93,6 +93,9 @@
 }
 
 .importDialog .importBusy .workingSpinner {
+    /* In the dialog's colours, not the player's (whose light text would be white on white here) */
+    --primary-fg-color: var(--import-quiet);
+    --primary-bg-color: #fff;
     position: relative;
     top: auto;
     left: auto;
@@ -242,6 +245,8 @@
 .importDialog .importHypervideoDetails {
     flex: 1 0 auto;
     max-width: 62%;
+    /* Flush right, also where the 62% leave room after it */
+    margin-left: auto;
     text-align: right;
     font-size: 13px;
     color: var(--import-quiet);

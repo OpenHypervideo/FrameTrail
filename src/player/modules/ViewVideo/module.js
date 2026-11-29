@@ -325,15 +325,18 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         }
 
         var hypervideoTitle = (FrameTrail.getState('viewMode') == 'video' && RouteNavigation.hypervideoID)
-            ? FrameTrail.module('HypervideoModel').hypervideoName.replace(/"/g, '&quot;')
+            ? FrameTrail.module('HypervideoModel').hypervideoName
             : '';
+
+        // The embed code is HTML shown as text: its attributes are escaped for the code, the code for the textarea.
+        var embedCode = '<iframe width="800" height="600" src="'+ FrameTrailMarkup.escapeAttribute(iframeUrl) +'" title="'+ FrameTrailMarkup.escapeAttribute(hypervideoTitle) +'" frameborder="0" allow="fullscreen" allowfullscreen></iframe>';
 
         var _sdWrapper = document.createElement('div');
         _sdWrapper.innerHTML = '<div class="shareDialog">'
                         + '    <div>Link</div>'
-                        + '    <input type="text" value="'+ url +'"/>'
+                        + '    <input type="text" value="'+ FrameTrailMarkup.escapeAttribute(url) +'"/>'
                         + '    <div>Embed Code</div>'
-                        + '    <textarea class="m-0" style="height: 100px;" readonly><iframe width="800" height="600" src="'+ iframeUrl +'" title="'+ hypervideoTitle +'" frameborder="0" allow="fullscreen" allowfullscreen></iframe></textarea>'
+                        + '    <textarea class="m-0" style="height: 100px;" readonly>'+ FrameTrailMarkup.escapeText(embedCode) +'</textarea>'
                         + '</div>';
         var shareDialog = _sdWrapper.firstElementChild;
 
@@ -1841,10 +1844,10 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
      */
     function toggleConfig_captionsVisible(newState, oldState) {
         var _cb = Controls.querySelector('.captionsButton');
-        if (newState == true && _cb.querySelector('.captionSelect[data-lang="'+ FrameTrail.module('HypervideoModel').selectedLang +'"]') !== null ) {
+        if (newState == true && _cb.querySelector('.captionSelect[data-lang="'+ CSS.escape(String(FrameTrail.module('HypervideoModel').selectedLang)) +'"]') !== null ) {
             _cb.classList.add('active');
             _cb.querySelectorAll('.captionSelect').forEach(function(el) { el.classList.remove('active'); });
-            _cb.querySelector('.captionSelect[data-lang="'+ FrameTrail.module('HypervideoModel').selectedLang +'"]').classList.add('active');
+            _cb.querySelector('.captionSelect[data-lang="'+ CSS.escape(String(FrameTrail.module('HypervideoModel').selectedLang)) +'"]').classList.add('active');
             CaptionContainer.style.display = '';
         } else {
             _cb.classList.remove('active');

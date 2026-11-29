@@ -153,6 +153,12 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
         return !!act && act.action === 'openUrl' && !!act.target && String(act.target).charAt(0) !== '#';
     }
 
+    // An answer's link comes from data (an import can bring any): only web and mail addresses are opened.
+    function openTarget(target) {
+        var url = FrameTrailMarkup.linkURL(String(target));
+        if (url) { window.open(url, '_blank', 'noopener'); }
+    }
+
     function seconds(ms) {
         return Math.max(0, Math.ceil(ms / 1000));
     }
@@ -315,7 +321,7 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
         // The player's own click decided it: act now, a link opens now (a new tab needs the click).
         if (options && options.gesture && alone) {
             if (isLink(act)) {
-                window.open(String(act.target), '_blank', 'noopener');
+                openTarget(act.target);
                 session.linkOpened = true;
             }
             if (act.feedback || isLink(act) || act.action === 'pause') {
@@ -530,7 +536,7 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
 
     function openLink() {
         if (!session || !isLink(session.act)) { return; }
-        window.open(String(session.act.target), '_blank', 'noopener');
+        openTarget(session.act.target);
         session.linkOpened = true;
         show();
     }
@@ -640,7 +646,7 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
         record(key, decision.correct);
 
         if (isLink(act)) {
-            window.open(String(act.target), '_blank', 'noopener');
+            openTarget(act.target);
         }
         if (act.feedback || isLink(act) || act.action === 'pause') {
             entry.awaitContinue = true;

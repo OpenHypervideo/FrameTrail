@@ -50,6 +50,8 @@ FrameTrail.defineType(
                     var iFrameSource = !uri
                         ? 'about:blank'
                         : (src.indexOf('//') != -1) ? uri.replace(/^\/\//, 'https://') : FrameTrail.module('RouteNavigation').getResourceURL(uri);
+                    // An entity's page on the web or a file of the instance, never a javascript: or data: URL
+                    iFrameSource = FrameTrailMarkup.safeURL(iFrameSource, { schemes: ['http', 'https', 'blob', 'file', 'about'], relative: false }) || 'about:blank';
 
                     var resourceDetail = document.createElement('div');
                     resourceDetail.className = 'resourceDetail';
@@ -65,23 +67,31 @@ FrameTrail.defineType(
                             if (/^(https?:)?\/\//.test(this.resourceData.thumb)) {
                                 thumbSource = this.resourceData.thumb.replace(/^\/\//, 'https://');
                             } else {
-                                thumbSource = FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb);
+                                thumbSource = this.mediaURL(this.resourceData.thumb);
                             }
                         }
 
                         var _fbWrapper = document.createElement('div');
                         _fbWrapper.innerHTML = '<div class="embedFallback">'
-                            + '<div class="resourceDetailPreviewTitle">'+ this.resourceData.name +'</div>'
-                            + '<img class="resourceDetailPreviewThumb" src="'+ thumbSource +'"/>'
+                            + '<div class="resourceDetailPreviewTitle">'+ FrameTrailMarkup.escapeText(this.resourceData.name) +'</div>'
+                            + '<img class="resourceDetailPreviewThumb" src="'+ FrameTrailMarkup.escapeAttribute(thumbSource) +'"/>'
                             + '</div>';
                         resourceContent.append(_fbWrapper.firstElementChild);
 
                     } else {
 
+                        // A page from another site keeps its own origin in the frame. A page of this origin (or a blob:
+                        // or file: URL) must not: with scripts and the page's origin it could lift its own sandbox.
+                        var keepsOrigin = false;
+                        try {
+                            var frameURL = new URL(iFrameSource, window.location.href);
+                            keepsOrigin = /^https?:$/.test(frameURL.protocol) && frameURL.origin !== window.location.origin;
+                        } catch (e) { keepsOrigin = false; }
+
                         var _iframeWrapper = document.createElement('div');
                         _iframeWrapper.innerHTML = '<iframe frameborder="0" webkitAllowFullScreen mozallowfullscreen allowFullScreen src="'
-                            + iFrameSource
-                            + '" sandbox="allow-same-origin allow-scripts allow-popups allow-forms"></iframe>';
+                            + FrameTrailMarkup.escapeAttribute(iFrameSource)
+                            + '" sandbox="' + (keepsOrigin ? 'allow-same-origin ' : '') + 'allow-scripts allow-popups allow-forms"></iframe>';
                         var iFrame = _iframeWrapper.firstElementChild;
                         iFrame.addEventListener('error', function() { return true; });
                         iFrame.addEventListener('message', function() { return true; });
@@ -114,10 +124,10 @@ FrameTrail.defineType(
                         child,
                         unescapedString;
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
                     
                     var _thumbWrapper = document.createElement('div');
-                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-type="'+ this.resourceData.type +'">'
+                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'">'
                         + '<div class="resourceOverlay"><div class="resourceIcon"><span class="icon-tag-1"></span></div></div>'
                         + '<div class="resourceTitle">'+ this.labels['ResourceCustomTextHTML'] +'</div>'
                         + '</div>';
@@ -136,9 +146,8 @@ FrameTrail.defineType(
 
                     //var decoded_string = ...; var textOnly = ...; (removed double-decode)
 
-                    var _decodeHelper = document.createElement('div');
-                    _decodeHelper.innerHTML = self.resourceData.attributes.text;
-                    var decoded_string = _decodeHelper.textContent;
+                    // Decoded in an inert document: markup stored unescaped does not run here
+                    var decoded_string = new DOMParser().parseFromString(self.resourceData.attributes.text || '', 'text/html').body.textContent;
                     thumbElement.insertAdjacentHTML('beforeend', '<div class="resourceTextPreview">'+ decoded_string +'</div>');
 
                     return thumbElement;
@@ -173,9 +182,7 @@ FrameTrail.defineType(
 
                 getDisplayLabel: function() {
                     if (this.resourceData.attributes && this.resourceData.attributes.text) {
-                        var _helper = document.createElement('div');
-                        _helper.innerHTML = this.resourceData.attributes.text;
-                        var decoded = _helper.textContent;
+                        var decoded = new DOMParser().parseFromString(this.resourceData.attributes.text, 'text/html').body.textContent;
                         return decoded.substring(0, 50) || this.resourceData.name || 'Entity';
                     }
                     return this.resourceData.name || 'Entity';

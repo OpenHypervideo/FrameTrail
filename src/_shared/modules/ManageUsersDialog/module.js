@@ -224,7 +224,7 @@ FrameTrail.defineModule('ManageUsersDialog', function(FrameTrail){
                 inactive = (String(u.active) === '0');
 
             var _uiw = document.createElement('div');
-            _uiw.innerHTML = '<div class="userListItem'+ (inactive ? ' inactive' : '') + (isSelf ? ' self' : '') +'" data-user-id="'+ uid +'">'
+            _uiw.innerHTML = '<div class="userListItem'+ (inactive ? ' inactive' : '') + (isSelf ? ' self' : '') +'" data-user-id="'+ FrameTrailMarkup.escapeAttribute(uid) +'">'
                 + '    <span class="collaborationChip userListAvatar"></span>'
                 + '    <div class="userListInfo">'
                 + '        <div class="userListName"></div>'
@@ -395,7 +395,7 @@ FrameTrail.defineModule('ManageUsersDialog', function(FrameTrail){
             + '</div>';
         var confirmEl = _cdw.firstElementChild;
         confirmEl.querySelector('.message').textContent =
-            labels['UserDeleteConfirm'].replace('%s', u.name || '');
+            labels['UserDeleteConfirm'].replace('%s', function() { return u.name || ''; });
 
         var confirmCtrl = Dialog({
             title:     labels['GenericDelete'],

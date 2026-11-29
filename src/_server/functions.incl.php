@@ -561,7 +561,6 @@ function ftFetchPublic($url, $options = array()) {
             CURLOPT_FOLLOWLOCATION  => false,
             CURLOPT_PROTOCOLS       => $protocols,
             CURLOPT_REDIR_PROTOCOLS => $protocols,
-            CURLOPT_RESOLVE         => array($bareHost . ":" . $port . ":" . implode(",", $pinned)),
             CURLOPT_CONNECTTIMEOUT  => min(10, $timeout),
             CURLOPT_SSL_VERIFYPEER  => true,
             CURLOPT_SSL_VERIFYHOST  => 2,
@@ -620,6 +619,13 @@ function ftFetchPublic($url, $options = array()) {
             $curlOptions[CURLOPT_TIMEOUT]  = $timeout;
             // Compressed transfers; the bytes counted are the ones after decompression.
             $curlOptions[CURLOPT_ENCODING] = "";
+        }
+        // An address is connected to as it is; a name only to the addresses just checked. "example.org." under both spellings: older curls look the name up without its trailing dot, and would resolve it themselves when only the other spelling is pinned.
+        if (!filter_var($bareHost, FILTER_VALIDATE_IP)) {
+            $curlOptions[CURLOPT_RESOLVE] = array_values(array_unique(array(
+                $bareHost . ":" . $port . ":" . implode(",", $pinned),
+                rtrim($bareHost, ".") . ":" . $port . ":" . implode(",", $pinned)
+            )));
         }
         if ($options["accept"] !== null && $options["accept"] !== "") {
             $curlOptions[CURLOPT_HTTPHEADER] = array("Accept: " . preg_replace('/[\r\n]+/', " ", (string)$options["accept"]));
@@ -736,7 +742,7 @@ function ftFetchPublicUrl($url, $timeout = 15, $maxBytes = 10485760, $userAgent 
 /**
  * I say whether a request that would act with this instance's session comes from another site: a form or script on a page somewhere else that the browser sends along with the visitor's session cookie (cross-site request forgery).
  *
- * Browsers say where a request comes from: Sec-Fetch-Site ("cross-site" is refused; "same-origin", "same-site" and "none", a request the visitor made themselves, pass), and where that header is missing (older browsers) Origin, whose host must be this request's host (Host, or behind a proxy X-Forwarded-Host or the host of Forwarded).
+ * Browsers say where a request comes from: Sec-Fetch-Site ("cross-site" is refused; "same-origin" and "none", a request the visitor made themselves, pass), and Origin, whose host must be this request's host (Host, or behind a proxy X-Forwarded-Host or the host of Forwarded). Origin decides for "same-site" (another subdomain or another port of this site: the session cookie goes there too, but FrameTrail's own requests are always same-origin) and where Sec-Fetch-Site is missing (older browsers).
  *
  * Never cross-site in this sense: a request without the session cookie (it acts as nobody, there is nothing to forge) and one made with a personal API token (a script, which sends no cookie and whose token no other site knows).
  *
@@ -748,8 +754,12 @@ function ftRequestIsCrossSite() {
         return false;
     }
 
-    if (isset($_SERVER["HTTP_SEC_FETCH_SITE"]) && $_SERVER["HTTP_SEC_FETCH_SITE"] !== "") {
-        return strtolower(trim($_SERVER["HTTP_SEC_FETCH_SITE"])) === "cross-site";
+    $fetchSite = isset($_SERVER["HTTP_SEC_FETCH_SITE"]) ? strtolower(trim($_SERVER["HTTP_SEC_FETCH_SITE"])) : "";
+    if ($fetchSite === "cross-site") {
+        return true;
+    }
+    if ($fetchSite === "same-origin" || $fetchSite === "none") {
+        return false;
     }
 
     if (!isset($_SERVER["HTTP_ORIGIN"]) || trim($_SERVER["HTTP_ORIGIN"]) === "") {

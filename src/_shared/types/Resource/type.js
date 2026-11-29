@@ -58,11 +58,13 @@ FrameTrail.defineType(
 
                     switch (action) {
                         case 'openUrl':
-                            if (!target) { break; }
+                            if (!target || typeof target !== 'string') { break; }
                             if (target.indexOf('#') === 0) {
                                 window.location.hash = target.replace(/^#/, '');
                             } else {
-                                window.open(target, '_blank');
+                                // Never a javascript: or data: URL: it would run in the page's origin.
+                                var url = FrameTrailMarkup.linkURL(target);
+                                if (url) { window.open(url, '_blank', 'noopener'); }
                             }
                             break;
                         case 'jumpToTime':
@@ -322,7 +324,7 @@ FrameTrail.defineType(
                                     hv = (id && hypervideos) ? hypervideos[id] : null;
                                 if (hv) {
                                     thumbEl.style.backgroundImage = hv.thumb
-                                        ? 'url("' + FrameTrail.module('RouteNavigation').getResourceURL(hv.thumb) + '")'
+                                        ? FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(hv.thumb))
                                         : '';
                                     thumbEl.style.backgroundColor = '';
                                     nameEl.textContent = hv.name || id;
@@ -898,25 +900,25 @@ FrameTrail.defineType(
 
                     var _dcw = document.createElement('div');
                     _dcw.innerHTML = '<div class="timeControls">'
-                                            + '    <div class="propertiesTypeIcon" data-type="' + overlay.data.type + '"><span class="icon-doc-inv"></span></div>'
+                                            + '    <div class="propertiesTypeIcon" data-type="' + FrameTrailMarkup.escapeAttribute(overlay.data.type) + '"><span class="icon-doc-inv"></span></div>'
                                             + '    <label for="TimeStart">'+ this.labels['SettingsTimeStart'] +'</label>'
-                                            + '    <input id="TimeStart" type="number" min="0" step="0.1" value="' + overlay.data.start + '" data-tooltip-bottom-right="'+ this.labels['SettingsTimeStart'] +'">'
+                                            + '    <input id="TimeStart" type="number" min="0" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.start) + '" data-tooltip-bottom-right="'+ this.labels['SettingsTimeStart'] +'">'
                                             + '    <label for="TimeEnd">'+ this.labels['SettingsTimeEnd'] +'</label>'
-                                            + '    <input id="TimeEnd" type="number" min="0" step="0.1" value="' + overlay.data.end + '">'
+                                            + '    <input id="TimeEnd" type="number" min="0" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.end) + '">'
                                             + this.renderPauseAtStartSwitch(overlay)
                                             + '    <button class="deleteOverlay" aria-label="'+ this.labels['GenericDelete'] +'" data-tooltip-bottom-right="'+ this.labels['GenericDelete'] +'"><span class="icon-trash"></span></button>'
                                             + '</div>'
                                             + '<div class="positionControls">'
                                             + '    <label for="PositionTop">'+ this.labels['SettingsPositionTop'] +'</label>'
-                                            + '    <input id="PositionTop" class="positionTop" type="number" step="0.1" value="' + overlay.data.position.top + '">'
+                                            + '    <input id="PositionTop" class="positionTop" type="number" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.position.top) + '">'
                                             + '    <label for="PositionLeft">'+ this.labels['SettingsPositionLeft'] +'</label>'
-                                            + '    <input id="PositionLeft" class="positionLeft" type="number" step="0.1" value="' + overlay.data.position.left + '">'
+                                            + '    <input id="PositionLeft" class="positionLeft" type="number" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.position.left) + '">'
                                             + '    <label for="PositionWidth">'+ this.labels['SettingsPositionWidth'] +'</label>'
-                                            + '    <input id="PositionWidth" class="positionWidth" type="number" step="0.1" value="' + overlay.data.position.width + '">'
+                                            + '    <input id="PositionWidth" class="positionWidth" type="number" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.position.width) + '">'
                                             + '    <label for="PositionHeight">'+ this.labels['SettingsPositionHeight'] +'</label>'
-                                            + '    <input id="PositionHeight" class="positionHeight" type="number" step="0.1" value="' + overlay.data.position.height + '">'
+                                            + '    <input id="PositionHeight" class="positionHeight" type="number" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.position.height) + '">'
                                             + '    <label for="PositionRotation">'+ this.labels['SettingsPositionRotation'] +'</label>'
-                                            + '    <input id="PositionRotation" class="positionRotation" type="number" step="1" value="' + (overlay.data.rotation || 0) + '">'
+                                            + '    <input id="PositionRotation" class="positionRotation" type="number" step="1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.rotation || 0) + '">'
                                             + '</div>'
                                             + '<div class="overlayOptionsWrapper">'
                                             + '    <div class="overlayOptionsTabs">'
@@ -934,7 +936,7 @@ FrameTrail.defineType(
                                             + '            <div class="layoutRow">'
                                             + '                <div class="column-4">'
                                             + '                    <label>'+ this.labels['SettingsOpacity'] +'</label>'
-                                            + '                    <input type="range" class="opacityRange" min="0" max="1" step="0.01" value="'+ ((overlay.data.attributes.opacity != null) ? overlay.data.attributes.opacity : 1) +'">'
+                                            + '                    <input type="range" class="opacityRange" min="0" max="1" step="0.01" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.opacity != null) ? overlay.data.attributes.opacity : 1) +'">'
                                             + '                </div>'
                                             + '            </div>'
                                             + '            <hr>'
@@ -981,19 +983,19 @@ FrameTrail.defineType(
                                             + '                </div>'
                                             + '                <div class="column-3 hoverStyleControl">'
                                             + '                    <label>'+ this.labels['SettingsOpacity'] +'</label>'
-                                            + '                    <input type="range" class="hoverOpacityRange" min="0" max="1" step="0.01" value="'+ ((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.opacity != null) ? overlay.data.attributes.hoverStyle.opacity : 0.85) +'">'
+                                            + '                    <input type="range" class="hoverOpacityRange" min="0" max="1" step="0.01" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.opacity != null) ? overlay.data.attributes.hoverStyle.opacity : 0.85) +'">'
                                             + '                </div>'
                                             + '                <div class="column-2 hoverStyleControl">'
                                             + '                    <label>'+ this.labels['SettingsHoverScale'] +'</label>'
-                                            + '                    <input type="range" class="hoverScaleRange" min="0.8" max="1.5" step="0.05" value="'+ ((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.scale != null) ? overlay.data.attributes.hoverStyle.scale : 1.05) +'">'
+                                            + '                    <input type="range" class="hoverScaleRange" min="0.8" max="1.5" step="0.05" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.scale != null) ? overlay.data.attributes.hoverStyle.scale : 1.05) +'">'
                                             + '                </div>'
                                             + '                <div class="column-2 hoverStyleControl">'
                                             + '                    <label>'+ this.labels['SettingsHoverBorder'] +'</label>'
-                                            + '                    <input type="color" class="hoverBorderColor" value="'+ ((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.borderColor) || '#ffffff') +'">'
+                                            + '                    <input type="color" class="hoverBorderColor" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.borderColor) || '#ffffff') +'">'
                                             + '                </div>'
                                             + '                <div class="column-2 hoverStyleControl">'
                                             + '                    <label>'+ this.labels['SettingsHoverBackground'] +'</label>'
-                                            + '                    <input type="color" class="hoverBackgroundColor" value="'+ ((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.backgroundColor) || '#000000') +'">'
+                                            + '                    <input type="color" class="hoverBackgroundColor" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.backgroundColor) || '#000000') +'">'
                                             + '                </div>'
                                             + '            </div>'
                                             + '        </div>'
@@ -1636,11 +1638,11 @@ FrameTrail.defineType(
 
                     var _dtcw = document.createElement('div');
                     _dtcw.innerHTML = '<div class="timeControls">'
-                                            + '    <div class="propertiesTypeIcon" data-type="' + annotation.data.type + '"><span class="icon-doc-inv"></span></div>'
+                                            + '    <div class="propertiesTypeIcon" data-type="' + FrameTrailMarkup.escapeAttribute(annotation.data.type) + '"><span class="icon-doc-inv"></span></div>'
                                             + '    <label for="TimeStart">'+ this.labels['SettingsTimeStart'] +'</label>'
-                                            + '    <input id="TimeStart" type="number" min="0" step="0.1" value="' + annotation.data.start + '">'
+                                            + '    <input id="TimeStart" type="number" min="0" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(annotation.data.start) + '">'
                                             + '    <label for="TimeEnd">'+ this.labels['SettingsTimeEnd'] +'</label>'
-                                            + '    <input id="TimeEnd" type="number" min="0" step="0.1" value="' + annotation.data.end + '">'
+                                            + '    <input id="TimeEnd" type="number" min="0" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(annotation.data.end) + '">'
                                             + this.renderPauseAtStartSwitch(annotation)
                                             + '    <button class="deleteAnnotation" aria-label="'+ this.labels['GenericDelete'] +'" data-tooltip-bottom-right="'+ this.labels['GenericDelete'] +'"><span class="icon-trash"></span></button>'
                                             + '</div>';
@@ -1945,6 +1947,18 @@ FrameTrail.defineType(
                 },
 
                 /**
+                 * I return the URL of a resource file (RouteNavigation.getResourceURL) for the src or poster of an
+                 * img, video, audio or source element: "" when it is not one a browser shows as media (file: is
+                 * kept for project files opened from disk). Not escaped for markup.
+                 * @method mediaURL
+                 * @param {String} src
+                 * @return {String}
+                 */
+                mediaURL: function(src) {
+                    return FrameTrailMarkup.mediaURL(FrameTrail.module('RouteNavigation').getResourceURL(src));
+                },
+
+                /**
                  * I return my text as HTML: attributes.text of text, html and entity items
                  * is stored HTML-escaped ("&lt;p&gt;…"). Decoded in a textarea, whose
                  * content is never parsed as markup, so a text stored unescaped comes back
@@ -2050,7 +2064,9 @@ FrameTrail.defineType(
                                     wrap.className = 'custom-select';
                                     control = document.createElement('select');
                                     control.innerHTML = field.options.map(function(option) {
-                                        return '<option value="' + escapeAttr(option.value) + '"' + (String(option.value) === String(value) ? ' selected' : '') + '>' + option.label + '</option>';
+                                        // Labels can be data (a chart's items): text, never markup. A browser that parses <select> content
+                                        // as it parses the body creates an <img> written into an option.
+                                        return '<option value="' + escapeAttr(option.value) + '"' + (String(option.value) === String(value) ? ' selected' : '') + '>' + FrameTrailMarkup.escapeText(option.label) + '</option>';
                                     }).join('');
                                     wrap.appendChild(control);
                                     column.appendChild(wrap);
@@ -2140,12 +2156,14 @@ FrameTrail.defineType(
                     var licenseString = '';
                     if (opts.licenseType || opts.licenseAttribution) {
                         var licenseDisplay = (opts.licenseType === 'CC-BY-SA' || opts.licenseType === 'CC-BY-SA-3.0')
-                            ? '<a href="https://creativecommons.org/licenses/by-sa/3.0/" title="License: ' + opts.licenseType + '" target="_blank"><span class="cc-by-sa-bg-image"></span></a>'
-                            : (opts.licenseType || '');
-                        var rawAttr = opts.licenseAttribution;
+                            ? '<a href="https://creativecommons.org/licenses/by-sa/3.0/" title="License: ' + FrameTrailMarkup.escapeAttribute(opts.licenseType) + '" target="_blank" rel="noopener"><span class="cc-by-sa-bg-image"></span></a>'
+                            : FrameTrailMarkup.escapeText(opts.licenseType || '');
+                        // The attribution may hold links and emphasis: only those are kept.
+                        var rawAttr = (typeof opts.licenseAttribution === 'string') ? opts.licenseAttribution : '',
+                            attribution = FrameTrailMarkup.sanitizeInline(rawAttr);
                         licenseString = (rawAttr && rawAttr.indexOf('<') !== -1)
-                            ? rawAttr
-                            : (licenseDisplay ? licenseDisplay + (rawAttr ? ' - ' + rawAttr : '') : (rawAttr || ''));
+                            ? attribution
+                            : (licenseDisplay ? licenseDisplay + (rawAttr ? ' - ' + attribution : '') : attribution);
                     }
 
                     var fragment = document.createDocumentFragment();
@@ -2161,10 +2179,13 @@ FrameTrail.defineType(
                     // titles, not like the app UI-hint tooltips (see Tooltip module).
                     buttonsDiv.setAttribute('data-tooltip-variant', 'resourceTitle');
 
-                    if (opts.openInNewTabUrl) {
+                    var openInNewTabUrl = FrameTrailMarkup.linkURL(opts.openInNewTabUrl),
+                        downloadUrl     = FrameTrailMarkup.safeURL(opts.downloadUrl, { schemes: ['http', 'https', 'blob', 'file'] });
+
+                    if (openInNewTabUrl) {
                         var openLink = document.createElement('a');
                         openLink.className = 'button';
-                        openLink.href = opts.openInNewTabUrl;
+                        openLink.href = openInNewTabUrl;
                         openLink.target = '_blank';
                         openLink.rel = 'noopener';
                         openLink.setAttribute('data-tooltip-bottom-right', this.labels['ResourceOpenInNewTab']);
@@ -2172,11 +2193,11 @@ FrameTrail.defineType(
                         buttonsDiv.appendChild(openLink);
                     }
 
-                    if (opts.downloadUrl && opts.licenseType !== 'Copyright') {
+                    if (downloadUrl && opts.licenseType !== 'Copyright') {
                         var downloadLink = document.createElement('a');
                         downloadLink.setAttribute('download', '');
                         downloadLink.className = 'button';
-                        downloadLink.href = opts.downloadUrl;
+                        downloadLink.href = downloadUrl;
                         downloadLink.setAttribute('data-tooltip-bottom-right', this.labels['GenericDownload']);
                         downloadLink.innerHTML = '<span class="icon-download"></span>';
                         buttonsDiv.appendChild(downloadLink);

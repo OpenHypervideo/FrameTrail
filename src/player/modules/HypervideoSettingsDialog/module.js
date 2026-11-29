@@ -499,7 +499,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                         + '            <label>'+ labels['SettingsPosterFrame'] +'</label>'
                         + '            <div class="message active">'+ labels['MessagePosterFrame'] +'</div>'
                         + '            <div class="posterFrameList"></div>'
-                        + '            <input type="hidden" name="posterFrame" value="'+ (hypervideo.posterFrame || '') +'">'
+                        + '            <input type="hidden" name="posterFrame" value="'+ FrameTrailMarkup.escapeAttribute(hypervideo.posterFrame || '') +'">'
                         + '        </div>'
                         + '        <hr>'
                         + '        <label>'+ labels['SettingsEvents'] +'</label>'
@@ -539,7 +539,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                     if (!videoList.querySelector('.loadingScreen')) {
                         clearInterval(checkLoaded);
                         // Use data-resourceID (capital ID) to match the actual attribute
-                        var _selThumb = videoList.querySelector('.resourceThumb[data-resourceID="' + originalResourceId + '"]');
+                        var _selThumb = videoList.querySelector('.resourceThumb[data-resourceID="' + CSS.escape(String(originalResourceId)) + '"]');
                         if (_selThumb) { _selThumb.classList.add('selected'); }
                     }
                 }, 100);
@@ -974,8 +974,9 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                         FrameTrail.module('HypervideoModel').posterFrame = newPosterFrame;
                         var videoEl = FrameTrail.module('ViewVideo').Video;
                         if (videoEl) {
-                            if (newPosterFrame) {
-                                videoEl.setAttribute('poster', FrameTrail.module('RouteNavigation').getResourceURL(newPosterFrame));
+                            var posterURL = newPosterFrame ? FrameTrailMarkup.mediaURL(FrameTrail.module('RouteNavigation').getResourceURL(newPosterFrame)) : '';
+                            if (posterURL) {
+                                videoEl.setAttribute('poster', posterURL);
                             } else {
                                 videoEl.removeAttribute('poster');
                             }
@@ -1059,7 +1060,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                         }, function() {
                             EditHypervideoForm.querySelectorAll('.videoResourceList .resourceThumb').forEach(function(el) { el.classList.remove('selected'); });
                             if (originalResourceId) {
-                                var _selThumb = EditHypervideoForm.querySelector('.videoResourceList .resourceThumb[data-resourceID="' + originalResourceId + '"]');
+                                var _selThumb = EditHypervideoForm.querySelector('.videoResourceList .resourceThumb[data-resourceID="' + CSS.escape(String(originalResourceId)) + '"]');
                                 if (_selThumb) { _selThumb.classList.add('selected'); }
                                 EditHypervideoForm.querySelector('input[name="newResourceId"]').value = originalResourceId;
                             } else {
@@ -1167,7 +1168,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                             break;
                         default:
                             EditHypervideoForm.querySelector('.message.error').classList.add('active');
-                        EditHypervideoForm.querySelector('.message.error').innerHTML = 'Error: '+ response['string'];
+                        EditHypervideoForm.querySelector('.message.error').innerHTML = 'Error: '+ FrameTrailMarkup.escapeText(response['string']);
                             break;
                     }
                 });
@@ -1210,7 +1211,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                         }, function() {
                             EditHypervideoForm.querySelectorAll('.videoResourceList .resourceThumb').forEach(function(el) { el.classList.remove('selected'); });
                             if (originalResourceId) {
-                                var _selThumb2 = EditHypervideoForm.querySelector('.videoResourceList .resourceThumb[data-resourceID="' + originalResourceId + '"]');
+                                var _selThumb2 = EditHypervideoForm.querySelector('.videoResourceList .resourceThumb[data-resourceID="' + CSS.escape(String(originalResourceId)) + '"]');
                                 if (_selThumb2) { _selThumb2.classList.add('selected'); }
                                 EditHypervideoForm.querySelector('input[name="newResourceId"]').value = originalResourceId;
                             } else {
@@ -1453,7 +1454,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
         var _ddw = document.createElement('div');
         _ddw.innerHTML = '<div class="deleteHypervideoDialog">'
                            + '<div>'+ labels['MessageDeleteHypervideoQuestion'] +'</div>'
-                           + '    <input class="thisHypervideoName" type="text" value="'+ hypervideos[thisID]['name'] +'" readonly>'
+                           + '    <input class="thisHypervideoName" type="text" value="'+ FrameTrailMarkup.escapeAttribute(hypervideos[thisID]['name']) +'" readonly>'
                            + '    <div class="message active">'+ labels['MessageDeleteHypervideoReEnter'] +':</div>'
                            + '    <form method="POST" class="deleteHypervideoForm">'
                            + '        <input type="text" name="hypervideoName" placeholder="'+ labels['GenericName'] +'"><br>'

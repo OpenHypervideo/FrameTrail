@@ -237,10 +237,11 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
 
     function renderUserColorCollectionForm(selectedColor, targetElement) {
         var _ew = document.createElement('div');
-        _ew.innerHTML = "<div class='userColorCollectionContainer'><input type='hidden' name='color' value='"+ selectedColor +"'>"+ labels['UserColor'] +":<div class='userColorCollection'></div></div>";
+        _ew.innerHTML = "<div class='userColorCollectionContainer'><input type='hidden' name='color' value='"+ FrameTrailMarkup.escapeAttribute(selectedColor) +"'>"+ labels['UserColor'] +":<div class='userColorCollection'></div></div>";
         var elem = _ew.firstElementChild;
         for (var c in userColorCollection) {
-            elem.querySelector('.userColorCollection').insertAdjacentHTML('beforeend', "<div class='userColorCollectionItem"+((userColorCollection[c] == selectedColor) ? " selected" : "")+"' style='background-color:#"+userColorCollection[c]+"' data-color='"+userColorCollection[c]+"'></div>");
+            var _color = FrameTrailMarkup.escapeAttribute(userColorCollection[c]);
+            elem.querySelector('.userColorCollection').insertAdjacentHTML('beforeend', "<div class='userColorCollectionItem"+((userColorCollection[c] == selectedColor) ? " selected" : "")+"' style='background-color:#"+_color+"' data-color='"+_color+"'></div>");
         }
         elem.addEventListener('click', function(evt) {
             var item = evt.target.closest('.userColorCollectionItem');
@@ -661,7 +662,7 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
             // back undefined there and an unguarded call would turn a missing
             // configuration into a crash.
             var message = labels['ErrorExternalAuthFailed']
-                            .replace('%s', externalAuth ? externalAuth.label : '');
+                            .replace('%s', function() { return externalAuth ? externalAuth.label : ''; });
             var modal   = FrameTrail.module('InterfaceModal');
 
             if (modal) {
@@ -1638,7 +1639,7 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
         var label   = externalAuth ? externalAuth.label : '',
             revoked = (reason === 'revoked'),
             text    = revoked ? labels['UserAccountRevokedText']
-                    : externalAuth ? labels['UserSessionEndedText'].replace('%s', label)
+                    : externalAuth ? labels['UserSessionEndedText'].replace('%s', function() { return FrameTrailMarkup.escapeText(label); })
                     : labels['UserSessionEndedLocalText'],
             warning = !hadUnsavedWork ? ''
                     : (externalAuth && !revoked) ? labels['UserSessionEndedUnsavedWarning']
@@ -1723,7 +1724,7 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
         if (accountChangedOpen) return;
 
         var label   = externalAuth ? externalAuth.label : '',
-            text    = externalAuth ? labels['UserAccountChangedText'].replace('%s', label) : labels['UserAccountChangedLocalText'],
+            text    = externalAuth ? labels['UserAccountChangedText'].replace('%s', function() { return FrameTrailMarkup.escapeText(label); }) : labels['UserAccountChangedLocalText'],
             warning = !hadUnsavedWork ? '' : (externalAuth ? labels['UserSessionEndedUnsavedWarning'] : labels['UserUnsavedExportHint']),
             wrapper = document.createElement('div'),
             buttons = {};

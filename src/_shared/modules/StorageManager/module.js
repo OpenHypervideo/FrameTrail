@@ -509,7 +509,7 @@ FrameTrail.defineModule('StorageManager', function(FrameTrail) {
         var adapter = new StorageAdapterHTMLFile();
         return adapter.init(handle, options).catch(function(error) {
             if (!needsClick(error)) { throw error; }
-            return confirmWithClick(labels['ProjectFileAllowEditing'].replace('%s', escapeHTML(handle.name)), labels['ProjectFileAllow'], function() {
+            return confirmWithClick(labels['ProjectFileAllowEditing'].replace('%s', function() { return escapeHTML(handle.name); }), labels['ProjectFileAllow'], function() {
                 return adapter.init(handle, options);
             });
         }).then(function() {

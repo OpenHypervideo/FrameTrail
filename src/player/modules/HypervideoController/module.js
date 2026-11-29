@@ -77,6 +77,15 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
         videoElement           = ViewVideo.Video;
 
+    // Media URLs come from data (an import can bring any): only those a video may load (FrameTrailMarkup.mediaURL).
+    function appendVideoSource(url) {
+        var source = document.createElement('source'),
+            src    = FrameTrailMarkup.mediaURL(url);
+        if (src) { source.setAttribute('src', src); }
+        source.setAttribute('type', 'video/mp4');
+        videoElement.appendChild(source);
+    }
+
     /**
      * I initialize the Controller.
      *
@@ -139,7 +148,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 // Note: it would be more normal to wait on the 'canplay' event below however on Safari (where you are most likely to find built-in HLS support) the video.src URL must be on the user-driven
                 // white-list before a 'canplay' event will be emitted; the last video event that can be reliably listened-for when the URL is not on the white-list is 'loadedmetadata'.
                 else if (videoElement.canPlayType('application/vnd.apple.mpegurl')) {
-                    videoElement.insertAdjacentHTML('beforeend', '<source src="'+ FrameTrail.module('RouteNavigation').getResourceURL(HypervideoModel.sourcePath)  +'" type="video/mp4"></source>');
+                    appendVideoSource(FrameTrail.module('RouteNavigation').getResourceURL(HypervideoModel.sourcePath));
                     /*
                     videoElement.addEventListener('loadedmetadata',function() {
                         //videoElement.play();
@@ -147,7 +156,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                     */
                 }
             } else {
-                videoElement.insertAdjacentHTML('beforeend', '<source src="'+ FrameTrail.module('RouteNavigation').getResourceURL(HypervideoModel.sourcePath)  +'" type="video/mp4"></source>');
+                appendVideoSource(FrameTrail.module('RouteNavigation').getResourceURL(HypervideoModel.sourcePath));
             }
 
             videoElement.addEventListener('play',  _play);
@@ -189,8 +198,9 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
             });
 
-            if (HypervideoModel.posterFrame) {
-                videoElement.setAttribute('poster', RouteNavigation.getResourceURL(HypervideoModel.posterFrame));
+            var posterURL = HypervideoModel.posterFrame ? FrameTrailMarkup.mediaURL(RouteNavigation.getResourceURL(HypervideoModel.posterFrame)) : '';
+            if (posterURL) {
+                videoElement.setAttribute('poster', posterURL);
             } else {
                 videoElement.removeAttribute('poster');
             }
@@ -943,8 +953,8 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         var scrubOverride = HypervideoModel.scrubSprite;
 
         if (typeof scrubOverride === 'string' && scrubOverride.length) {
-            // Explicit sprite URL set on the clip — use it as-is.
-            return FrameTrail.module('RouteNavigation').getResourceURL(scrubOverride);
+            // Explicit sprite URL set on the clip — use it as-is, if it is one a picture may load from.
+            return FrameTrailMarkup.mediaURL(FrameTrail.module('RouteNavigation').getResourceURL(scrubOverride)) || null;
         }
 
         if (scrubOverride === false || scrubOverride === null) {
@@ -1022,7 +1032,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
             scrubPreviewElement = document.createElement('div');
             scrubPreviewElement.className = 'scrubPreview';
-            scrubPreviewElement.style.backgroundImage = 'url("' + spriteUrl + '")';
+            scrubPreviewElement.style.backgroundImage = FrameTrailMarkup.cssURL(spriteUrl);
             // Scale the sheet to the grid rather than assuming a tile pixel size:
             // one tile then fills this element exactly, whatever resolution the
             // sprite was generated at. That is what keeps sprites written before

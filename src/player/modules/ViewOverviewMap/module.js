@@ -723,7 +723,8 @@ FrameTrail.defineModule('ViewOverviewMap', function(FrameTrail){
 
         var mapData = getMapData(),
             src     = mapData.background,
-            url     = src ? FrameTrail.module('RouteNavigation').getResourceURL(src) : '';
+            // A picture's URL only (file: too: on a page opened from disk resource files resolve to it)
+            url     = src ? FrameTrailMarkup.mediaURL(FrameTrail.module('RouteNavigation').getResourceURL(src)) : '';
 
         // The colour belongs on the viewport box: that is the letterbox area
         // around the image under 'contain'. Setting it on the stage alone is
@@ -877,7 +878,7 @@ FrameTrail.defineModule('ViewOverviewMap', function(FrameTrail){
                     markerIcon.className = 'overviewMapMarkerIcon ' + pinIcon;
                     markerBody.append(markerIcon);
                 } else if (hypervideo.thumb) {
-                    markerBody.style.backgroundImage = 'url(' + FrameTrail.module('RouteNavigation').getResourceURL(hypervideo.thumb) + ')';
+                    markerBody.style.backgroundImage = FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(hypervideo.thumb));
                 }
 
                 marker.append(markerBody);

@@ -3208,6 +3208,14 @@ describe('FrameTrailMarkup', () => {
         assert.equal(Markup.safeURL(null), '');
     });
 
+    test('media load from the web, blobs, files and picture data; links lead to the web, mail and phones', () => {
+        ['https://x.org/a.mp4', 'http://x.org/a.png', 'blob:https://x.org/1', 'file:///Users/x/_data/resources/a.mp4', 'data:image/png;base64,AAAA', 'resources/a.mp4']
+            .forEach((url) => assert.equal(Markup.mediaURL(url), url, url));
+        ['javascript:alert(1)', 'data:text/html,x', 'vbscript:x', 'about:blank'].forEach((url) => assert.equal(Markup.mediaURL(url), '', url));
+        ['https://x.org/', 'mailto:a@x.org', 'tel:+4930123', '#hypervideo=1', 'page.html'].forEach((url) => assert.equal(Markup.linkURL(url), url, url));
+        ['javascript:alert(1)', ' JaVa\tScRiPt:alert(1)', 'data:text/html,x', 'blob:https://x.org/1', 'file:///etc/passwd'].forEach((url) => assert.equal(Markup.linkURL(url), '', url));
+    });
+
     test('isScriptURL names what would run script when followed', () => {
         ['javascript:1', ' Java Script:1', 'vbscript:x', 'data:text/html,x', 'data:application/xhtml+xml,x'].forEach((url) => assert.equal(Markup.isScriptURL(url), true, url));
         ['https://example.org', 'file.mp4', 'data:image/gif;base64,AA', 'mailto:a@example.org', '#javascript:1', 'a/javascript:1'].forEach((url) => assert.equal(Markup.isScriptURL(url), false, url));
@@ -3217,6 +3225,11 @@ describe('FrameTrailMarkup', () => {
         const css = Markup.cssURL('https://example.org/a b\'c"d(e)f\\g\n<h>');
         assert.equal(css, "url('https://example.org/a%20b%27c%22d%28e%29f%5Cg%0A%3Ch%3E')");
         assert.equal(Markup.cssURL(''), 'none');
+        // In a style attribute the HTML parser decodes character references before CSS sees the value: "&#39;" would
+        // end the string. An "&" is written as a CSS escape, which CSS reads back as "&" (the URL keeps its query).
+        const query = Markup.cssURL("https://example.org/a?b=1&c=2&#39;)");
+        assert.ok(query.indexOf('&') < 0, query);
+        assert.equal(query, "url('https://example.org/a?b=1\\26 c=2\\26 #39;%29')");
     });
 
     test('formatted text is not active', () => {
@@ -3246,6 +3259,51 @@ describe('FrameTrailMarkup', () => {
         assert.deepStrictEqual(kinds('text <img src=x onerror=alert(1) '), ['handler']);
         // text in a raw text element is not markup
         assert.deepStrictEqual(kinds('<textarea><script>1</script></textarea>'), ['form']);
+    });
+
+    test('markup a browser reads otherwise than it looks is still found', () => {
+        // Each of these makes a live element or a script link in a browser (checked in Chrome).
+        [
+            '<p>Text</p><!--><img src=x onerror=alert(1)>',
+            '<p>Text</p><!--->x<img src=x onerror=alert(1)>',
+            '<p>Text</p><!-- --!><img src=x onerror=alert(1)>',
+            '<img src=x title=\u00a0" onerror=alert(1) ">',
+            '<img src=x title=\u000b" onerror=alert(1) ">',
+            '<b x=a`c=" ><img src=x onerror=alert(1)> ">',
+            '<a href="javascript&colon;alert(1)">x</a>',
+            '<a href="java&Tab;script:alert(1)">x</a>',
+            '<a href="jav&#x0A;ascript:alert(1)">x</a>',
+            '<a href="javascript&unknownentity;alert(1)">x</a>'
+        ].forEach((html) => assert.notDeepStrictEqual(Markup.activeHTML(html), [], html));
+        // What a browser reads as text stays text
+        assert.deepStrictEqual(Markup.activeHTML('<p title="a > b">x</p><!-- <img src=x onerror=alert(1)> -->'), []);
+        assert.deepStrictEqual(Markup.activeHTML('<a href="https://example.org/?a=1&amp;b=2&c=3">x</a>'), []);
+        // Comments end where a browser ends them
+        assert.deepStrictEqual(Markup.tokens('<!-->a').map((t) => t.type), ['comment', 'text']);
+        assert.deepStrictEqual(Markup.tokens('<!--->a').map((t) => t.type), ['comment', 'text']);
+        assert.deepStrictEqual(Markup.tokens('<!-- x --!>a').map((t) => t.type), ['comment', 'text']);
+        // Attributes as a browser splits them
+        assert.deepStrictEqual(Markup.tokens('<b x=a`c=" y>t</b>')[0].attributes, { x: 'a`c="', y: '' });
+        assert.deepStrictEqual(Markup.tokens('<i title=\u00a0"x">')[0].attributes, { title: '\u00a0"x"' });
+    });
+
+    test('formatted text is built anew: paragraphs, lists and inline formatting, nothing else', () => {
+        assert.equal(Markup.sanitizeFormatted('<p><b>DNA</b> is <i>a</i> molecule<sup>[1]</sup>.</p><ul><li>one</li></ul>'),
+            '<p><b>DNA</b> is <i>a</i> molecule<sup>[1]</sup>.</p><ul><li>one</li></ul>');
+        assert.equal(Markup.sanitizeFormatted('<p class="x" style="color:red" onclick="a()">Text</p>'), '<p>Text</p>');
+        [
+            '<p>Text</p><!--><img src=x onerror=alert(1)>',
+            '<p>Text</p><!-- --!><img src=x onerror=alert(1)>',
+            '<img src=x title=\u00a0" onerror=alert(1) ">',
+            '<b x=a`c=" ><img src=x onerror=alert(1)> ">',
+            '<svg><style><img src=x onerror=alert(1)></style></svg>',
+            '<a href="javascript&colon;alert(1)">x</a>',
+            '<script>alert(1)</script><iframe src="https://evil.example"></iframe>'
+        ].forEach((html) => {
+            const clean = Markup.sanitizeFormatted(html);
+            assert.deepStrictEqual(Markup.activeHTML(clean), [], html + ' → ' + clean);
+            assert.ok(!/<(img|svg|script|iframe|style)\b|onerror|javascript/i.test(clean), html + ' → ' + clean);
+        });
     });
 
     test('a line of HTML is cleaned by building it anew', () => {
@@ -3678,6 +3736,10 @@ describe('FrameTrailImport', () => {
         notes.filter((item) => item.body['frametrail:type'] === 'text')[0].body['frametrail:attributes'].text = '&lt;p&gt;x&lt;/p&gt;&lt;img src=x onerror=alert(1)&gt;';
         notes[2].body['frametrail:name'] = 'A name &amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;';
         notes[5].body.source = 'javascript:alert(1)';
+        // Markup a browser reads otherwise than it looks: an empty comment "<!-->" closes at once, "&colon;" is a colon
+        const wikipedia = hv.contents.concat(notes).filter((item) => item.body && item.body['frametrail:type'] === 'wikipedia')[0];
+        wikipedia.body['frametrail:attributes'].extract_html = '<p>DNA</p><!--><img src=x onerror=alert(1)>';
+        notes[3].body['frametrail:licenseAttribution'] = '<a href="javascript&colon;alert(1)">by</a>';
         hv.config.layoutArea.areaTop.push({ type: 'TimedContent', onClickContentItem: 'go()' });
 
         const after = Import.inventory(bundle);
@@ -3686,7 +3748,7 @@ describe('FrameTrailImport', () => {
         assert.equal(after.switched.codeSnippets, hv.contents.filter((item) => item['frametrail:type'] === 'CodeSnippet').length);
         assert.equal(after.content.overlayEvents, 1);
         assert.equal(after.content.viewClickCode, before.content.viewClickCode + 1);
-        assert.equal(after.content.activeText, before.content.activeText + 2);
+        assert.equal(after.content.activeText, before.content.activeText + 4);
         assert.equal(after.content.htmlItems, hv.contents.concat(notes).filter((item) => item.body && item.body['frametrail:type'] === 'html').length);
         assert.equal(after.content.customHTML, Object.values(hv.config.layoutArea).flat().filter((view) => view.type === 'CustomHTML' && view.html).length);
         assert.equal(after.projectCSS, true);
@@ -3717,6 +3779,9 @@ describe('FrameTrailImport', () => {
         ['javascript:alert(1)//', 'data:text/html,x', './relative/without/base/'].forEach((datapath) => {
             assert.deepStrictEqual(Import.preflight(bundle, { datapath }).blocking, [{ kind: 'datapath', datapath }], datapath);
         });
+        // Files on a disk: only for a page that is opened from a disk itself
+        assert.deepStrictEqual(Import.preflight(bundle, { datapath: 'file:///Users/x/_data/', base: 'https://example.org/app/' }).blocking, [{ kind: 'datapath', datapath: 'file:///Users/x/_data/' }]);
+        assert.deepStrictEqual(Import.preflight(bundle, { datapath: 'file:///Users/x/_data/', base: 'file:///Users/x/frametrail/index.html' }).blocking, []);
         bundle.hypervideos['1'].subtitles = { en: bundle.hypervideos['1'].subtitles.en, de: 'Not a subtitle file', '../x': 'WEBVTT\n' };
         assert.deepStrictEqual(Import.preflight(bundle).subtitles, { 1: ['de', '../x'] });
     });

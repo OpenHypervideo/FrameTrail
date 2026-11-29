@@ -17,7 +17,8 @@
 
 FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
-    var labels = FrameTrail.module('Localization').labels;
+    var labels = FrameTrail.module('Localization').labels,
+        Markup = window.FrameTrailMarkup;
 
     var previewController,
         previewPending = null,
@@ -438,10 +439,10 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
             var _rw = document.createElement('div');
             _rw.innerHTML = '<div class="queueRow ' + statusClass + '">' +
-                             '<span class="fileName">' + item.file.name + '</span>' +
+                             '<span class="fileName">' + Markup.escapeText(item.file.name) + '</span>' +
                              '<span class="fileSize">' + bytesToSize(item.file.size) + '</span>' +
                              '<span class="fileType">' + (item.type || '?') + '</span>' +
-                             '<span class="status">' + statusText + '</span>' +
+                             '<span class="status">' + Markup.escapeText(statusText) + '</span>' +
                              '</div>';
             queueContainer.appendChild(_rw.firstElementChild);
         });
@@ -680,7 +681,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
                         uploadDialog.querySelectorAll('.message.error').forEach(function(el) { el.remove(); });
                         if (errors.length > 0) {
-                            uploadDialog.querySelector('#resourceInputTabFile').insertAdjacentHTML('beforeend', '<div class="message active error">' + errors.join('<br>') + '</div>');
+                            uploadDialog.querySelector('#resourceInputTabFile').insertAdjacentHTML('beforeend', '<div class="message active error">' + errors.map(Markup.escapeText).join('<br>') + '</div>');
                         }
 
                         if (uploadQueue.length > 0) {
@@ -836,7 +837,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                                 });
                             }).catch(function(err) {
                                 uploadDialog.querySelectorAll('.message.error').forEach(function(el) { el.remove(); });
-                                uploadDialog.querySelector('#resourceInputTabURL').insertAdjacentHTML('beforeend', '<div class="message active error">' + err.message + '</div>');
+                                uploadDialog.querySelector('#resourceInputTabURL').insertAdjacentHTML('beforeend', '<div class="message active error">' + Markup.escapeText(err.message) + '</div>');
                                 uploadDialogCtrl.widget().querySelector('.newResourceConfirm').disabled = false;
                             });
                         } else {
@@ -855,7 +856,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                                     });
                                 } else {
                                     uploadDialog.querySelectorAll('.message.error').forEach(function(el) { el.remove(); });
-                                    uploadDialog.querySelector('#resourceInputTabURL').insertAdjacentHTML('beforeend', '<div class="message active error">'+ (resp.string || labels['ErrorGeneric']) +'</div>');
+                                    uploadDialog.querySelector('#resourceInputTabURL').insertAdjacentHTML('beforeend', '<div class="message active error">'+ (resp.string ? Markup.escapeText(resp.string) : labels['ErrorGeneric']) +'</div>');
                                     uploadDialogCtrl.widget().querySelector('.newResourceConfirm').disabled = false;
                                 }
                             })
@@ -871,7 +872,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                     function submitLocation(resource) {
                         var showError = function(text) {
                             uploadDialog.querySelectorAll('.message.error').forEach(function(el) { el.remove(); });
-                            uploadDialog.querySelector('#resourceInputTabURL').insertAdjacentHTML('beforeend', '<div class="message active error">' + text + '</div>');
+                            uploadDialog.querySelector('#resourceInputTabURL').insertAdjacentHTML('beforeend', '<div class="message active error">' + Markup.escapeText(text) + '</div>');
                             uploadDialogCtrl.widget().querySelector('.newResourceConfirm').disabled = false;
                         };
                         var done = function() {
@@ -940,9 +941,9 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                                     var thumb = document.createElement('div');
                                     thumb.className = 'resourceThumb openverseThumb';
                                     thumb.dataset.licenseType = mapOpenverseLicense(item.license);
-                                    thumb.style.backgroundImage = 'url(' + item.thumbnail + ')';
+                                    thumb.style.backgroundImage = Markup.cssURL(item.thumbnail);
                                     thumb.innerHTML =
-                                        '<div class="resourceTitle">' + (item.title || 'Untitled').replace(/</g, '&lt;') + '</div>';
+                                        '<div class="resourceTitle">' + Markup.escapeText(item.title || 'Untitled') + '</div>';
 
                                     thumb.addEventListener('click', function() {
                                         resultsEl.querySelectorAll('.openverseThumb').forEach(function(t) { t.classList.remove('selected'); });
@@ -969,20 +970,18 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                         var itemName = item.title || 'Openverse Image';
                         var itemLicense = mapOpenverseLicense(item.license);
                         var itemAttribution = (function() {
+                            // Openverse's answer is data from other sites: text escaped, links only to http(s).
+                            var link = function(url, html) {
+                                var href = Markup.safeURL(url, { relative: false });
+                                return href ? '<a href="' + Markup.escapeAttribute(href) + '" target="_blank" rel="noopener">' + html + '</a>' : html;
+                            };
                             var parts = [];
-                            var titlePart = item.title
-                                ? (item.foreign_landing_url
-                                    ? '<a href="' + item.foreign_landing_url + '" target="_blank" rel="noopener">' + item.title + '</a>'
-                                    : item.title)
-                                : null;
-                            var creatorPart = item.creator
-                                ? (item.creator_url
-                                    ? '<a href="' + item.creator_url + '" target="_blank" rel="noopener">' + item.creator + '</a>'
-                                    : item.creator)
-                                : null;
-                            var licensePart = item.license_url
-                                ? '<a href="' + item.license_url + '" target="_blank" rel="noopener">' + itemLicense.replace('CC0', 'CC0 1.0') + (item.license_version ? ' ' + item.license_version : '') + '</a>'
-                                : itemLicense;
+                            var titlePart = item.title ? link(item.foreign_landing_url, Markup.escapeText(item.title)) : null;
+                            var creatorPart = item.creator ? link(item.creator_url, Markup.escapeText(item.creator)) : null;
+                            var licenseHref = Markup.safeURL(item.license_url, { relative: false });
+                            var licensePart = licenseHref
+                                ? link(licenseHref, Markup.escapeText(itemLicense.replace('CC0', 'CC0 1.0') + (item.license_version ? ' ' + item.license_version : '')))
+                                : Markup.escapeText(itemLicense);
                             if (titlePart) { parts.push(titlePart); }
                             if (creatorPart) { parts.push('by ' + creatorPart); }
                             parts.push(licensePart);
@@ -1008,7 +1007,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                                 });
                             }).catch(function(err) {
                                 uploadDialog.querySelector('#resourceInputTabSearch').insertAdjacentHTML('beforeend',
-                                    '<div class="message active error">' + err.message + '</div>');
+                                    '<div class="message active error">' + Markup.escapeText(err.message) + '</div>');
                                 uploadDialogCtrl.widget().querySelector('.newResourceConfirm').disabled = false;
                             });
                         } else {
@@ -1035,7 +1034,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                                     });
                                 } else {
                                     uploadDialog.querySelector('#resourceInputTabSearch').insertAdjacentHTML('beforeend',
-                                        '<div class="message active error">' + (resp.string || labels['ErrorGeneric']) + '</div>');
+                                        '<div class="message active error">' + (resp.string ? Markup.escapeText(resp.string) : labels['ErrorGeneric']) + '</div>');
                                     uploadDialogCtrl.widget().querySelector('.newResourceConfirm').disabled = false;
                                 }
                             })
@@ -1861,7 +1860,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
             previewElem.dataset.type = resourceType;
             previewElem.innerHTML = '<div class="resourceOverlay"></div><div class="resourceTitle"></div>';
             if (resourceThumb) {
-                previewElem.style.setProperty('--thumb-bg', 'url("' + resourceThumb + '")');
+                previewElem.style.setProperty('--thumb-bg', Markup.cssURL(resourceThumb));
                 previewElem.style.backgroundImage = 'var(--thumb-bg)';
             }
         }
@@ -2148,7 +2147,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
                 var _lse = targetElement.querySelector('.loadingScreen');
                 if (_lse) { _lse.remove(); }
-                targetElement.insertAdjacentHTML('beforeend', '<div class="loadingErrorMessage"><div class="message error active">' + errorMessage + '</div></div>');
+                targetElement.insertAdjacentHTML('beforeend', '<div class="loadingErrorMessage"><div class="message error active">' + Markup.escapeText(errorMessage) + '</div></div>');
 
             }
 
@@ -2447,21 +2446,27 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
             { value: 'CC0',         label: 'CC0 / Public Domain' }
         ];
 
+        // A license this list does not know (an import, an older version) is kept as it is, not lost at the next save
+        var currentLicense = (typeof resourceData.licenseType === 'string') ? resourceData.licenseType : '';
+        if (currentLicense && !licenseOptions.some(function(opt) { return opt.value === currentLicense; })) {
+            licenseOptions.push({ value: currentLicense, label: currentLicense });
+        }
+
         var licenseSelectOptions = licenseOptions.map(function(opt) {
-            var selected = (opt.value === (resourceData.licenseType || '')) ? ' selected' : '';
-            return '<option value="' + opt.value + '"' + selected + '>' + opt.label + '</option>';
+            var selected = (opt.value === currentLicense) ? ' selected' : '';
+            return '<option value="' + Markup.escapeAttribute(opt.value) + '"' + selected + '>' + Markup.escapeText(opt.label) + '</option>';
         }).join('');
 
         var thumbSrc = resourceData.thumb || resourceData.src || '';
         var thumbUrl = thumbSrc ? FrameTrail.module('RouteNavigation').getResourceURL(thumbSrc) : '';
-        var thumbStyle = thumbUrl ? '--thumb-bg:url(' + thumbUrl + '); background-image: var(--thumb-bg);' : '';
+        var thumbStyle = thumbUrl ? '--thumb-bg:' + Markup.escapeAttribute(Markup.cssURL(thumbUrl)) + '; background-image: var(--thumb-bg);' : '';
 
         var content = document.createElement('div');
         content.className = 'resourceEditDialogContent';
         content.innerHTML = ''
             + '<div class="layoutRow">'
             +     '<div class="column-5">'
-            +         '<div class="resourceThumb" data-type="' + resourceData.type + '" style="' + thumbStyle + 'height:140px;margin-top:5px;cursor:default;position:relative;">'
+            +         '<div class="resourceThumb" data-type="' + Markup.escapeAttribute(resourceData.type) + '" style="' + thumbStyle + 'height:140px;margin-top:5px;cursor:default;position:relative;">'
             +         '</div>'
             +     '</div>'
             +     '<div class="column-7">'

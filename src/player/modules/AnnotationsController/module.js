@@ -1149,13 +1149,13 @@
             }
             exportFileName = exportFileName.replace(/[\s:]/g, '-').replace(/[|&;:$%@<>()+,]/g, '').replace(/__/g, '_').replace(/--/g, '-');
             var exportData = getAnnotationDataAsCSV(collectedAnnotationsPerAspectData[i].annotations);
-            var exportButtonString = '<a class="exportTimelineDataButton" title="'+ labels['MessageAnnotationExportAsCSV'] +'" download="'+ exportFileName +'.csv" href="'+ exportData +'">'+ labels['GenericExportData'] +' (CSV)</a>';
+            var exportButtonString = '<a class="exportTimelineDataButton" title="'+ labels['MessageAnnotationExportAsCSV'] +'" download="'+ FrameTrailMarkup.escapeAttribute(exportFileName) +'.csv" href="'+ FrameTrailMarkup.escapeAttribute(exportData) +'">'+ labels['GenericExportData'] +' (CSV)</a>';
 
             var _utw = document.createElement('div');
             _utw.innerHTML = '<div class="userTimelineWrapper">'
-                            +   '    <div class="userLabel" style="color: '+ aspectColor +'">'
+                            +   '    <div class="userLabel">'
                             +   '        <span class="'+ iconClass +'"></span>'
-                            +   '        <span>'+ aspectLabel + '</span>'+exportButtonString
+                            +   '        <span>'+ FrameTrailMarkup.escapeText(aspectLabel) + '</span>'+exportButtonString
                             +   '        <div class="timelineValues"></div>'
                             +   '    </div>'
                             +   '    <div class="userTimeline"></div>'
@@ -1163,6 +1163,9 @@
             var userTimelineWrapper = _utw.firstElementChild,
                 legendContainer = userTimelineWrapper.querySelector('.timelineValues'),
                 userTimeline = userTimelineWrapper.querySelector('.userTimeline');
+
+            // The colour comes from data (a user's, an annotation type's): set as a property, it can only be a colour
+            userTimelineWrapper.querySelector('.userLabel').style.color = aspectColor;
 
             if (aspectValues && aspectValues.values.length != 0) {
                 
@@ -1186,7 +1189,7 @@
                     var _tl = this.closest('.userLabel').nextElementSibling;
                     _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type]), [data-timeline-color]').forEach(function(el) { el.classList.remove('opaque'); });
                     _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type])').forEach(function(el) { el.classList.add('transparentBackground'); });
-                    _tl.querySelectorAll('.compareTimelineElement[data-origin-type]:not([data-origin-type="'+ thisOriginType +'"]), [data-origin-type]:not([data-origin-type="'+ thisOriginType +'"])').forEach(function(el) { el.classList.add('opaque'); });
+                    _tl.querySelectorAll('.compareTimelineElement[data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"]), [data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"])').forEach(function(el) { el.classList.add('opaque'); });
                 });
                 evolvingValuesLegendElement.addEventListener('mouseleave', function(evt) {
                     Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = ''; });
@@ -1201,7 +1204,7 @@
                     var _tl = this.closest('.userLabel').nextElementSibling;
                     _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type]), [data-timeline-color]').forEach(function(el) { el.classList.remove('opaque'); });
                     _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type])').forEach(function(el) { el.classList.add('transparentBackground'); });
-                    _tl.querySelectorAll('.compareTimelineElement[data-origin-type]:not([data-origin-type="'+ thisOriginType +'"]), [data-origin-type]:not([data-origin-type="'+ thisOriginType +'"])').forEach(function(el) { el.classList.add('opaque'); });
+                    _tl.querySelectorAll('.compareTimelineElement[data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"]), [data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"])').forEach(function(el) { el.classList.add('opaque'); });
                 });
                 contrastingValuesLegendElement.addEventListener('mouseleave', function(evt) {
                     Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = ''; });
@@ -1215,11 +1218,16 @@
                     var numericRatio = aspectValues.values[v].elementNumericValue / aspectValues.maxNumericValue,
                         relativeHeight = 100 * (numericRatio),
                         timelineColor = (aspectValues.maxNumericValue) ? Math.round(numericRatio * 12) : v*1 + 1;
+                    var valueLegendElement = document.createElement('span');
+                    valueLegendElement.className = 'timelineLegendLabel';
+                    valueLegendElement.setAttribute('data-numeric-value', aspectValues.values[v].elementNumericValue);
                     if (aspectLabel.indexOf('Colour Range') != -1 || aspectLabel.indexOf('Colour Accent') != -1) {
-                        var _vlw = document.createElement('div'); _vlw.innerHTML = '<span class="timelineLegendLabel" data-numeric-value="'+ aspectValues.values[v].elementNumericValue +'" data-timeline-color="'+ aspectValues.values[v].name +'" style="color: '+ aspectValues.values[v].name +';">'+ aspectValues.values[v].name +'</span>'; var valueLegendElement = _vlw.firstElementChild;
+                        valueLegendElement.setAttribute('data-timeline-color', aspectValues.values[v].name);
+                        valueLegendElement.style.color = aspectValues.values[v].name;
                     } else {
-                        var _vlw = document.createElement('div'); _vlw.innerHTML = '<span class="timelineLegendLabel" data-numeric-value="'+ aspectValues.values[v].elementNumericValue +'" data-timeline-color="'+ timelineColor +'">'+ aspectValues.values[v].name +'</span>'; var valueLegendElement = _vlw.firstElementChild;
+                        valueLegendElement.setAttribute('data-timeline-color', timelineColor);
                     }
+                    valueLegendElement.textContent = aspectValues.values[v].name;
                     valueLegendElement.addEventListener('mouseenter', function(evt) {
                         var thisColor = this.getAttribute('data-timeline-color');
                         Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = '0.2'; });
@@ -1227,7 +1235,7 @@
                         var _tl = this.closest('.userLabel').nextElementSibling;
                         _tl.querySelectorAll('.compareTimelineElement:not([data-timeline-color]), [data-timeline-color]').forEach(function(el) { el.classList.remove('opaque'); });
                         _tl.querySelectorAll('.compareTimelineElement:not([data-timeline-color])').forEach(function(el) { el.classList.add('transparentBackground'); });
-                        _tl.querySelectorAll('.compareTimelineElement[data-timeline-color]:not([data-timeline-color="'+ thisColor +'"]), [data-timeline-color]:not([data-timeline-color="'+ thisColor +'"])').forEach(function(el) { el.classList.add('opaque'); });
+                        _tl.querySelectorAll('.compareTimelineElement[data-timeline-color]:not([data-timeline-color="'+ CSS.escape(String(thisColor)) +'"]), [data-timeline-color]:not([data-timeline-color="'+ CSS.escape(String(thisColor)) +'"])').forEach(function(el) { el.classList.add('opaque'); });
                     });
                     valueLegendElement.addEventListener('mouseleave', function(evt) {
                         Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = ''; });
@@ -1315,7 +1323,8 @@
             var annotationContent = annotationData[i].data.name;
             if (annotationData[i].data.type == 'text' || annotationData[i].data.type == 'html') {
                 if (annotationData[i].data.attributes.text && annotationData[i].data.attributes.text.length != 0) {
-                    var _t = document.createElement('div');
+                    // Only its text: parsed in a document of its own, where nothing of it loads or runs
+                    var _t = document.implementation.createHTMLDocument('').createElement('div');
                     _t.innerHTML = annotationData[i].data.attributes.text;
                     annotationContent = _t.textContent;
                 } else {

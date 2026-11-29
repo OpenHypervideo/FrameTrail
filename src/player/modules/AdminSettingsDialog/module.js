@@ -158,7 +158,7 @@ FrameTrail.defineModule('AdminSettingsDialog', function(FrameTrail){
             }
 
             return names.map(function(name) {
-                return '<option value="'+ name +'"'+ (name === selected ? ' selected' : '') +'>'+ name +'</option>';
+                return '<option value="'+ FrameTrailMarkup.escapeAttribute(name) +'"'+ (name === selected ? ' selected' : '') +'>'+ FrameTrailMarkup.escapeText(name) +'</option>';
             }).join('');
 
         }
@@ -1085,7 +1085,7 @@ FrameTrail.defineModule('AdminSettingsDialog', function(FrameTrail){
                 // moved. What is on screen is simply no longer what is on disk.
                 lockMessageEl.className = 'dialogCollabMessage message active';
                 lockMessageEl.textContent = (writer && writer.name)
-                    ? labels['MessageCollabSettingsChangesBy'].replace('%s', writer.name)
+                    ? labels['MessageCollabSettingsChangesBy'].replace('%s', function() { return writer.name; })
                     : labels['MessageCollabSettingsChanged'];
             } else {
                 lockMessageEl.className = 'dialogCollabMessage message';

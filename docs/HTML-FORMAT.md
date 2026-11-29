@@ -50,7 +50,7 @@ The bundle is the text of a `<script type="application/ld+json">` element with a
 |-----------|---|
 | `data-frametrail` | `hypervideo` or `project`, the kind of bundle (required; the bundle's own `bundle` property says the same) |
 | `data-frametrail-format` | the version of this format, `1`. A reader refuses a block in a newer format. Default `1` |
-| `data-frametrail-datapath` | what relative media paths resolve against: the `_data/` folder they are relative to (an uploaded file `x.mp4` is at `<datapath>resources/x.mp4`). Absolute or relative to the page. Without it, a `_data/` folder next to the file |
+| `data-frametrail-datapath` | what relative media paths resolve against: the `_data/` folder they are relative to (an uploaded file `x.mp4` is at `<datapath>resources/x.mp4`). Absolute or relative to the page. Without it, a `_data/` folder next to the file. Imported from an address, a relative datapath resolves against that address; imported from a file, which names no place, only an http(s) datapath counts |
 | `data-frametrail-config` | playback settings for the page, as JSON: `theme`, `defaultLanguage`, `videoFit`, … For a project they override the bundle's own `config`. `defaultTheme`, the former name of `theme`, is still read |
 | `data-frametrail-language` | the language, shorthand for `defaultLanguage` |
 | `data-frametrail-target` | where to mount the player, a CSS selector. Default: the `<body>`. Only the first block for each target is played |
@@ -109,7 +109,7 @@ const [block] = HTMLFormat.parse(fs.readFileSync('Zoom_in_on_DNA.html', 'utf8'))
 const html = HTMLFormat.write(bundle, { datapath: 'https://example.org/_data/', library: HTMLFormat.cdnLibrary('2.0.0') });
 ```
 
-It also registers the format `html` with `FrameTrailSerializer`, so `readBundle(html, 'html')` and `writeBundle(bundle, 'html', options)` work like the `folder` format.
+It also registers the format `html` with `FrameTrailSerializer`, so `readBundle(html, 'html')` and `writeBundle(bundle, 'html', options)` work like the `folder` format. `parse()` returns every data block of a page; FrameTrail's import takes them all (several hypervideo blocks become one project), the player plays the first per target. `scriptElements(html)` (every `<script>` with its attributes and text, read the way a browser ends them) and `jsonAt(text, index)` (the JSON object or array starting at an index, cut out by its brackets, never evaluated) are what the import uses to look for data in pages that are not in this format.
 
 **Earlier exports.** Before this format, Save As embedded the data as the JSON argument of `FrameTrail.init({…}, 'PlayerLauncher')`. `HTMLFormat.parseLegacy(html)` finds that argument by scanning, never by evaluating it, and returns `{ bundle, datapath, config }`: a hypervideo bundle with the hypervideo and its annotations, one file per creator. `readBundle(html, 'html', { legacy: true })` falls back to it. The flat `hypervideo.json` that Save As JSON wrote then becomes a bundle with `HTMLFormat.hypervideoBundle(hypervideo)`.
 

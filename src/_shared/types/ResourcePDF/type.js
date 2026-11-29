@@ -48,26 +48,42 @@ FrameTrail.defineType(
                     resourceDetail.className = 'resourceDetail';
                     resourceDetail.dataset.type = this.resourceData.type;
 
-                    var documentSource = (this.resourceData.src.indexOf('//') != -1) ? this.resourceData.src.replace('http:', 'https:') : FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.src);
+                    var src            = String(this.resourceData.src || ''),
+                        documentSource = (src.indexOf('//') != -1) ? src.replace('http:', 'https:') : FrameTrail.module('RouteNavigation').getResourceURL(src);
+                    // A file of the instance or a PDF on the web, never a javascript: or data: URL
+                    documentSource = FrameTrailMarkup.safeURL(documentSource, { schemes: ['http', 'https', 'blob', 'file'] });
+
+                    // A document of this origin (also a blob: or file: URL, a local folder's file) is shown only when it
+                    // is a PDF: <object> and the frame would show any other file as a document of the page's origin (an
+                    // SVG's script ran there). One from another site stays in its own origin.
+                    var otherSite = false;
+                    try {
+                        var documentURL = new URL(documentSource, window.location.href);
+                        otherSite = /^https?:$/.test(documentURL.protocol) && documentURL.origin !== window.location.origin;
+                    } catch (e) { otherSite = false; }
+                    if (documentSource && !otherSite && !/\.pdf$/i.test(src.replace(/[?#].*$/, ''))) {
+                        documentSource = '';
+                    }
+                    var documentAttribute = FrameTrailMarkup.escapeAttribute(documentSource || 'about:blank');
 
                     var resourceContent = document.createElement('div');
                     resourceContent.className = 'resourceContent';
 
                     var _pdfWrapper = document.createElement('div');
                     _pdfWrapper.innerHTML = '<object'
-                        + ' data="'+ documentSource +'"'
+                        + ' data="'+ documentAttribute +'"'
                         + ' type="application/pdf"'
                         + ' width="100%"'
                         + ' height="100%">'
                         + ' <iframe webkitAllowFullScreen mozallowfullscreen allowFullScreen '
-                        + ' src="'+ documentSource +'"'
+                        + ' src="'+ documentAttribute +'"'
                         + ' width="100%"'
                         + ' height="100%"'
-                        + ' sandbox="allow-same-origin allow-scripts allow-popups allow-forms"'
+                        + ' sandbox="' + (otherSite ? 'allow-same-origin ' : '') + 'allow-scripts allow-popups allow-forms"'
                         + ' frameborder="0"'
                         + ' style="border: none;">'
                         + ' <p>Your browser does not support PDFs.'
-                        + ' <a href="'+ documentSource +'">'+ this.labels['GenericDownload'] +'</a>.</p>'
+                        + ' <a href="'+ documentAttribute +'">'+ this.labels['GenericDownload'] +'</a>.</p>'
                         + ' </iframe>'
                         + '</object>';
                     resourceContent.append(_pdfWrapper.firstElementChild);
@@ -106,14 +122,14 @@ FrameTrail.defineType(
                     }
 
                     var thumbBackground = (this.resourceData.thumb ?
-                            '--thumb-bg: url('+ FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb) +'); background-image: var(--thumb-bg);' : '' );
+                            '--thumb-bg: '+ FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb)) +'; background-image: var(--thumb-bg);' : '' );
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
                     
                     var _thumbWrapper = document.createElement('div');
-                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-resourceID="'+ trueID +'" data-type="'+ this.resourceData.type +'" style="'+ thumbBackground +'">'
+                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-resourceID="'+ FrameTrailMarkup.escapeAttribute(String(trueID)) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'" style="'+ thumbBackground +'">'
                         + '<div class="resourceOverlay"><div class="resourceIcon"><span class="icon-file-pdf"></span></div></div>'
-                        + '<div class="resourceTitle">'+ this.resourceData.name +'</div>'
+                        + '<div class="resourceTitle">'+ FrameTrailMarkup.escapeText(this.resourceData.name) +'</div>'
                         + '</div>';
                     var thumbElement = _thumbWrapper.firstElementChild;
 

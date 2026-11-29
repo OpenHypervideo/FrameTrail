@@ -69,7 +69,7 @@ FrameTrail.defineModule('SignInWall', function(FrameTrail){
             // is. Nothing about the signed-in person crosses the domain
             // boundary to get here, so there is nothing to leak and nothing a
             // crafted URL could put on a page wearing this project's styling.
-            text  = labels['SignInWallDeniedText'].replace('%s', platform);
+            text  = labels['SignInWallDeniedText'].replace('%s', function() { return platform; });
 
             actions.push({
                 label: labels['UserUseDifferentAccount'],
@@ -102,11 +102,11 @@ FrameTrail.defineModule('SignInWall', function(FrameTrail){
             // somebody it is private would be a plain falsehood about a page
             // they can see behind this box.
             text = (variant === 'private')
-                    ? labels['SignInWallPrivateText'].replace('%s', platform)
-                    : labels['SignInWallSignInText'].replace('%s', platform);
+                    ? labels['SignInWallPrivateText'].replace('%s', function() { return platform; })
+                    : labels['SignInWallSignInText'].replace('%s', function() { return platform; });
 
             actions.push({
-                label: labels['UserLoginWithProvider'].replace('%s', platform),
+                label: labels['UserLoginWithProvider'].replace('%s', function() { return platform; }),
                 primary: true,
                 action: function() {
                     UserManagement.goToExternalLogin();

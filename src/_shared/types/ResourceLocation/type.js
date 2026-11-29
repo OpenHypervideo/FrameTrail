@@ -251,7 +251,7 @@ FrameTrail.defineType(
                 createMarkerIcon: function(color) {
                     var markerHtml =
                         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 36" width="24" height="36">' +
-                            '<path fill="' + color + '" stroke="#fff" stroke-width="1.5" d="M12 0C5.4 0 0 5.4 0 12c0 7.2 12 24 12 24s12-16.8 12-24c0-6.6-5.4-12-12-12z"/>' +
+                            '<path fill="' + FrameTrailMarkup.escapeAttribute(color) + '" stroke="#fff" stroke-width="1.5" d="M12 0C5.4 0 0 5.4 0 12c0 7.2 12 24 12 24s12-16.8 12-24c0-6.6-5.4-12-12-12z"/>' +
                             '<circle fill="#fff" cx="12" cy="12" r="5"/>' +
                         '</svg>';
 
@@ -350,7 +350,7 @@ FrameTrail.defineType(
                         attrs = this.resourceData.attributes || {};
 
                     var _rdw = document.createElement('div');
-                    _rdw.innerHTML = '<div class="resourceDetail" data-type="'+ this.resourceData.type +'">'
+                    _rdw.innerHTML = '<div class="resourceDetail" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'">'
                                         + '<div class="resourceContent"></div>'
                                         + '</div>';
                     var resourceDetail = _rdw.firstElementChild;
@@ -408,12 +408,12 @@ FrameTrail.defineType(
                     }
 
                     var thumbBackground = (this.resourceData.thumb ?
-                            '--thumb-bg: url('+ FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb) +'); background-image: var(--thumb-bg);' : '' );
+                            '--thumb-bg: '+ FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb)) +'; background-image: var(--thumb-bg);' : '' );
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
 
                     var _tew = document.createElement('div');
-                    _tew.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-resourceID="'+ trueID +'" data-type="'+ this.resourceData.type +'" style="'+ thumbBackground +'">'
+                    _tew.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-resourceID="'+ FrameTrailMarkup.escapeAttribute(String(trueID)) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'" style="'+ thumbBackground +'">'
                         + '                  <div class="resourceOverlay">'
                         + '                      <div class="resourceIcon"><span class="icon-location-2"></span></div>'
                         + '                  </div>'

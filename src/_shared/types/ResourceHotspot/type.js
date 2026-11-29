@@ -135,9 +135,12 @@ FrameTrail.defineType(
                         lineShape = this.isLineShape(shape),
                         backgroundColor = attrs.backgroundColor || '',
                         outlineWidth = (attrs.borderWidth !== undefined) ? attrs.borderWidth : 5,
-                        color = attrs.color || '#0096ff';
+                        // The hover tint is the outline's colour when it is written as #rrggbb, the default without one;
+                        // any other value (data from elsewhere can be anything) gets no tint
+                        color = (attrs.color == null || attrs.color === '') ? '#0096ff'
+                              : (typeof attrs.color === 'string' && /^#[0-9a-f]{6}$/i.test(attrs.color)) ? attrs.color : null;
 
-                    if (hasAction && outlineWidth > 0 && !backgroundColor && !lineShape) {
+                    if (hasAction && outlineWidth > 0 && !backgroundColor && !lineShape && color) {
                         var r = parseInt(color.slice(1, 3), 16),
                             g = parseInt(color.slice(3, 5), 16),
                             b = parseInt(color.slice(5, 7), 16),
@@ -183,17 +186,19 @@ FrameTrail.defineType(
                         borderRadiusValue = borderRadius + 'px';
                     }
 
-                    // Always use an <a> tag (even when empty, to avoid element replacement during editing)
-                    var elementAttrs = ' href="' + (linkUrl || '#') + '"';
+                    // Always use an <a> tag (even when empty, to avoid element replacement during editing).
+                    // Clicks go through executeOverlayAction; the href never holds a javascript: URL.
+                    linkUrl = FrameTrailMarkup.linkURL(linkUrl);
+                    var elementAttrs = ' href="' + FrameTrailMarkup.escapeAttribute(linkUrl || '#') + '"';
                     if (linkUrl && (linkUrl.startsWith('http://') || linkUrl.startsWith('https://'))) {
-                        elementAttrs += ' target="_blank"';
+                        elementAttrs += ' target="_blank" rel="noopener"';
                     }
 
                     // The pulse ring (hasPulse); freeform draws its own, following the outline
                     var pulseDisplay = (this.hasPulse(attrs) && shape !== 'freeform') ? '' : 'none';
                     var labelStyle = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); '
                                    + 'width:90%; text-align:center; pointer-events:none; overflow:hidden; '
-                                   + 'text-overflow:ellipsis; color:' + textColor + ';';
+                                   + 'text-overflow:ellipsis;';
 
                     // Arrow, underline and freeform shapes, and any shape whose outline
                     // draws itself (Draw entrance / exit), are rendered as an SVG stroke.
@@ -201,22 +206,29 @@ FrameTrail.defineType(
                     var svgMode = this.usesSvg(attrs);
 
                     var _rdw = document.createElement('div');
-                    _rdw.innerHTML = '<div class="resourceDetail" data-type="hotspot" data-shape="' + shape + '">'
+                    // Colours and the radius come from data: set as properties below, never written into the markup
+                    _rdw.innerHTML = '<div class="resourceDetail" data-type="hotspot" data-shape="' + FrameTrailMarkup.escapeAttribute(shape) + '">'
                                         +  '    <div class="resourceContent">'
                                         +  '        <div class="hotspot-container">'
                                         +  '            <div class="hotspot-square-wrapper">'
-                                        +  '                <a class="hotspot-element"' + elementAttrs + ' style="border-radius: ' + borderRadiusValue + '; border-color: ' + color + '; text-decoration: none; display: block;">'
+                                        +  '                <a class="hotspot-element"' + elementAttrs + ' style="text-decoration: none; display: block;">'
                                         +  '                    <span class="hotspot-label" style="' + labelStyle + '"></span>'
                                         +  '                </a>'
-                                        +  '                <div class="hotspot-pulse" style="border-color: ' + color + '; border-radius: ' + borderRadiusValue + '; display: ' + pulseDisplay + ';"></div>'
+                                        +  '                <div class="hotspot-pulse" style="display: ' + pulseDisplay + ';"></div>'
                                         +  '            </div>'
                                         +  '        </div>'
                                         +  '    </div>'
                                         +  '</div>';
                     var resourceDetail = _rdw.firstElementChild;
 
-                    var hotspotElement = resourceDetail.querySelector('.hotspot-element');
-                    resourceDetail.querySelector('.hotspot-label').textContent = text;
+                    var hotspotElement = resourceDetail.querySelector('.hotspot-element'),
+                        labelElement   = resourceDetail.querySelector('.hotspot-label'),
+                        pulseElement   = resourceDetail.querySelector('.hotspot-pulse');
+                    labelElement.textContent = text;
+                    labelElement.style.color = textColor;
+                    hotspotElement.style.borderRadius = borderRadiusValue;
+                    pulseElement.style.borderColor = color;
+                    pulseElement.style.borderRadius = borderRadiusValue;
 
                     if (svgMode) {
                         this.renderSvgStroke(resourceDetail, attrs);
@@ -891,10 +903,10 @@ FrameTrail.defineType(
 
                     var self = this;
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
 
                     var _tew = document.createElement('div');
-                    _tew.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-type="'+ this.resourceData.type +'">'
+                    _tew.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'">'
                         + '                  <div class="resourceOverlay">'
                         + '                      <div class="resourceIcon"><span class="icon-link"></span></div>'
                         + '                  </div>'

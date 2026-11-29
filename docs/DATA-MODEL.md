@@ -150,7 +150,9 @@ A **project bundle** holds a library:
 
 `config` carries only the settings that decide how the library looks and plays: `theme`, `defaultLanguage`, `videoFit`, `hypervideoTransition`, `overviewMode`, `overviewTitle`, `overviewShowSearchBar` and the three pairing settings. Accounts, authentication, privacy and upload settings belong to an instance and never travel. A project bundle never contains `users.json` or anything from the dot-folders (`.auth/`, `.collab/` and any other).
 
-A hypervideo's `globalEvents`, `customCSS` and code snippets are JavaScript and CSS that run in the viewer's browser. An importer should show them and ask before taking them.
+A hypervideo's `globalEvents`, `customCSS` and code snippets are JavaScript and CSS that run in the viewer's browser. An importer should show them and ask before taking them. Other code is part of the content and comes with it: overlays' events (`frametrail:events`), a view's `onClickContentItem`, Custom HTML views, HTML items, and texts whose HTML holds scripts, frames or forms. FrameTrail's import lists all of it (`FrameTrailImport.inventory()`), imports the first group only when asked to, and the second with the content.
+
+Everything else in a bundle is data, whatever it holds: names, descriptions, tags, colours and URLs are escaped where FrameTrail shows them (`FrameTrailMarkup`), and URLs are only followed or loaded when their scheme is http(s) (also mailto and tel for links; blob, file and picture data URLs for media). A reader of bundles from elsewhere should do the same.
 
 ## Reading and Writing in Code
 

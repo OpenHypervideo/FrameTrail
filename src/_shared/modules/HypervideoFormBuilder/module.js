@@ -68,7 +68,7 @@ FrameTrail.defineModule('HypervideoFormBuilder', function(FrameTrail){
                  // Row 1: Name (full width)
                  + '    <div class="column-12">'
                  + '        <label for="name">'+ labels['GenericName'] +'</label>'
-                 + '        <input type="text" name="name" placeholder="'+ labels['SettingsHypervideoName'] +'" value="'+ name +'">'
+                 + '        <input type="text" name="name" placeholder="'+ labels['SettingsHypervideoName'] +'" value="'+ FrameTrailMarkup.escapeAttribute(name) +'">'
                  + '    </div>'
                  + '</div>';
 
@@ -111,7 +111,7 @@ FrameTrail.defineModule('HypervideoFormBuilder', function(FrameTrail){
         }
 
         html += '            <div class="videoResourceList"></div>'
-              + '            <input type="hidden" name="resourcesID" value="'+ currentResourceId +'">'
+              + '            <input type="hidden" name="resourcesID" value="'+ FrameTrailMarkup.escapeAttribute(currentResourceId) +'">'
               + '        </div>'
               + '        <div id="EmptyVideo">'
               + '            <div class="message active">'+ labels['MessageEmptyVideoSetDuration'] +'</div>'
@@ -123,8 +123,8 @@ FrameTrail.defineModule('HypervideoFormBuilder', function(FrameTrail){
 
         // Edit mode needs additional hidden inputs for tracking source changes
         if (isEditMode) {
-            html += '    <input type="hidden" name="newResourceId" value="'+ currentResourceId +'">'
-                  + '    <input type="hidden" name="newResourceSrc" value="'+ currentSrc +'">'
+            html += '    <input type="hidden" name="newResourceId" value="'+ FrameTrailMarkup.escapeAttribute(currentResourceId) +'">'
+                  + '    <input type="hidden" name="newResourceSrc" value="'+ FrameTrailMarkup.escapeAttribute(currentSrc) +'">'
                   + '    <input type="hidden" name="newResourceDuration" value="">';
         }
 

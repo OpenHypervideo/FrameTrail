@@ -65,6 +65,27 @@ function ftResourceBaseName($name, $time, $thumb = false) {
 }
 
 /**
+ * The picture a client sends as a thumbnail (a data: URL, as browsers make
+ * them from a canvas or a file), or null: anything that is no PNG, JPEG, GIF
+ * or WebP once decoded. Whatever type the data: URL names: a FileReader names
+ * a blob without a type application/octet-stream.
+ *
+ * @param mixed $value
+ * @return string|null  the picture's bytes
+ */
+function ftThumbFromDataURL($value) {
+    if (!is_string($value) || $value === "") {
+        return null;
+    }
+    // A "+" that a form encoding made a space is a "+" again
+    $data = base64_decode(str_replace(" ", "+", preg_replace('/^data:[^,]*;base64,/i', "", $value)), true);
+    if ($data === false || !preg_match('/^(\x89PNG\r\n\x1A\n|\xFF\xD8\xFF|GIF8[79]a|RIFF....WEBP)/s', $data)) {
+        return null;
+    }
+    return $data;
+}
+
+/**
  * I say whether CSS (a <style> element or a style attribute of an SVG) keeps
  * to the drawing: it loads nothing from elsewhere (@import, url() to anything
  * but a part of the drawing itself or an embedded picture or font) and uses
@@ -679,12 +700,12 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
             }
 
             // Stored by what the file is (ftStoreMedia()); a thumbnail is made
-            // on the server only when the client sends none.
+            // on the server only when the client sends no picture for it.
             $stored = ftStoreMedia($type, $uploadedFile["tmp_name"], $uploadedFile["name"], array(
                 "name"     => $name,
                 "time"     => $cTime,
                 "uploaded" => true,
-                "thumb"    => empty($_REQUEST["thumb"])
+                "thumb"    => ftThumbFromDataURL(isset($_REQUEST["thumb"]) ? $_REQUEST["thumb"] : null) === null
             ));
             if (isset($stored["error"])) {
                 return $stored["error"];
@@ -731,17 +752,13 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
 
     // Save client-provided thumbnail inline (overrides any server-generated thumb)
     // Client generates thumbnails for: images, MP4 video, PDFs (via PDF.js)
-    if (!empty($_REQUEST["thumb"]) && in_array($type, ['image', 'pdf', 'audio', 'video'])) {
-        $thumbData = preg_replace('/^data:image\/\w+;base64,/', '', $_REQUEST["thumb"]);
-        $decodedThumb = base64_decode($thumbData);
-        // A picture as browsers make them from a canvas, and nothing else: the
-        // file is stored as it comes.
-        if ($decodedThumb !== false && preg_match('/^(\x89PNG\r\n\x1A\n|\xFF\xD8\xFF|GIF8[79]a|RIFF....WEBP)/s', $decodedThumb)) {
-            $thumbFilename = ftFreeResourceName(ftResourceBaseName($name, $cTime, true), "png");
-            if ($thumbFilename !== null) {
-                file_put_contents($conf["dir"]["data"]."/resources/".$thumbFilename, $decodedThumb);
-                $newResource["thumb"] = $thumbFilename;
-            }
+    // A picture the client sent as the thumbnail, stored as it comes.
+    $decodedThumb = in_array($type, ['image', 'pdf', 'audio', 'video']) ? ftThumbFromDataURL(isset($_REQUEST["thumb"]) ? $_REQUEST["thumb"] : null) : null;
+    if ($decodedThumb !== null) {
+        $thumbFilename = ftFreeResourceName(ftResourceBaseName($name, $cTime, true), "png");
+        if ($thumbFilename !== null) {
+            file_put_contents($conf["dir"]["data"]."/resources/".$thumbFilename, $decodedThumb);
+            $newResource["thumb"] = $thumbFilename;
         }
     }
 
@@ -763,10 +780,11 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
  * Returning Code:
  * 0       =   Success. In $return["response"] will the full object of the manipulated resource be returned.
  * 1       =   failed. User is not logged in or not activated.
- * 3       =   failed. Could not find the resources folder
+ * 3       =   failed. Could not find or write to the resources folder
  * 4       =   failed. resourcesID or thumb are not transferred
  * 5       =   failed. No valid resourcesID
  * 6       =   failed. Not permitted. It's not your resource and you're not an admin!
+ * 9       =   failed. The thumbnail is not a picture (PNG, JPEG, GIF, WebP).
  */
 function fileUploadThumb($resourcesID,$thumb) {
     global $conf;
@@ -804,43 +822,51 @@ function fileUploadThumb($resourcesID,$thumb) {
         $file->close();
         return $return;
     }
-    $thumb = str_replace('data:image/png;base64,', '', $thumb);
-    //$_REQUEST["thumb"] = str_replace(' ', '+', $_REQUEST["thumb"]);
-    //echo $_REQUEST["thumb"];
-    $data = base64_decode($thumb);
+    // A picture as browsers make them from a canvas, and nothing else (as fileUpload() takes them).
+    $data = ftThumbFromDataURL($thumb);
+    if ($data === null) {
+        $return["status"] = "fail";
+        $return["code"] = 9;
+        $return["string"] = "The thumbnail is not a picture";
+        $file->close();
+        return $return;
+    }
 
-    // A file name of its own (the name used to be made of the resource's second
-    // and name alone, so two resources made in one second with one name shared
-    // their thumbnail), and the thumbnail it replaces is deleted when no other
-    // resource uses that file.
-    $thumbFilename = ftFreeResourceName(ftResourceBaseName(isset($resource->name) ? $resource->name : "", isset($resource->created) ? $resource->created : time(), true), "png");
-    if ($thumbFilename === null) {
+    // Annotations and overlays keep a copy of their resource's thumb, so the new
+    // picture goes into the file they name: the resource's own thumbnail file,
+    // written over in place. Unless another resource names that file too (two
+    // resources made in one second with one name used to get one file name):
+    // then a file of its own, and the shared one stays as it is.
+    $formerThumb = isset($resource->thumb) ? $resource->thumb : null;
+    $formerPath  = is_string($formerThumb) ? ftResourceFilePath($formerThumb) : null;
+    if ($formerPath !== null) {
+        foreach ($res->resources as $otherID => $other) {
+            if ((string)$otherID !== (string)$resourcesID && ($other instanceof stdClass)
+                && ((isset($other->thumb) && $other->thumb === $formerThumb) || (isset($other->src) && $other->src === $formerThumb))) {
+                $formerPath = null;
+                break;
+            }
+        }
+    }
+
+    if ($formerPath !== null) {
+        $thumbFilename = $formerThumb;
+        $thumbPath     = $formerPath;
+    } else {
+        $thumbFilename = ftFreeResourceName(ftResourceBaseName(isset($resource->name) ? $resource->name : "", isset($resource->created) ? $resource->created : time(), true), "png");
+        $thumbPath     = ($thumbFilename !== null) ? $conf["dir"]["data"]."/resources/".$thumbFilename : null;
+    }
+    if ($thumbPath === null || file_put_contents($thumbPath, $data) === false) {
         $return["status"] = "fail";
         $return["code"] = 3;
         $return["string"] = "Could not write to the resources folder";
         $file->close();
         return $return;
     }
-    file_put_contents($conf["dir"]["data"]."/resources/".$thumbFilename, $data);
 
-    $formerThumb = isset($resource->thumb) ? $resource->thumb : null;
     $resource->thumb = $thumbFilename;
     $file->writeClose(json_encode($res, $conf["settings"]["json_flags"]));
 
-    $formerPath = is_string($formerThumb) ? ftResourceFilePath($formerThumb) : null;
-    if ($formerPath !== null) {
-        $stillUsed = false;
-        foreach ($res->resources as $other) {
-            if (($other instanceof stdClass)
-                && ((isset($other->thumb) && $other->thumb === $formerThumb) || (isset($other->src) && $other->src === $formerThumb))) {
-                $stillUsed = true;
-                break;
-            }
-        }
-        if (!$stillUsed) {
-            @unlink($formerPath);
-        }
-    }
     $return["status"] = "success";
     $return["code"] = 0;
     $return["string"] = "thumb saved";

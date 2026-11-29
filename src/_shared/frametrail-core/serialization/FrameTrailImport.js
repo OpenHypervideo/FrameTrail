@@ -1845,9 +1845,12 @@
         var result = { blocking: [], subtitles: {}, notes: [] };
 
         if (target.datapath) {
-            var resolved = null;
+            var resolved = null, page = null;
             try { resolved = new URL('resources/x', new URL(target.datapath, target.base || undefined)); } catch (e) { resolved = null; }
-            if (!resolved || ['http:', 'https:', 'file:'].indexOf(resolved.protocol) < 0) {
+            try { page = target.base ? new URL(target.base) : null; } catch (e) { page = null; }
+            // Files on a disk load only into a page opened from a disk
+            var usable = resolved && (['http:', 'https:'].indexOf(resolved.protocol) >= 0 || (resolved.protocol === 'file:' && !!page && page.protocol === 'file:'));
+            if (!usable) {
                 result.blocking.push({ kind: 'datapath', datapath: target.datapath });
             }
         }

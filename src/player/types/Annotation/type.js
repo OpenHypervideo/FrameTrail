@@ -37,7 +37,7 @@ FrameTrail.defineType(
                 )
 
                 var _anWrapper = document.createElement('div');
-                _anWrapper.innerHTML = '<div class="timelineElement" data-type="'+ this.data.type +'" data-uri="'+ this.data.uri +'"><div class="timelineElementIcon"></div><div class="timelineElementLabel"></div><div class="previewWrapper"></div></div>';
+                _anWrapper.innerHTML = '<div class="timelineElement" data-type="'+ FrameTrailMarkup.escapeAttribute(this.data.type) +'" data-uri="'+ FrameTrailMarkup.escapeAttribute(this.data.uri) +'"><div class="timelineElementIcon"></div><div class="timelineElementLabel"></div><div class="previewWrapper"></div></div>';
                 this.timelineElement = _anWrapper.firstElementChild;
                 this.contentViewElements = [];
                 this.contentViewDetailElements = [];
@@ -857,9 +857,15 @@ FrameTrail.defineType(
                             compareTimelineElement.setAttribute('data-numeric-min', '0');
                             compareTimelineElement.setAttribute('data-numeric-max', maxNumericValue);
                             if (annotationType.indexOf('ColourAccent') != -1) {
-                                var tmpText = this.data.name;
+                                var tmpText = this.data.name,
+                                    accentFraction = document.createElement('div');
                                 compareTimelineElement.setAttribute('data-timeline-color', tmpText);
-                                compareTimelineElement.insertAdjacentHTML('beforeend', '<div class="barchartFraction" style="height: 100%; top: 0%; background-color: '+ tmpText +';" data-timeline-color="'+ tmpText +'"></div>');
+                                accentFraction.className = 'barchartFraction';
+                                accentFraction.style.height = '100%';
+                                accentFraction.style.top = '0%';
+                                accentFraction.style.setProperty('background-color', tmpText);
+                                accentFraction.setAttribute('data-timeline-color', tmpText);
+                                compareTimelineElement.appendChild(accentFraction);
                             } else {
                                 compareTimelineElement.setAttribute('data-timeline-color', timelineColor);
                             }
@@ -887,15 +893,14 @@ FrameTrail.defineType(
                         if (multipleAnnotationValues) {
                             //console.log('HERE', multipleAnnotationValues);
                             compareTimelineElement.setAttribute('data-origin-type', dataType);
-                            var multipleElems = renderMultipleValues(annotationType, multipleAnnotationValues);
+                            var multipleElems = this.renderMultipleValues(annotationType, multipleAnnotationValues);
                             compareTimelineElement.appendChild(multipleElems);
                         }
                     }
 
                     if (this.data.type == 'text' || this.data.type == 'html' || this.data.type == 'entity') {
-                        var _dh = document.createElement('div');
-                        _dh.innerHTML = this.data.attributes.text || '';
-                        var decoded_string = _dh.textContent;
+                        // Parsed in a document of its own, where nothing loads or runs (a div of this page would load an <img onerror>).
+                        var decoded_string = new DOMParser().parseFromString(this.data.attributes.text || '', 'text/html').body.textContent;
                         compareTimelineElement.setAttribute('title', decoded_string);
                     }
 
@@ -1120,9 +1125,9 @@ FrameTrail.defineType(
                                 timelineColor = valueIndex,
                                 fractionPercentage = 100 * (v / values.length);
                             if (annotationType.indexOf('Colour Range') != -1 || annotationType.indexOf('Colour Accent') != -1) {
-                                barchartFractions += '<div class="barchartFraction" style="height: '+ heightPercentage +'%; top: '+ fractionPercentage +'%; background-color: '+ getLabelFromURI(values[v]) +';"></div>';
+                                barchartFractions += '<div class="barchartFraction" style="height: '+ heightPercentage +'%; top: '+ fractionPercentage +'%; background-color: '+ FrameTrailMarkup.escapeAttribute(getLabelFromURI(values[v])) +';"></div>';
                             } else {
-                                barchartFractions += '<div class="barchartFraction" style="height: '+ heightPercentage +'%; top: '+ fractionPercentage +'%" data-timeline-color="'+ timelineColor +'"></div>';
+                                barchartFractions += '<div class="barchartFraction" style="height: '+ heightPercentage +'%; top: '+ fractionPercentage +'%" data-timeline-color="'+ FrameTrailMarkup.escapeAttribute(timelineColor) +'"></div>';
                             }
                         }
                     } else {

@@ -45,7 +45,7 @@ FrameTrail.defineType(
 
 
                 var _teWrapper = document.createElement('div');
-                _teWrapper.innerHTML = '<div class="timelineElement" data-type="'+ this.data.type +'"><div class="timelineElementIcon"></div><div class="timelineElementLabel"></div><div class="previewWrapper"></div></div>';
+                _teWrapper.innerHTML = '<div class="timelineElement" data-type="'+ FrameTrailMarkup.escapeAttribute(this.data.type) +'"><div class="timelineElementIcon"></div><div class="timelineElementLabel"></div><div class="previewWrapper"></div></div>';
                 this.timelineElement = _teWrapper.firstElementChild;
                 this.overlayElement = document.createElement('div');
                 this.overlayElement.className = 'overlayElement';

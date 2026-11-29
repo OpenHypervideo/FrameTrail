@@ -78,10 +78,13 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         return Markup.escapeText(text);
     }
 
-    function label(key, a, b) {
-        var text = labels[key] || key;
-        if (a !== undefined) { text = text.replace('%s', a); }
-        if (b !== undefined) { text = text.replace('%s', b); }
+    // A label with its %s filled in order. As text, never as a replacement pattern: "$&" in a name stays "$&".
+    function label(key) {
+        var text   = labels[key] || key,
+            values = Array.prototype.slice.call(arguments, 1);
+        values.forEach(function(value) {
+            if (value !== undefined) { text = text.replace('%s', function() { return String(value); }); }
+        });
         return text;
     }
 
@@ -130,6 +133,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
             if (!data || data.code !== 0) {
                 var error = new Error((data && data.string) || ('Server error ' + (data ? data.code : '')));
                 error.reason = data && data.reason;
+                if (data) { error.code = data.code; error.remoteStatus = data.remoteStatus; error.caBundle = !!data.caBundle; }
                 throw error;
             }
             return data;
@@ -151,7 +155,9 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
      * instance's server, when there is one. Each address is asked once.
      *
      * state.blocked tells afterwards that an address could not be read only because of the browser's rules,
-     * state.limited that the server answered "too many requests".
+     * state.limited that the server answered "too many requests", state.serverError what the server answered when it
+     * could not read the first address it was asked for (dns, tls, timeout, http, refused), state.firstResponse the
+     * first answer (that of the address typed).
      *
      * @method makeFetcher
      * @param {Object} state
@@ -207,6 +213,8 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 return { status: data.status, url: data.url || url, contentType: data.contentType || '', text: data.text };
             }, function(error) {
                 if (error.reason === 'rateLimited') { state.limited = true; }
+                // The first address asked is the one typed: why the server could not read it is what to say.
+                if (!state.serverError) { state.serverError = error; }
                 throw error;
             });
         }
@@ -223,6 +231,10 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                     if (storageMode() === 'server') { return throughServer(url, accept); }
                     state.blocked = true;
                     throw error;
+                }).then(function(response) {
+                    // The first answer is that of the address typed (an error status says why there is nothing).
+                    if (!state.firstResponse) { state.firstResponse = response; }
+                    return response;
                 });
             }
 
@@ -564,15 +576,24 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         return validator.validate(bundle.bundle + '-bundle.schema.json', bundle);
     }
 
+    // Some, not all, of another instance's hypervideos are read.
+    function isPartial(source) {
+        return !!(source && source.remote && source.remote.loaded && source.remote.ids && source.remote.loaded.length < source.remote.ids.length);
+    }
+
     /**
      * A bundle reduced to some of its hypervideos (of a project), with only the resources those use.
+     * All of them chosen is the whole project, library included, unless the bundle is only a part of
+     * the project (narrow: some hypervideos of another instance read): then its library is that of
+     * all the instance's hypervideos, and only what the chosen ones use comes along.
      */
-    function selectedBundle(bundle, ids) {
+    function selectedBundle(bundle, ids, narrow) {
 
-        if (bundle.bundle !== 'project' || !ids) { return bundle; }
+        if (bundle.bundle !== 'project' || (!ids && !narrow)) { return bundle; }
 
         var all = Object.keys(bundle.hypervideos || {});
-        if (all.every(function(id) { return ids.indexOf(id) >= 0; })) { return bundle; }
+        ids = ids || all;
+        if (!narrow && all.every(function(id) { return ids.indexOf(id) >= 0; })) { return bundle; }
 
         var result = Object.assign({}, bundle, { hypervideos: {}, hypervideosIndex: clone(bundle.hypervideosIndex) || {} }),
             used   = [];
@@ -589,9 +610,10 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
 
         if (isObject(bundle.resources) && isObject(bundle.resources.resources)) {
             // Also the resources whose file an item names without naming the resource (items keep a copy of what they show).
+            // Named by the chosen hypervideos alone: with the library still in it, the library would name every file.
+            result.resources = Object.assign({}, bundle.resources, { resources: {} });
             var media = Import.mediaOf(result),
                 named = media.files.concat(media.urls.map(function(entry) { return entry.url; }));
-            result.resources = Object.assign({}, bundle.resources, { resources: {} });
             Object.keys(bundle.resources.resources).forEach(function(resourceId) {
                 var resource = bundle.resources.resources[resourceId];
                 if (used.indexOf(resourceId) >= 0 || (isObject(resource) && (named.indexOf(resource.src) >= 0 || named.indexOf(resource.thumb) >= 0))) {
@@ -768,6 +790,23 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         return name.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+/, '').slice(-80);
     }
 
+    // A blob as a data: URL (a thumbnail sent with an upload, as the add-resource dialog sends one).
+    function dataURLOf(blob) {
+        return new Promise(function(resolve) {
+            var reader = new FileReader();
+            reader.onload  = function() { resolve(reader.result); };
+            reader.onerror = function() { resolve(null); };
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    // The name of a resource made for a file no resource stands for: its file name without the extension and without
+    // the "<user>_<second>_" FrameTrail puts before uploaded files ("1_1795430001_las-vegas.mp4" is "las-vegas").
+    function resourceNameOf(value) {
+        var name = fileNameOf(value).replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/^\d+_\d+_(thumb_)?/, '');
+        return (name.length >= 3) ? name : fileNameOf(value);
+    }
+
     /**
      * What "Copy media files" would copy: the media files of the bundle that are not carried by the source and can be
      * fetched from an address. [{ key, url, type }], key being the value the bundle names the file by.
@@ -836,7 +875,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
 
     // A media file fetched by the server into this instance's resources (fileImportFromUrl): the new resource.
     function copyToServer(ctx, entry, name, extra) {
-        return serverPost(Object.assign({ a: 'fileImportFromUrl', url: entry.url, name: name || fileNameOf(entry.key) }, extra || {})).then(function(data) {
+        return serverPost(Object.assign({ a: 'fileImportFromUrl', url: entry.url, name: name || resourceNameOf(entry.key) }, extra || {})).then(function(data) {
             var created = data.response.resource;
             ctx.paths[entry.key] = created.src;
             ctx.copied[entry.key] = { id: String(data.response.resId), src: created.src, thumb: created.thumb };
@@ -946,9 +985,15 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                     request;
 
                 function fileCreated(data) {
-                    ctx.paths[resource.src] = data.response.resource.src;
-                    // A file that is both, src and thumb, stays the file.
-                    if (isRelativePath(resource.thumb) && data.response.resource.thumb && resource.thumb !== resource.src) { ctx.paths[resource.thumb] = data.response.resource.thumb; }
+                    var created = data.response.resource;
+                    ctx.paths[resource.src] = created.src;
+                    // A file that is both, src and thumb, stays the file. The thumbnail is the one the server made; where
+                    // it made none (an SVG; a video without FFmpeg) a picture is its own and anything else keeps the
+                    // thumbnail where it is — never a resource of its own (copyRemainingToServer copies what is unmapped).
+                    if (isRelativePath(resource.thumb) && resource.thumb !== resource.src && !has(ctx.paths, resource.thumb)) {
+                        var thumb = created.thumb || ((created.type === 'image') ? created.src : addressOf(ctx, resource.thumb));
+                        if (thumb) { ctx.paths[resource.thumb] = thumb; }
+                    }
                     return data;
                 }
 
@@ -956,20 +1001,25 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                     // A file the source carries is uploaded, as a new resource with its
                     // own name — unless this instance has a file of that name.
                     if (reuse(oldID, resource, resource)) { return; }
-                    request = carried.blob().then(function(blob) {
+                    // Its thumbnail, when the source carries that too, goes along (the server makes one only for
+                    // pictures and, with FFmpeg, videos).
+                    var carriedThumb = (isRelativePath(resource.thumb) && resource.thumb !== resource.src && /^(png|jpe?g|gif|webp)$/.test(extensionOf(resource.thumb)))
+                                     ? ctx.media[resource.thumb] : null;
+                    request = Promise.all([carried.blob(), carriedThumb ? carriedThumb.blob().then(function(blob) { return dataURLOf(new Blob([blob], { type: MIME_TYPES[extensionOf(resource.thumb)] || 'image/png' })); }) : null]).then(function(parts) {
                         var form = new FormData();
                         form.append('a', 'fileUpload');
                         form.append('type', resource.type);
                         form.append('name', resource.name || resource.src);
                         form.append('description', resource.description || '');
-                        form.append('file', new File([blob], resource.src, { type: MIME_TYPES[extensionOf(resource.src)] || '' }));
+                        form.append('file', new File([parts[0]], resource.src, { type: MIME_TYPES[extensionOf(resource.src)] || '' }));
+                        if (parts[1]) { form.append('thumb', parts[1]); }
                         return serverPost(form);
                     }).then(fileCreated);
                 } else if (address) {
                     // Copied by the server from where it is. What cannot be copied stays linked.
                     var linked = entryOf(resource);
                     if (reuse(oldID, resource, linked)) { return; }
-                    request = copyToServer(ctx, { key: resource.src, url: address }, resource.name || fileNameOf(resource.src), { description: resource.description || '' }).then(fileCreated, function(error) {
+                    request = copyToServer(ctx, { key: resource.src, url: address }, resource.name || resourceNameOf(resource.src), { description: resource.description || '' }).then(fileCreated, function(error) {
                         ctx.report.problems.push(label('ImportProblemCopy', address) + ' ' + reasonText(error));
                         return serverPost({ a: 'fileUpload', type: 'url', name: linked.name || linked.src, description: linked.description || '',
                                             attributes: JSON.stringify({ src: linked.src, type: linked.type, attributes: linked.attributes || {}, thumb: linked.thumb }) });
@@ -1182,8 +1232,13 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         if (!isObject(bundle.config)) { return []; }
         var settings = Serializer.normalizeConfig(Object.assign({}, bundle.config)),
             current  = FrameTrail.module('Database').config || {};
+        // Empty and missing are the same setting: the default
+        var same = function(a, b) {
+            var blank = function(value) { return value === undefined || value === null || value === ''; };
+            return (blank(a) && blank(b)) || JSON.stringify(a) === JSON.stringify(b);
+        };
         return Serializer.PLAYBACK_CONFIG_KEYS.filter(function(key) {
-            return settings[key] !== undefined && JSON.stringify(settings[key]) !== JSON.stringify(current[key]);
+            return settings[key] !== undefined && !same(settings[key], current[key]);
         }).map(function(key) {
             return { key: key, from: current[key], to: settings[key] };
         });
@@ -1221,12 +1276,22 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
             tasks = tasks.then(function() {
                 return new Promise(function(resolve) {
                     // Older exports name the theme defaultTheme.
-                    var settings = Serializer.normalizeConfig(Object.assign({}, bundle.config));
+                    var settings = Serializer.normalizeConfig(Object.assign({}, bundle.config)),
+                        // What the page reads once, when it starts (as AdminSettingsDialog knows them)
+                        startup  = function() { return (Database.config.overviewMode || 'grid') + '|' + (Database.config.defaultLanguage || 'en'); },
+                        before   = startup();
                     Serializer.PLAYBACK_CONFIG_KEYS.forEach(function(key) {
                         if (settings[key] !== undefined) { Database.config[key] = settings[key]; }
                     });
                     Database.saveConfig(function(result) {
-                        if (result && result.failed) { ctx.report.problems.push(labels['ImportProblemSettings'] + ' ' + (result.error || result.code || '')); }
+                        if (result && result.failed) {
+                            ctx.report.problems.push(labels['ImportProblemSettings'] + ' ' + (result.error || result.code || ''));
+                        } else {
+                            // Shown at once where they can be; the overview's grid or map and the language at the next start.
+                            Database.applyTheme();
+                            FrameTrail.changeState('config', Database.config);
+                            ctx.report.reload = (startup() !== before);
+                        }
                         resolve();
                     });
                 });
@@ -1289,7 +1354,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
      * @method importBundle
      * @param {Object} source
      * @param {Object} options
-     * @return {Promise} { hypervideos: [{ id, name }], resourcesCreated, resourcesReused, annotations, unresolved, problems }
+     * @return {Promise} { hypervideos: [{ id, name }], resourcesCreated, resourcesReused, annotations, unresolved, setAside (media the source carries that a project file cannot hold), problems, reload }
      */
     function importBundle(source, options) {
 
@@ -1305,7 +1370,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
 
         return ready.then(function() {
 
-            var bundle = selectedBundle(source.bundle, options.select || null),
+            var bundle = selectedBundle(source.bundle, options.select || null, isPartial(source)),
                 errors = validate(bundle);
 
             if (errors.length) { throw problem('invalid', { errors: errors }); }
@@ -1329,7 +1394,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 copied:      {},
                 ids:         {},
                 unresolved:  [],
-                report:      { hypervideos: [], resourcesCreated: 0, resourcesReused: 0, annotations: 0, unresolved: [], problems: [] }
+                report:      { hypervideos: [], resourcesCreated: 0, resourcesReused: 0, annotations: 0, unresolved: [], setAside: [], problems: [] }
             };
 
             check.notes.forEach(function(note) {
@@ -1361,7 +1426,10 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                     return { id: ctx.ids[item.sourceID], name: item.hypervideo.meta.name };
                 });
                 // A path that found its file after it was first looked at (a resource that was reused) is resolved.
-                ctx.report.unresolved = ctx.unresolved.filter(function(value) { return !has(ctx.paths, value); });
+                // Files the source carries that a project file cannot hold are named as such, not as missing.
+                var carriedHere = (storageMode() === 'file') ? (source.media || {}) : {};
+                ctx.report.unresolved = ctx.unresolved.filter(function(value) { return !has(ctx.paths, value) && !carriedHere[value]; });
+                ctx.report.setAside   = ctx.unresolved.filter(function(value) { return !has(ctx.paths, value) && !!carriedHere[value]; });
                 return ctx.report;
             });
 
@@ -1393,7 +1461,17 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         if (state && state.limited)                { return labels['ImportErrorRate']; }
         if (reason === 'noData')                   { return labels[fromAddress ? 'ImportErrorNoDataAddress' : 'ImportErrorNoData']; }
         if (reason === 'videoOnly' || reason === 'noVideo') { return labels['ImportErrorVideoOnly']; }
-        if (reason === 'unreachable')              { return labels[(state && state.blocked) ? 'ImportErrorBlocked' : 'ImportErrorUnreachable']; }
+        if (reason === 'unreachable') {
+            var why = state && state.serverError && state.serverError.reason;
+            if (why === 'dns')     { return labels['ImportErrorDNS']; }
+            if (why === 'tls')     { return labels[state.serverError.caBundle ? 'ImportErrorNoCertificates' : 'ImportErrorTLS']; }
+            if (why === 'timeout') { return labels['ImportErrorTimeout']; }
+            if (why === 'refused') { return labels['ImportErrorRefused']; }
+            if (why === 'http')    { return label('ImportErrorHTTP', esc(state.serverError.remoteStatus || '')); }
+            var first = state && state.firstResponse;
+            if (!why && first && (first.status < 200 || first.status >= 300)) { return label('ImportErrorHTTP', esc(first.status)); }
+            return labels[(state && state.blocked) ? 'ImportErrorBlocked' : 'ImportErrorUnreachable'];
+        }
         if (reason === 'invalidURL')               { return labels['ImportErrorInvalidURL']; }
         if (reason === 'tooLarge')                 { return labels['ImportErrorTooLarge']; }
         if (reason === 'tooMany' || reason === 'tooManyRequests') { return labels['ImportErrorTooMany']; }
@@ -1417,7 +1495,9 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         pairingBrokerURL: 'SettingsPairingBrokerURL', pairingButtonVisible: 'SettingsPairingButtonVisible', pairingCompanionURL: 'SettingsPairingCompanionURL'
     };
 
-    function settingValue(value) {
+    function settingValue(value, key) {
+        // No theme is the default palette, which the settings call classic
+        if (key === 'theme' && (value === undefined || value === null || value === '')) { return 'classic'; }
         if (value === undefined || value === null || value === '') { return '–'; }
         if (value === true)  { return labels['GenericYes'] || 'yes'; }
         if (value === false) { return labels['GenericNo'] || 'no'; }
@@ -1488,6 +1568,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
             choices     = null,
             reading     = 0,
             dragDepth   = 0,
+            needsReload = false,
             dialogCtrl, messageEl;
 
         function setState(state) {
@@ -1511,6 +1592,12 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 buttons.push({ text: labels['GenericImport'], click: run });
             }
             if (state === 'done') {
+                if (needsReload) {
+                    buttons.push({ text: labels['ImportReload'], click: function() {
+                        dialogCtrl.close();
+                        FrameTrail.module('HypervideoModel').confirmUnsaved({ reload: true, proceed: function() { window.location.reload(); } });
+                    } });
+                }
                 buttons.push({ text: labels['ImportAnother'], click: reset });
             }
             buttons.push({ text: labels[(state === 'done') ? 'GenericClose' : 'GenericCancel'], click: function() { dialogCtrl.close(); } });
@@ -1659,7 +1746,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         }
 
         function chosenBundle() {
-            return selectedBundle(source.bundle, (source.bundle.bundle === 'project') ? choices.selected : null);
+            return selectedBundle(source.bundle, (source.bundle.bundle === 'project') ? choices.selected : null, isPartial(source));
         }
 
         function startReview() {
@@ -1677,7 +1764,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 isProject:   isProject
             };
             // Of another instance, a hypervideo named in the address is the one that is meant.
-            if (source.remote && source.remote.loaded.length < source.remote.ids.length) { choices.partial = true; }
+            if (isPartial(source)) { choices.partial = true; }
             renderReview();
             setState('review');
         }
@@ -1691,9 +1778,10 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
             if (source.remote && !source.remote.details) {
                 languages = (hypervideo.subtitles || []).map(function(subtitle) { return subtitle && subtitle.srclang; }).filter(Boolean);
             } else {
-                details.push(label('ImportAnnotationCount', Import.annotationsOf(entry.bundle).length));
+                var annotationCount = Import.annotationsOf(entry.bundle).length;
+                details.push(label((annotationCount === 1) ? 'ImportAnnotationCountOne' : 'ImportAnnotationCount', annotationCount));
             }
-            if (overlays) { details.push(label('ImportOverlayCount', overlays)); }
+            if (overlays) { details.push(label((overlays === 1) ? 'ImportOverlayCountOne' : 'ImportOverlayCount', overlays)); }
             if (languages.length) { details.push(label('ImportSubtitleLanguages', languages.join(', '))); }
             return esc(details.join(' · ')) + ((own.switched + own.content) ? ' <span class="importBadge">' + labels['ImportHasCode'] + '</span>' : '');
         }
@@ -1715,7 +1803,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                   + '</div>';
 
             var notes = [];
-            if (source.dropped) { notes.push(label('ImportNoteDropped', source.dropped)); }
+            if (source.dropped) { notes.push(label((source.dropped === 1) ? 'ImportNoteDroppedOne' : 'ImportNoteDropped', source.dropped)); }
             (source.notes || []).forEach(function(note) {
                 if (note.kind === 'invalidVTT' || note.kind === 'unreachable') { notes.push(label('ImportNoteUnreachable', esc(note.url))); }
             });
@@ -1775,7 +1863,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 options += switchRow('importAnnotations', labels['ImportOptionAnnotations'], choices.annotations, false, labels['ImportAnnotationsLater']);
             } else if (annotations) {
                 options += switchRow('importAnnotations', labels['ImportOptionAnnotations'], choices.annotations, false,
-                                     label((Object.keys(authors).length === 1) ? 'ImportAnnotationAuthorsOne' : 'ImportAnnotationAuthors', annotations, Object.keys(authors).length));
+                                     label((annotations === 1) ? 'ImportAnnotationAuthorsSingle' : (Object.keys(authors).length === 1) ? 'ImportAnnotationAuthorsOne' : 'ImportAnnotationAuthors', annotations, Object.keys(authors).length));
             }
 
             // Media
@@ -1785,12 +1873,18 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 remote   = remoteMedia(ctx, bundle).length,
                 uploads  = FrameTrail.module('Database').config.allowUploads !== false && String(FrameTrail.module('Database').config.allowUploads) !== 'false';
 
+            // A project file holds no media: what the source carries keeps its path (resources/ beside the page)
+            var aside = (storageMode() === 'file') ? media.files.filter(function(name) { return source.media && source.media[name]; }).length : 0;
+
             if (carried) {
                 options += '<p class="importInfo"><span class="icon-attach"></span> ' + label((carried === 1) ? 'ImportMediaCarriedOne' : 'ImportMediaCarried', carried) + '</p>';
             }
+            if (aside) {
+                options += '<p class="importInfo"><span class="icon-attach"></span> ' + label((aside === 1) ? 'ImportMediaProjectFileOne' : 'ImportMediaProjectFile', aside) + '</p>';
+            }
             if (remote) {
                 var cannot = (storageMode() === 'file') ? labels['ImportCopyProjectFile'] : (server && !uploads) ? labels['ImportCopyNoUploads'] : '';
-                options += switchRow('importCopy', label(server ? 'ImportOptionCopyServer' : 'ImportOptionCopyFolder', remote), choices.copy && !cannot, !!cannot, cannot || labels['ImportCopyHint']);
+                options += switchRow('importCopy', label((server ? 'ImportOptionCopyServer' : 'ImportOptionCopyFolder') + ((remote === 1) ? 'One' : ''), remote), choices.copy && !cannot, !!cannot, cannot || labels['ImportCopyHint']);
             }
 
             var resources = Object.keys(Import.resourcesOf(bundle)).length,
@@ -1799,7 +1893,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
             Object.assign(tags, isObject(bundle.tagdefinitions) ? bundle.tagdefinitions : {});
             var newTags = missingTags(tags).length,
                 facts   = [];
-            if (resources) { facts.push(label('ImportResourceCount', resources)); }
+            if (resources) { facts.push(label((resources === 1) ? 'ImportResourceCountOne' : 'ImportResourceCount', resources)); }
             if (newTags)   { facts.push(label((newTags === 1) ? 'ImportNewTagsOne' : 'ImportNewTags', newTags)); }
             if (facts.length) { options += '<p class="importInfo">' + facts.join(' ') + '</p>'; }
 
@@ -1854,14 +1948,14 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 var changes = settingsChanges(bundle);
                 if (changes.length) {
                     var list = changes.map(function(change) {
-                        return esc(labels[SETTING_LABELS[change.key]] || change.key) + ': ' + esc(settingValue(change.from)) + ' → <strong>' + esc(settingValue(change.to)) + '</strong>';
+                        return label('ImportSettingLine', esc(labels[SETTING_LABELS[change.key]] || change.key), esc(settingValue(change.from, change.key)), '<strong>' + esc(settingValue(change.to, change.key)) + '</strong>');
                     }).join('<br>');
                     rows += switchRow('importSettings', labels['ImportOptionSettings'], choices.settings && !partsDisabled && !managed, partsDisabled || managed, hintFor(true) || list);
                 }
 
                 if (inventory.projectCSS) {
                     rows += switchRow('importCSS', labels['ImportOptionCSS'], choices.css && !partsDisabled && !managed, partsDisabled || managed,
-                                      hintFor(true) || label('ImportCSSHint', bundle.customCSS.split('\n').length));
+                                      hintFor(true) || label((bundle.customCSS.split('\n').length === 1) ? 'ImportCSSHintOne' : 'ImportCSSHint', bundle.customCSS.split('\n').length));
                 }
 
                 if (rows) {
@@ -1940,7 +2034,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
             var state = {};
             setState('running');
             busyText.textContent = labels['ImportRunning'];
-            showMessage(labels['ImportRunning'], 'active');
+            clearMessage();
 
             importBundle(source, {
                 select:      choices.isProject ? choices.selected : null,
@@ -1981,16 +2075,21 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
             }
 
             var facts = [];
-            if (report.annotations)      { facts.push(label('ImportAnnotationCount', report.annotations)); }
-            if (report.resourcesCreated) { facts.push(label('ImportResourcesCreated', report.resourcesCreated)); }
-            if (report.resourcesReused)  { facts.push(label('ImportResourcesReused', report.resourcesReused)); }
+            if (report.annotations)      { facts.push(label((report.annotations === 1) ? 'ImportAnnotationCountOne' : 'ImportAnnotationCount', report.annotations)); }
+            if (report.resourcesCreated) { facts.push(label((report.resourcesCreated === 1) ? 'ImportResourcesCreatedOne' : 'ImportResourcesCreated', report.resourcesCreated)); }
+            if (report.resourcesReused)  { facts.push(label((report.resourcesReused === 1) ? 'ImportResourcesReusedOne' : 'ImportResourcesReused', report.resourcesReused)); }
             if (facts.length) { html += '<p class="importInfo">' + esc(facts.join(' · ')) + '</p>'; }
 
             var problems = report.problems.map(esc);
             if (report.unresolved.length) { problems.unshift(label('ImportProblemMedia', report.unresolved.map(esc).join(', '))); }
+            if (report.setAside && report.setAside.length) { problems.unshift(label('ImportProblemMediaProjectFile', report.setAside.map(esc).join(', '))); }
             if (problems.length) {
                 html += '<div class="importProblems"><div class="importCodeTitle">' + labels['ImportProblems'] + '</div><ul>' + problems.map(function(text) { return '<li>' + text + '</li>'; }).join('') + '</ul></div>';
             }
+
+            // Settings that take effect when the page starts again
+            needsReload = needsReload || !!report.reload;
+            if (needsReload) { html += '<p class="importInfo">' + esc(labels['ImportReloadHint']) + '</p>'; }
 
             result.innerHTML = html;
             clearMessage();

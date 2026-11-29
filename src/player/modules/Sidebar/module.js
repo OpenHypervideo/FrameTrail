@@ -489,7 +489,7 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
                         openAfterAdding(newID, wasEditMode);
                         break;
                     default:
-                        newDialogCtrl.widget().querySelector('.message.error').classList.add('active'); newDialogCtrl.widget().querySelector('.message.error').innerHTML = response['string'];
+                        newDialogCtrl.widget().querySelector('.message.error').classList.add('active'); newDialogCtrl.widget().querySelector('.message.error').textContent = response['string'];
                         break;
                 }
             });
@@ -1163,7 +1163,7 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
                 staleText = (Collaboration.mode() === 'localFolder')
                           ? labels[(FrameTrail.getState('storageMode') === 'file') ? row.staleFile : row.staleLocal]
                           : (writer && writer.name)
-                          ? labels[row.staleBy].replace('%s', writer.name)
+                          ? labels[row.staleBy].replace('%s', function() { return writer.name; })
                           : labels[row.stale];
 
             var staleMsg = document.createElement('div');

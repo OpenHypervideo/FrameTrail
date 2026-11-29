@@ -317,7 +317,7 @@ FrameTrail.defineModule('ExportDialog', function(FrameTrail){
             }).then(function(result) {
                 setBusy(false);
                 if (result && result.missing && result.missing.length) {
-                    showMessage(labels['ExportFolderMissing'].replace('%s', result.missing.map(escapeHTML).join(', ')));
+                    showMessage(labels['ExportFolderMissing'].replace('%s', function() { return result.missing.map(escapeHTML).join(', '); }));
                 } else {
                     hideMessage();
                 }
@@ -354,9 +354,9 @@ FrameTrail.defineModule('ExportDialog', function(FrameTrail){
                 setBusy(false);
                 controller = null;
 
-                var lines = [labels['ExportFolderDone'].replace('%s', escapeHTML(result.folderName))];
+                var lines = [labels['ExportFolderDone'].replace('%s', function() { return escapeHTML(result.folderName); })];
                 if (result.missing.length) {
-                    lines.push(labels['ExportFolderMissing'].replace('%s', result.missing.map(escapeHTML).join(', ')));
+                    lines.push(labels['ExportFolderMissing'].replace('%s', function() { return result.missing.map(escapeHTML).join(', '); }));
                 }
                 if (inMemory) { lines.push(labels['ExportContinueInFolderNote']); }
                 showMessage(lines.join('<br>'), result.missing.length ? '' : 'success');
@@ -364,7 +364,7 @@ FrameTrail.defineModule('ExportDialog', function(FrameTrail){
                 if (inMemory) {
                     continueButton = document.createElement('button');
                     continueButton.type = 'button';
-                    continueButton.textContent = labels['ExportContinueInFolder'].replace('%s', result.folderName);
+                    continueButton.textContent = labels['ExportContinueInFolder'].replace('%s', function() { return result.folderName; });
                     continueButton.addEventListener('click', function() {
                         continueButton.disabled = true;
                         StorageManager.adoptFolder(result.adapter).then(reloadFromFolder).then(function() {

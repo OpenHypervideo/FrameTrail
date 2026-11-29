@@ -44,9 +44,9 @@ FrameTrail.defineType(
                 renderContent: function() {
 
                     var _wrapper = document.createElement('div');
-                    _wrapper.innerHTML = '<div class="resourceDetail" data-type="'+ this.resourceData.type +'">'
+                    _wrapper.innerHTML = '<div class="resourceDetail" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'">'
                         + '<div class="resourceContent">'
-                        + '<img src="'+ FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.src) +'">'
+                        + '<img src="'+ FrameTrailMarkup.escapeAttribute(this.mediaURL(this.resourceData.src)) +'">'
                         + '<div class="resourceTooltip"></div>'
                         + '</div>'
                         + '</div>';
@@ -110,12 +110,12 @@ FrameTrail.defineType(
                     var thumbUrl = (this.resourceData.thumb ? FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb)
                                     : FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.src) );
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
                     
                     var _thumbWrapper = document.createElement('div');
-                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-resourceID="'+ trueID +'" data-type="'+ this.resourceData.type +'" style="--thumb-bg:url('+ thumbUrl +'); background-image: var(--thumb-bg);">'
+                    _thumbWrapper.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-resourceID="'+ FrameTrailMarkup.escapeAttribute(String(trueID)) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'" style="--thumb-bg:'+ FrameTrailMarkup.cssURL(thumbUrl) +'; background-image: var(--thumb-bg);">'
                         + '<div class="resourceOverlay"><div class="resourceIcon"><span class="icon-picture"></span></div></div>'
-                        + '<div class="resourceTitle">'+ this.resourceData.name +'</div>'
+                        + '<div class="resourceTitle">'+ FrameTrailMarkup.escapeText(this.resourceData.name) +'</div>'
                         + '</div>';
                     var thumbElement = _thumbWrapper.firstElementChild;
 

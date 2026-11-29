@@ -93,17 +93,17 @@ FrameTrail.defineType(
                         unescapedString;
 
                     var thumbBackground = (this.resourceData.thumb ?
-                            "--thumb-bg: url('"+ FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb) +"'); background-image: var(--thumb-bg);" : "" );
+                            "--thumb-bg: "+ FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb)) +"; background-image: var(--thumb-bg);" : "" );
 
                     var thumbLabel = this.labels['ResourceCustomHTML'];
                     if (this.resourceData.name && this.resourceData.name.length > 0) {
-                        thumbLabel = this.resourceData.name;
+                        thumbLabel = FrameTrailMarkup.escapeText(this.resourceData.name);
                     }
 
-                    var tagList = (this.resourceData.tags ? this.resourceData.tags.join(' ') : '');
+                    var tagList = (this.resourceData.tags ? FrameTrailMarkup.classTokens(this.resourceData.tags) : '');
 
                     var _tw = document.createElement('div');
-                    _tw.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ this.resourceData.licenseType +'" data-type="'+ this.resourceData.type +'" style="'+ thumbBackground +'">'
+                    _tw.innerHTML = '<div class="resourceThumb '+ tagList +'" data-license-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.licenseType) +'" data-type="'+ FrameTrailMarkup.escapeAttribute(this.resourceData.type) +'" style="'+ thumbBackground +'">'
                         + '    <div class="resourceOverlay">'
                         + '        <div class="resourceIcon"><span class="icon-file-code"></span></div>'
                         + '    </div>'
@@ -338,13 +338,11 @@ FrameTrail.defineType(
 
                 getDisplayLabel: function() {
                     if (this.resourceData.attributes && this.resourceData.attributes.text) {
-                        // attributes.text is HTML-escaped HTML; two-step decode:
+                        // attributes.text is HTML-escaped HTML; two-step decode, in inert documents (a label never runs the HTML):
                         // step 1: decode HTML entities -> real HTML string
-                        var _step1 = document.createElement('div');
-                        _step1.innerHTML = this.resourceData.attributes.text;
+                        var _step1 = new DOMParser().parseFromString(this.resourceData.attributes.text, 'text/html').body;
                         // step 2: parse real HTML, extract plain text
-                        var _step2 = document.createElement('div');
-                        _step2.innerHTML = _step1.textContent;
+                        var _step2 = new DOMParser().parseFromString(_step1.textContent, 'text/html').body;
                         var plainText = _step2.textContent.trim();
                         return plainText.substring(0, 50) || this.resourceData.name || 'HTML';
                     }

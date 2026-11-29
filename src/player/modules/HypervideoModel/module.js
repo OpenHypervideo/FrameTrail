@@ -1932,7 +1932,7 @@
         var _wrapper = document.createElement('div');
         _wrapper.innerHTML = '<div class="saveConflict">'
                            + '    <div class="message error active">'+ text +'</div>'
-                           + '    <p>'+ (by ? labels['ErrorSaveConflictBy'].replace('%s', by) : '') +'</p>'
+                           + '    <p>'+ (by ? labels['ErrorSaveConflictBy'].replace('%s', function() { return FrameTrailMarkup.escapeText(by); }) : '') +'</p>'
                            + '</div>';
 
         var conflictDialogCtrl = Dialog({

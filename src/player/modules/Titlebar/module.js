@@ -216,7 +216,8 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
         if (isAdmin && (external ? !!external.manageUsersUrl : !!FrameTrail.module('ManageUsersDialog'))) {
             entries.push({ label: labels['UserAdministration'], icon: 'icon-users', action: function() {
                 if (external) {
-                    window.open(external.manageUsersUrl, '_blank', 'noopener');
+                    var manageUsersURL = FrameTrailMarkup.safeURL(String(external.manageUsersUrl), { schemes: ['http', 'https'] });
+                    if (manageUsersURL) { window.open(manageUsersURL, '_blank', 'noopener'); }
                     return;
                 }
                 FrameTrail.module('ManageUsersDialog').open();
@@ -230,7 +231,8 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
         if (isAdmin && settingsOwner) {
             if (settingsOwner.manageUrl) {
                 entries.push({ label: labels['GenericAdministration'], icon: 'icon-cog', action: function() {
-                    window.open(settingsOwner.manageUrl, '_blank', 'noopener');
+                    var manageURL = FrameTrailMarkup.safeURL(String(settingsOwner.manageUrl), { schemes: ['http', 'https'] });
+                    if (manageURL) { window.open(manageURL, '_blank', 'noopener'); }
                 }});
             }
             if (FrameTrail.module('ManageTagsDialog')) {

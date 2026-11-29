@@ -17,7 +17,7 @@
  *     6    "http"         the address answered with an error; "status" (and "remoteStatus") has its HTTP status. Its body is not passed on.
  *     7    "tooLarge"     more than 5 MB
  *     8    "notText"      not a kind of text that is passed on; "contentType" says what it is
- *     9    "rateLimited"  more than 120 fetches in 10 minutes; HTTP 429, Retry-After, and "retryAfter" (seconds)
+ *     9    "rateLimited"  more than 600 fetches in 10 minutes (a discovery of a large instance makes up to 250); HTTP 429, Retry-After, and "retryAfter" (seconds)
  *     10   "network"      no connection, a broken transfer, too many redirects
  *     403  with a personal API token (tokens.php)
  *
@@ -179,7 +179,7 @@ function importFetch($url, $accept = "data") {
         session_write_close();
     }
 
-    $wait = ftRateLimit("importFetch", $userID, 120, 600);
+    $wait = ftRateLimit("importFetch", $userID, 600, 600);
     if ($wait > 0) {
         http_response_code(429);
         header("Retry-After: " . (int)$wait);

@@ -36,7 +36,7 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
     }
 
     function escapeAttr(value) {
-        return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        return FrameTrailMarkup.escapeAttribute(value);
     }
 
     function controller() {
@@ -235,7 +235,7 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
           + (uses.distance
               ? '    <div class="column-4">'
               + '        <label>' + labels['SettingsAnimationDistance'] + '</label>'
-              + '        <input type="number" class="animationDistanceInput" min="0" max="100" step="1" value="' + (params.distance != null ? params.distance : 5) + '">'
+              + '        <input type="number" class="animationDistanceInput" min="0" max="100" step="1" value="' + escapeAttr(params.distance != null ? params.distance : 5) + '">'
               + '    </div>'
               : '')
           + (uses.color
@@ -446,7 +446,8 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
                 return labels[Lib.EASE_DEFINITIONS[i].labelKey];
             }
         }
-        return id;
+        // An ease this version does not know (data): shown as it is named, as text
+        return FrameTrailMarkup.escapeText(id);
     }
 
     function placeKeyframeMenu(anchor) {
