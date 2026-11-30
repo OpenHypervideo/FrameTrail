@@ -720,7 +720,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    border: 2px solid var(--accent-color);
+    border: 1px solid var(--accent-color);
     pointer-events: none;
     z-index: 11;
 }
