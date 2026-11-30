@@ -918,8 +918,10 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         ViewVideo.adjustLayout();
         ViewVideo.adjustHypervideo();
 
-        updateChapterDisplay();
+        // The probe first: it forgets the last hypervideo's sprite, so the chapter menu and the Chapters views are
+        // not built with its pictures. They get this one's when the probe answers.
         initScrubPreview();
+        updateChapterDisplay();
 
     };
 
@@ -1047,13 +1049,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 var rect = progressEl.getBoundingClientRect();
                 if (!rect.width) { return; }
                 var ratio = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
-                // The sprite shows the whole media: a clip's time is placed in it (its in point, the media's duration)
-                var full        = HypervideoModel.durationFull || 0,
-                    spriteRatio = (full > 0) ? Math.max(0, Math.min(1, (HypervideoModel.offsetIn + ratio * HypervideoModel.duration) / full)) : ratio;
-                var tileIndex = Math.min(TILE_COUNT - 1, Math.floor(spriteRatio * TILE_COUNT));
-                scrubPreviewElement.style.backgroundPosition =
-                    ((tileIndex % TILE_COLUMNS) * 100 / (TILE_COLUMNS - 1)) + '% ' +
-                    (Math.floor(tileIndex / TILE_COLUMNS) * 100 / (TILE_ROWS - 1)) + '%';
+                scrubPreviewElement.style.backgroundPosition = scrubTilePosition(HypervideoModel.offsetIn + ratio * HypervideoModel.duration);
                 scrubPreviewElement.style.left = Math.max(PREVIEW_WIDTH / 2, Math.min(rect.width - PREVIEW_WIDTH / 2, evt.clientX - rect.left)) + 'px';
 
                 var previewTime = ratio * HypervideoModel.duration;
@@ -1081,8 +1077,9 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
             progressEl.addEventListener('pointerleave', hidePreview);
             progressEl.addEventListener('pointerup', hidePreview);
 
-            // The probe is async, so any Chapters ContentView has already
-            // rendered without thumbnails — let it pick them up now.
+            // The probe is async, so the chapter menu and any Chapters ContentView
+            // have already rendered without thumbnails — let them pick them up now.
+            renderChapterMenu();
             refreshChaptersContentViews();
 
         };
@@ -1107,6 +1104,37 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
      */
     function expectsScrubSprite() {
         return !!scrubSprite || (!scrubSpriteFailed && !!resolveScrubSpriteUrl());
+    };
+
+
+    /**
+     * Which tile of the scrub sprite shows a time, as the background-position of an element whose background-size is
+     * the sprite's grid (columns × 100 %, rows × 100 %); null while there is no sprite. The one rule for the hover
+     * preview, the chapter menu and the Chapters views' thumbnails: the sprite shows the whole media, so a clip's time
+     * is placed in it by the media's duration (by the clip's while that is unknown).
+     *
+     * @method scrubTilePosition
+     * @param {Number} absoluteTime  Time in seconds (absolute, i.e. including offsetIn)
+     * @return {String|null}
+     */
+    function scrubTilePosition(absoluteTime) {
+
+        if (!scrubSprite) { return null; }
+
+        var HypervideoModel = FrameTrail.module('HypervideoModel'),
+            full            = HypervideoModel.durationFull || 0,
+            duration        = HypervideoModel.duration || 0,
+            ratio           = (full > 0) ? absoluteTime / full
+                            : (duration > 0) ? (absoluteTime - HypervideoModel.offsetIn) / duration
+                            : 0;
+
+        ratio = Math.max(0, Math.min(1, ratio || 0));
+
+        var tileIndex = Math.min(scrubSprite.count - 1, Math.floor(ratio * scrubSprite.count));
+
+        return ((tileIndex % scrubSprite.columns) * 100 / (scrubSprite.columns - 1)) + '% '
+             + (Math.floor(tileIndex / scrubSprite.columns) * 100 / (scrubSprite.rows - 1)) + '%';
+
     };
 
 
@@ -1138,11 +1166,11 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         var HypervideoModel = FrameTrail.module('HypervideoModel'),
             chapters = HypervideoModel.chapters || [],
             progressEl = ViewVideo.PlayerProgress,
-            chapterButton = ViewVideo.ChapterButton,
-            chapterList = ViewVideo.ChapterSelectList;
+            chapterButton = ViewVideo.ChapterButton;
 
         progressEl.querySelectorAll('.chapterMarker').forEach(function(el) { el.remove(); });
-        chapterList.innerHTML = '';
+
+        renderChapterMenu();
 
         if (!chapters.length) {
             chapterButton.style.display = 'none';
@@ -1160,7 +1188,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
             var positionLeft = 100 * ((chapter.data.start - HypervideoModel.offsetIn) / HypervideoModel.duration);
 
             // Only draw a progress-bar marker when the chapter falls within the
-            // visible range; the navigation entry is always added regardless.
+            // visible range; the menu lists every chapter regardless.
             if (positionLeft >= 0 && positionLeft <= 100) {
                 var marker = document.createElement('div');
                 marker.className = 'chapterMarker';
@@ -1169,28 +1197,86 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 progressEl.appendChild(marker);
             }
 
-            var entry = document.createElement('div');
-            entry.className = 'chapterSelect';
-            entry.innerHTML = '<span class="chapterSelectTime"></span><span class="chapterSelectTitle"></span>';
-            // Chapter starts are absolute times; the player clock and the
-            // progress markers are both relative to the clip's in-point, so
-            // this has to be too.
-            entry.querySelector('.chapterSelectTime').textContent =
-                formatTime(chapter.data.start - HypervideoModel.offsetIn);
-            entry.querySelector('.chapterSelectTitle').textContent = chapter.data.title;
-            entry.addEventListener('click', function() {
-                setCurrentTime(chapter.data.start);
-            });
-            chapterList.appendChild(entry);
-
         });
-
-        updateCurrentChapter();
 
         // I am the funnel every chapter mutation passes through (add, delete,
         // start change, drag end), so this is where Chapters ContentViews learn
         // that the chapter set has changed.
         refreshChaptersContentViews();
+
+    };
+
+    /**
+     * I fill the chapter menu of the control bar: a row per chapter with its start time, title and description, and
+     * a picture of its start from the scrub sprite while one is loaded (`.withThumbs`, the time then lies on the
+     * picture). Called with the chapters and again when the sprite has loaded.
+     *
+     * @method renderChapterMenu
+     * @private
+     */
+    function renderChapterMenu() {
+
+        var HypervideoModel = FrameTrail.module('HypervideoModel'),
+            chapters        = HypervideoModel.chapters || [],
+            chapterList     = ViewVideo.ChapterSelectList,
+            withThumbs      = !!scrubSprite;
+
+        if (!chapterList) { return; }
+
+        chapterList.innerHTML = '';
+        chapterList.classList.toggle('withThumbs', withThumbs);
+
+        chapters.forEach(function(chapter) {
+
+            var entry       = document.createElement('div'),
+                time        = document.createElement('span'),
+                text        = document.createElement('span'),
+                title       = document.createElement('span'),
+                description = chapter.data.description;
+
+            entry.className = 'chapterSelect controlMenuItem';
+
+            // Chapter starts are absolute times; the player clock and the
+            // progress markers are both relative to the clip's in-point, so
+            // this has to be too.
+            time.className   = 'chapterSelectTime';
+            time.textContent = formatTime(chapter.data.start - HypervideoModel.offsetIn);
+
+            if (withThumbs) {
+                var thumb = document.createElement('span');
+                thumb.className = 'chapterSelectThumb';
+                thumb.style.backgroundImage    = FrameTrailMarkup.cssURL(scrubSprite.url);
+                thumb.style.backgroundSize     = (scrubSprite.columns * 100) + '% ' + (scrubSprite.rows * 100) + '%';
+                thumb.style.backgroundPosition = scrubTilePosition(chapter.data.start);
+                thumb.appendChild(time);
+                entry.appendChild(thumb);
+            } else {
+                entry.appendChild(time);
+            }
+
+            text.className    = 'chapterSelectText';
+            title.className   = 'chapterSelectTitle';
+            title.textContent = chapter.data.title || labels['ChapterUntitled'];
+            text.appendChild(title);
+
+            if (typeof description === 'string' && description) {
+                var descriptionElement = document.createElement('span');
+                descriptionElement.className   = 'chapterSelectDescription';
+                descriptionElement.textContent = description;
+                text.appendChild(descriptionElement);
+            }
+
+            entry.appendChild(text);
+
+            entry.addEventListener('click', function() {
+                setCurrentTime(chapter.data.start);
+            });
+
+            chapterList.appendChild(entry);
+
+        });
+
+        updateCurrentChapter();
 
     };
 
@@ -2338,6 +2424,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         getChapterIndexAtTime: getChapterIndexAtTime,
         getScrubSprite:     function() { return scrubSprite; },
         expectsScrubSprite: expectsScrubSprite,
+        scrubTilePosition:  scrubTilePosition,
         formatTime:         formatTime,
         clearIntervals:     clearIntervals,
 

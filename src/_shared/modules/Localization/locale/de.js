@@ -256,6 +256,7 @@ window.FrameTrail_L10n['de'] = {
     "GenericAuthor": "Autor:in",
     "GenericCancel": "Abbrechen",
     "GenericChange": "Ändern",
+    "GenericChapters": "Kapitel",
     "GenericClose": "Schließen",
     "GenericConfirmDelete": "Löschen bestätigen",
     "GenericContinue": "Weiter",

@@ -65,7 +65,7 @@ FrameTrail.defineModule('SubtitlesController', function(FrameTrail){
             if (!database.subtitles[file.srclang]) { return; }
 
             var captionSelect = document.createElement('div');
-            captionSelect.className = 'captionSelect';
+            captionSelect.className = 'captionSelect controlMenuItem';
             captionSelect.dataset.lang = file.srclang;
             captionSelect.dataset.config = 'hv_config_captionsVisible';
             captionSelect.textContent = database.subtitles[file.srclang].label;

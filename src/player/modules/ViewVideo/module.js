@@ -98,8 +98,9 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                    </div>'
                         + '                    <div class="chapterButton playerControl" style="display:none">'
                         + '                        <span class="icon-list-bullet"></span>'
-                        + '                        <div class="chapterSelectContainer">'
-                        + '                            <div class="chapterSelectList"></div>'
+                        + '                        <div class="chapterSelectContainer controlMenu">'
+                        + '                            <div class="controlMenuHeader">'+ labels['GenericChapters'] +'</div>'
+                        + '                            <div class="chapterSelectList controlMenuList"></div>'
                         + '                        </div>'
                         + '                    </div>'
                         + '                </div>'
@@ -117,9 +118,12 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                    </div>'
                         + '                    <div class="captionsButton playerControl">'
                         + '                        <span class="icon-captions-off"></span>'
-                        + '                        <div class="captionSelectContainer">'
-                        + '                            <div class="captionSelect none" data-lang="" data-config="hv_config_captionsVisible">'+ labels['GenericNone'] +'</div>'
-                        + '                            <div class="captionSelectList"></div>'
+                        + '                        <div class="captionSelectContainer controlMenu">'
+                        + '                            <div class="controlMenuHeader">'+ labels['GenericSubtitles'] +'</div>'
+                        + '                            <div class="controlMenuList">'
+                        + '                                <div class="captionSelect controlMenuItem none" data-lang="" data-config="hv_config_captionsVisible">'+ labels['GenericNone'] +'</div>'
+                        + '                                <div class="captionSelectList"></div>'
+                        + '                            </div>'
                         + '                        </div>'
                         + '                    </div>'
                         + '                    <div class="volumeButton playerControl"><span class="icon-volume-up"></span></div>'
@@ -563,6 +567,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
         if ( !captionContainer.classList.contains('active') ) {
             captionContainer.classList.add('active');
+            fitControlMenu(captionContainer, captionsButton, true);
             VideoContainer.style.opacity = '0.3';
             domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '0.3'; });
             addOutsideClickHandler();
@@ -595,6 +600,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         if ( !chapterContainer.classList.contains('active') ) {
             closeCaptionPanel();
             chapterContainer.classList.add('active');
+            fitControlMenu(chapterContainer, chapterButton, false);
             VideoContainer.style.opacity = '0.3';
             domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '0.3'; });
             addOutsideClickHandler();
@@ -608,6 +614,35 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         chapterContainer.classList.remove('active');
         VideoContainer.style.opacity = '1';
         domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '1'; });
+    }
+
+    /**
+     * I fit a menu of the control bar that has just opened into the player: how high and wide it may grow
+     * (`--menu-room-y`, `--menu-room-x`, read by its stylesheet) is the room between its button and the top of the
+     * player, and between the button and the player's far side; then the row that is chosen (the current chapter, the
+     * shown language) is scrolled to the middle of its list.
+     *
+     * @method fitControlMenu
+     * @private
+     * @param {HTMLElement} menu
+     * @param {HTMLElement} button
+     * @param {Boolean} fromRight  The menu is aligned to the right of its button and grows to the left
+     */
+    function fitControlMenu(menu, button, fromRight) {
+
+        var area   = domElement.getBoundingClientRect(),
+            anchor = button.getBoundingClientRect();
+
+        menu.style.setProperty('--menu-room-y', Math.max(120, Math.floor(anchor.top - area.top - 24)) + 'px');
+        menu.style.setProperty('--menu-room-x', Math.max(160, Math.floor((fromRight ? anchor.right - area.left : area.right - anchor.left) - 16)) + 'px');
+
+        var list   = menu.querySelector('.controlMenuList'),
+            chosen = list && list.querySelector('.controlMenuItem.current, .controlMenuItem.active');
+
+        if (list) {
+            list.scrollTop = chosen ? chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2 : 0;
+        }
+
     }
 
     function closeAllPanels() {

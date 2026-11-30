@@ -3288,22 +3288,10 @@ FrameTrail.defineType(
                  */
                 _applyScrubSpriteTile: function(element, sprite, absoluteTime) {
 
-                    var HypervideoModel = FrameTrail.module('HypervideoModel'),
-                        duration        = HypervideoModel.duration,
-                        ratio           = (duration > 0)
-                                            ? (absoluteTime - HypervideoModel.offsetIn) / duration
-                                            : 0;
-
-                    ratio = Math.max(0, Math.min(1, ratio));
-
-                    var tileIndex = Math.min(sprite.count - 1, Math.floor(ratio * sprite.count)),
-                        column    = tileIndex % sprite.columns,
-                        row       = Math.floor(tileIndex / sprite.columns);
-
                     element.style.backgroundImage    = Markup.cssURL(sprite.url);
                     element.style.backgroundSize     = (sprite.columns * 100) + '% ' + (sprite.rows * 100) + '%';
-                    element.style.backgroundPosition = (column * 100 / (sprite.columns - 1)) + '% '
-                                                     + (row * 100 / (sprite.rows - 1)) + '%';
+                    // The sprite shows the whole media: HypervideoController places a clip's time in it
+                    element.style.backgroundPosition = FrameTrail.module('HypervideoController').scrubTilePosition(absoluteTime) || '';
 
                 },
 

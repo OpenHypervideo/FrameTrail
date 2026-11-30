@@ -649,47 +649,6 @@
     content: "\e8e6";
 }
 
-.playerContainer .controls .playerControl.captionsButton .captionSelectContainer {
-    background: var(--primary-bg-color);
-    display: none;
-    font-size: 12px;
-    color: var(--primary-fg-color);
-    border: 5px solid var(--primary-bg-color);
-    box-shadow: 0 0 3px 2px #000;
-    height: auto;
-    min-height: 10px;
-    position: absolute;
-    right: 4px;
-    bottom: 46px;
-    width: 90px;
-    cursor: default;
-}
-
-.playerContainer .controls .playerControl.captionsButton .captionSelectContainer.active {
-    display: block;
-}
-
-.playerContainer .controls .playerControl.captionsButton .captionSelectContainer .captionSelect {
-    padding: 3px 5px;
-    background: var(--semi-transparent-fg-color);
-    border-bottom: 2px solid var(--primary-bg-color);
-    color: var(--primary-fg-color);
-    font-weight: 100;
-    opacity: 0.85;
-    cursor: pointer;
-    transition: opacity 150ms, background-color 150ms;
-}
-
-.playerContainer .controls .playerControl.captionsButton .captionSelectContainer .captionSelect:hover {
-    opacity: 1;
-}
-
-.playerContainer .controls .playerControl.captionsButton .captionSelectContainer .captionSelect.active {
-    background: var(--secondary-fg-color);
-    color: var(--primary-bg-color);
-    opacity: 1;
-}
-
 /* Scrub Preview */
 
 .playerProgress .scrubPreview {
@@ -746,60 +705,190 @@
     display: block;
 }
 
-/* Chapters Button & Panel */
+/* Control Menus (Chapters, Captions) */
 
-.playerContainer .controls .playerControl.chapterButton .chapterSelectContainer {
-    background: var(--primary-bg-color);
+/* The menus of the control bar (.controlMenu): chapters and captions. A header, then a list of rows that scrolls.
+   How high and wide a menu may grow (--menu-room-y, --menu-room-x) is set by ViewVideo's fitControlMenu() as it opens. */
+
+.playerContainer .controls .controlMenu {
+    --menu-line: color-mix(in srgb, var(--primary-fg-color) 14%, transparent);
     display: none;
-    font-size: 12px;
-    color: var(--primary-fg-color);
-    border: 5px solid var(--primary-bg-color);
-    box-shadow: 0 0 3px 2px #000;
-    height: auto;
-    min-height: 10px;
-    max-height: 260px;
-    overflow-y: auto;
+    flex-direction: column;
     position: absolute;
-    left: 4px;
-    bottom: 46px;
-    max-width: 400px;
+    bottom: 54px;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 180px;
+    max-width: min(420px, var(--menu-room-x, 420px));
+    max-height: min(460px, var(--menu-room-y, 320px));
+    background: var(--primary-bg-color);
+    color: var(--primary-fg-color);
+    border: 1px solid var(--frame-color, var(--menu-line));
+    border-radius: var(--panel-radius, 8px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: normal;
+    line-height: 1.35;
+    text-align: left;
     cursor: default;
 }
 
-.playerContainer .controls .playerControl.chapterButton .chapterSelectContainer.active {
-    display: block;
+.playerContainer .controls .chapterButton .controlMenu {
+    left: 4px;
 }
 
-.playerContainer .controls .playerControl.chapterButton .chapterSelectContainer .chapterSelect {
-    padding: 3px 6px;
-    background: var(--semi-transparent-fg-color);
-    color: var(--primary-fg-color);
-    font-weight: 100;
-    opacity: 0.85;
+.playerContainer .controls .captionsButton .controlMenu {
+    right: 4px;
+}
+
+.playerContainer .controls .controlMenu.active {
+    display: flex;
+}
+
+/* A control is drawn at .9 while not hovered: not its open menu, which would show the video through it */
+.playerContainer .controls .playerControl:has(> .controlMenu.active) {
+    opacity: 1;
+}
+
+.playerContainer .controls .controlMenu .controlMenuHeader {
+    flex: none;
+    padding: 10px 16px 9px;
+    border-bottom: 1px solid var(--menu-line);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.playerContainer .controls .controlMenu .controlMenuList {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.playerContainer .controls .controlMenu .controlMenuItem {
+    display: grid;
+    align-items: center;
+    column-gap: 12px;
+    padding: 8px 10px;
+    /* Square on the left, where the chosen row has its bar */
+    border-radius: 0 calc(var(--panel-radius, 8px) * .6) calc(var(--panel-radius, 8px) * .6) 0;
     cursor: pointer;
-    text-align: left;
-    transition: opacity 150ms, background-color 150ms;
+    transition: background-color 150ms;
+}
+
+.playerContainer .controls .controlMenu .controlMenuItem:hover {
+    background: color-mix(in srgb, var(--primary-fg-color) 10%, transparent);
+}
+
+/* The current chapter, the shown captions */
+.playerContainer .controls .controlMenu .controlMenuItem.current,
+.playerContainer .controls .controlMenu .controlMenuItem.active {
+    background: color-mix(in srgb, var(--accent-color) 18%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent-color);
+    font-weight: 600;
+}
+
+/* Chapters: time | title and description. The list is the grid and every row a subgrid of it, so the times are one column, as wide as the widest. */
+.playerContainer .controls .chapterButton .controlMenu {
+    min-width: 240px;
+}
+
+.playerContainer .controls .chapterButton .chapterSelectList:not(.withThumbs) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+}
+
+.playerContainer .controls .chapterButton .chapterSelectList:not(.withThumbs) .chapterSelect {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+}
+
+.playerContainer .controls .chapterButton .chapterSelect .chapterSelectTime {
+    font-size: 13px;
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+    opacity: .7;
+}
+
+.playerContainer .controls .chapterButton .chapterSelect .chapterSelectText {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.playerContainer .controls .chapterButton .chapterSelect .chapterSelectTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.playerContainer .controls .chapterButton .chapterSelect .chapterSelectDescription {
+    font-size: 12px;
+    font-weight: normal;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    opacity: .7;
 }
 
-.playerContainer .controls .playerControl.chapterButton .chapterSelectContainer .chapterSelect:hover {
+/* With pictures from the scrub sprite: the picture of the chapter's start, its time on it */
+.playerContainer .controls .chapterButton .controlMenu:has(.withThumbs) {
+    min-width: 320px;
+}
+
+.playerContainer .controls .chapterButton .chapterSelectList.withThumbs .chapterSelect {
+    grid-template-columns: 96px minmax(0, 1fr);
+    padding: 6px 10px 6px 6px;
+}
+
+.playerContainer .controls .chapterButton .chapterSelect .chapterSelectThumb {
+    position: relative;
+    width: 96px;
+    aspect-ratio: 16 / 9;
+    background-color: #000;
+    background-repeat: no-repeat;
+    border-radius: calc(var(--panel-radius, 8px) * .5);
+    overflow: hidden;
+}
+
+.playerContainer .controls .chapterButton .chapterSelect .chapterSelectThumb .chapterSelectTime {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--thumb-title-color);
+    background: var(--thumb-title-bg);
+    border-radius: 2px;
     opacity: 1;
 }
 
-.playerContainer .controls .playerControl.chapterButton .chapterSelectContainer .chapterSelect.current {
-    opacity: 1;
-    border-left: 3px solid var(--primary-fg-color);
-    padding-left: 3px;
-    background: var(--semi-transparent-fg-highlight-color);
+/* The current chapter's picture is framed instead of its row */
+.playerContainer .controls .chapterButton .chapterSelectList.withThumbs .chapterSelect.current {
+    box-shadow: none;
 }
 
-.playerContainer .controls .playerControl.chapterButton .chapterSelectContainer .chapterSelect .chapterSelectTime {
-    display: inline-block;
-    min-width: 42px;
-    margin-right: 6px;
-    opacity: 0.7;
+.playerContainer .controls .chapterButton .chapterSelectList.withThumbs .chapterSelect.current .chapterSelectThumb {
+    box-shadow: 0 0 0 2px var(--accent-color);
+}
+
+/* Captions: a language per row */
+.playerContainer .controls .captionsButton .captionSelect {
+    white-space: nowrap;
 }
 
 .playerProgress .chapterMarker {
