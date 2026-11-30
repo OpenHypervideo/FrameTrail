@@ -180,7 +180,10 @@
 }
 
 /* A medium view of the left and right areas is a list of rows: the picture, and the title beside it. Custom CSS
-   sets a row's height and its picture's width with --row-height and --row-picture (on the area, a view or a row). */
+   sets a row's height and its picture's width with --row-height and --row-picture (on the area, a view or a row).
+   The title lies beside the picture, not on it, so it is text of the content, on the item's ground in the theme's
+   colours, as a text card is: the dark strip and white text of --thumb-title-* are for a title over a picture. They
+   were used here too, which made every row but the text cards a grey pane with white text in a light theme. */
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement, .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement {
     height: var(--row-height, 110px);
 }
@@ -192,7 +195,7 @@
     box-sizing: border-box;
     background-image: none !important;
     padding-left: var(--row-picture, 160px);
-    background-color: var(--thumb-title-bg);
+    background-color: transparent;
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb::before,
@@ -221,8 +224,8 @@
     position: static;
     background: transparent;
     max-height: none;
-    color: var(--thumb-title-color);
-    text-shadow: var(--thumb-title-shadow);
+    color: var(--primary-fg-color);
+    text-shadow: none;
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb .resourceOverlay,
@@ -353,10 +356,12 @@
     align-items: stretch;
 }
 
+/* (beside the picture the line is text of the content, as on a text card) */
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb > .resourceTags {
     position: static;
     flex: 0 0 auto;
     padding: 0 10px 1px;
+    color: color-mix(in srgb, var(--primary-fg-color) 62%, transparent);
 }
 
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:has(> .resourceTags) > .resourceTitle {
