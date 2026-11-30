@@ -84,17 +84,16 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
         + '    <div class="userStatusMessage message">'
         + '    </div>'
         + '    <div id="UserTabSettings">'
+        // Confirmed by the dialog's own button (or Enter in a field), never by
+        // a button of the form: see showMySettings.
         + '         <form class="settingsForm" method="post">'
-        + '             <p class="settingsFormStatus message"></p>'
         + '             <input type="text" name="name" id="SettingsForm_name" placeholder="'+ labels['UserName'] +'">'
         + '             <input type="text" name="mail" id="SettingsForm_mail" placeholder="'+ labels['UserMail'] +'"><br>'
         + '             <div class="userColor"></div>'
         + '             <input type="text" name="avatar" id="SettingsForm_avatar" placeholder="'+ labels['UserAvatarUrl'] +'">'
-        + '             <input type="password" name="passwd" id="SettingsForm_passwd" placeholder="'+ labels['UserNewPassword'] +'"><br>'
-        + '             <br>'
+        + '             <input type="password" name="passwd" id="SettingsForm_passwd" placeholder="'+ labels['UserNewPassword'] +'">'
         + '             <input type="hidden" name="a" value="userChange">'
         + '             <input type="hidden" name="userID" id="SettingsForm_userID" value="">'
-        + '             <input type="submit" value="'+ labels['UserChangeMySettings'] +'">'
         + '         </form>'
         + '    </div>'
         // Personal API tokens: shown only where the instance offers them
@@ -196,40 +195,87 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
         return FrameTrail.module('StorageManager').serverPost(body);
     }
 
+    // My Settings' message: above the dialog's buttons (its button pane is made
+    // with each dialog, this element once).
+    var settingsStatus = document.createElement('div');
+    settingsStatus.className = 'message';
+    settingsStatus.style.flexBasis = '100%';
+
+    function settingsMessage(text, kind) {
+        settingsStatus.classList.remove('success', 'error');
+        settingsStatus.classList.toggle('active', !!text);
+        if (kind) settingsStatus.classList.add(kind);
+        settingsStatus.textContent = text || '';
+    }
+
+    var settingsSaving = false;
+
+    /**
+     * I write My Settings: the dialog's confirm button and Enter in a field.
+     * Saved, the dialog closes; saved except for an invalid mail address, it
+     * stays open with the message, so the address can be corrected; refused,
+     * it stays open with the reason.
+     *
+     * @method saveMySettings
+     * @private
+     */
+    function saveMySettings() {
+
+        if (settingsSaving || !userDialogCtrl) return;
+        settingsSaving = true;
+
+        var confirmButton = userDialogCtrl.widget().querySelector('.mySettingsConfirm');
+        if (confirmButton) confirmButton.disabled = true;
+
+        function done() {
+            settingsSaving = false;
+            if (confirmButton) confirmButton.disabled = false;
+        }
+
+        _serverPost(new FormData(domElement.querySelector('.settingsForm')))
+        .then(function(response) {
+            done();
+            var errors = {
+                1: 'ErrorUserDBNotFound',
+                2: 'ErrorUserChanged',
+                4: 'ErrorNotLoggedInAnymore',
+                5: 'ErrorAccountDeactivated',
+                6: 'ErrorUserNotFound'
+            };
+            if (response.code === 0 || response.code === 3) {
+                var user = response.response;
+                var known = FrameTrail.module('Database').users[userID];
+                if (known) known.color = user.color;
+                if (response.code === 0) userMail = user.mail;
+                FrameTrail.changeState('username', user.name);
+                FrameTrail.changeState('userColor', user.color);
+                FrameTrail.changeState('userAvatar', user.avatar || '');
+                if (response.code === 0) {
+                    closeMySettings();
+                } else {
+                    settingsMessage(labels['MessageSettingsSavedExceptMail'], null);
+                }
+                return;
+            }
+            settingsMessage(labels[errors[response.code]] || response.string || labels['ErrorGeneric'], 'error');
+        })
+        .catch(function() {
+            done();
+            settingsMessage(labels['ErrorGeneric'], 'error');
+        });
+
+    }
+
     domElement.querySelector('.settingsForm').addEventListener('submit', function(e) {
         e.preventDefault();
-        var _form = this;
-        _serverPost(new FormData(_form))
-        .then(function(response) {
-            var _st = domElement.querySelector('.settingsFormStatus');
-            switch(response.code){
-                case 0:
-                    FrameTrail.module('Database').users[FrameTrail.module('UserManagement').userID].color = response.response.color;
-                    FrameTrail.changeState('username', response.response.name);
-                    FrameTrail.changeState('userColor', response.response.color);
-                    FrameTrail.changeState('userAvatar', response.response.avatar || '');
-                    _st.classList.remove('error'); _st.classList.add('active', 'success'); _st.textContent = labels['MessageSettingsChanged'];
-                    break;
-                case 1:
-                    _st.classList.remove('success'); _st.classList.add('active', 'error'); _st.textContent = labels['ErrorUserDBNotFound'];
-                    break;
-                case 2:
-                    _st.classList.remove('success'); _st.classList.add('active', 'error'); _st.textContent = labels['ErrorUserChanged'];
-                    break;
-                case 3:
-                    _st.classList.remove('success', 'error'); _st.classList.add('active'); _st.textContent = labels['MessageSettingsSavedExceptMail'];
-                    break;
-                case 4:
-                    _st.classList.remove('success'); _st.classList.add('active', 'error'); _st.textContent = labels['ErrorNotLoggedInAnymore'];
-                    break;
-                case 5:
-                    _st.classList.remove('success'); _st.classList.add('active', 'error'); _st.textContent = labels['ErrorAccountDeactivated'];
-                    break;
-                case 6:
-                    _st.classList.remove('success'); _st.classList.add('active', 'error'); _st.textContent = labels['ErrorUserNotFound'];
-                    break;
-            }
-        });
+        saveMySettings();
+    });
+
+    domElement.querySelector('.settingsForm').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+            e.preventDefault();
+            saveMySettings();
+        }
     });
 
 
@@ -2277,11 +2323,20 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
      * Administering *other* users lives in the admin dialog's User
      * Administration tab, so this dialog has no tabs at all.
      *
+     * Nothing is written until "Change my Settings" (saveMySettings); Cancel,
+     * the X and Escape close it as it was, and every opening fills the fields
+     * from the account again. API tokens are the exception: creating and
+     * revoking one acts at once, with its own buttons.
+     *
      * @method showMySettings
      */
     function showMySettings() {
 
         ensureAuthenticated(function() {
+
+            if (userDialogCtrl) return;
+
+            settingsMessage('', null);
 
             userDialogCtrl = Dialog({
                 title: labels['UserMySettings'],
@@ -2290,7 +2345,7 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
                 modal: true,
                 width: 600,
                 // Taller where the token section is part of it.
-                height: apiTokensAvailable() ? 640 : 340,
+                height: apiTokensAvailable() ? 640 : 'auto',
                 open: function() {
                     updateView(true);
                     getUserColorCollection(function() {
@@ -2304,8 +2359,16 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
                     domElement.querySelector('.apiTokenNew').innerHTML = '';
                     userDialogCtrl.destroy();
                     userDialogCtrl = null;
-                }
+                },
+                buttons: [
+                    { text: labels['UserChangeMySettings'], class: 'mySettingsConfirm',
+                      click: function() { saveMySettings(); } },
+                    { text: labels['GenericCancel'],
+                      click: function() { closeMySettings(); } }
+                ]
             });
+
+            userDialogCtrl.widget().querySelector('.ft-dialog-buttonpane').prepend(settingsStatus);
 
         });
 

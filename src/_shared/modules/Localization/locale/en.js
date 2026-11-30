@@ -570,7 +570,6 @@ window.FrameTrail_L10n['en'] = {
     "MessageSaveSuccess": "Changes have been saved",
     "MessageSelectResourcesToDelete": "Select resources to delete",
     "MessageSessionEnded": "Your session has ended. Sign in again to continue editing.",
-    "MessageSettingsChanged": "Settings were successfully changed.",
     "MessageSettingsManagedExternally": "The settings of this instance are managed in %s.",
     "MessageSettingsSavedExceptMail": "Settings were saved, except the mail adress, because it was not valid!",
     "MessageStateLoading": "Loading ...",
