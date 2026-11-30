@@ -170,8 +170,9 @@ function ftSvgEntitiesArePlain($source) {
  * and such a file is no SVG until they are filled in. So entities are expanded
  * when every one the file declares is a short piece of plain text
  * (ftSvgEntitiesArePlain()): none that is read from a file or an address, none
- * that contains another. Needs PHP's DOM extension; without it no SVG is
- * accepted.
+ * that contains another. Otherwise a reference in text is removed, and a file
+ * with one inside a tag is refused. Needs PHP's DOM extension; without it no
+ * SVG is accepted.
  *
  * @param string $source
  * @return string|null
@@ -183,6 +184,17 @@ function ftSanitizeSvg($source) {
     }
 
     $expand = strpos($source, "<!ENTITY") !== false && ftSvgEntitiesArePlain($source);
+
+    // Unexpanded, a reference in text is removed below. In a tag (an attribute,
+    // a namespace) libxml2 2.9 keeps it as it is, later versions fill it in
+    // whatever the options say: such a file is refused before either happens.
+    if (!$expand && preg_match_all('/<[A-Za-z_](?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/', $source, $tags)) {
+        foreach ($tags[0] as $tag) {
+            if (preg_match('/&(?!(?:lt|gt|amp|quot|apos);|#)/', $tag)) {
+                return null;
+            }
+        }
+    }
 
     $document = new DOMDocument();
     $previous = libxml_use_internal_errors(true);
