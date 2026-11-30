@@ -131,6 +131,31 @@
 
 /* Content View Item Sizes */
 
+/* The picture of a medium item: 160px wide (a row 110px high at the sides, a card in a 120px strip at the top and
+   bottom), and 120px at the same ratio in a player 1200px wide or less and on a phone. From 1200px down a medium side
+   area is at its narrowest (264px), where a 160px picture left the title less than 100px; and where the side areas are
+   rows above and below the video (768px and less) the larger items took most of their height. The strip's height is
+   set with the other sizes by type of view (ViewVideo/style.css). Custom CSS sets --row-height and --row-picture. */
+.layoutArea {
+    --ft-row-height: 110px;
+    --ft-row-picture: 160px;
+    --ft-card-width: 160px;
+}
+
+@container ft-root (max-width: 1200px) {
+    .layoutArea {
+        --ft-row-height: 82px;
+        --ft-row-picture: 120px;
+        --ft-card-width: 120px;
+    }
+}
+
+.companionMode .layoutArea {
+    --ft-row-height: 82px;
+    --ft-row-picture: 120px;
+    --ft-card-width: 120px;
+}
+
 .layoutArea[data-area="areaTop"] .collectionElement, .layoutArea[data-area="areaBottom"] .collectionElement {
     top: 4px;
     height: calc(100% - 8px);
@@ -160,7 +185,7 @@
 }
 
 .layoutArea[data-area="areaTop"][data-size="medium"] .collectionElement, .layoutArea[data-area="areaBottom"][data-size="medium"] .collectionElement {
-    width: 160px;
+    width: var(--ft-card-width);
 }
 
 .layoutArea[data-area="areaTop"][data-size="large"] .collectionElement, .layoutArea[data-area="areaBottom"][data-size="large"] .collectionElement {
@@ -180,12 +205,12 @@
 }
 
 /* A medium view of the left and right areas is a list of rows: the picture, and the title beside it. Custom CSS
-   sets a row's height and its picture's width with --row-height and --row-picture (on the area, a view or a row).
-   The title lies beside the picture, not on it, so it is text of the content, on the item's ground in the theme's
+   sets a row's height and its picture's width with --row-height and --row-picture (on the area, a view or a row),
+   at every player width: without them a row is 110px high with a 160px picture, or 82px with 120px (see above). The title lies beside the picture, not on it, so it is text of the content, on the item's ground in the theme's
    colours, as a text card is: the dark strip and white text of --thumb-title-* are for a title over a picture. They
    were used here too, which made every row but the text cards a grey pane with white text in a light theme. */
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement, .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement {
-    height: var(--row-height, 110px);
+    height: var(--row-height, var(--ft-row-height));
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb,
@@ -194,7 +219,7 @@
     align-items: center;
     box-sizing: border-box;
     background-image: none !important;
-    padding-left: var(--row-picture, 160px);
+    padding-left: var(--row-picture, var(--ft-row-picture));
     background-color: transparent;
 }
 
@@ -204,7 +229,7 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: var(--row-picture, 160px);
+    width: var(--row-picture, var(--ft-row-picture));
     height: 100%;
     /* (the type's placeholder where there is no picture: Wikipedia's crossed out box) */
     background-image: var(--thumb-bg, var(--thumb-placeholder, none));
@@ -233,7 +258,7 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: var(--row-picture, 160px);
+    width: var(--row-picture, var(--ft-row-picture));
     height: 100%;
 }
 
@@ -377,6 +402,24 @@
 
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] > .resourceTags ~ :is(.resourceTextPreviewTitle, .resourceTextPreview) {
     padding-top: 0;
+}
+
+/* A compact row (82px, see "Content View Item Sizes") has room for three lines of title, under a tag line too: a
+   longer title ends there with an ellipsis instead of being cut in the middle of its fourth line */
+@container ft-root (max-width: 1200px) {
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"]) > .resourceTitle {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+    }
+}
+
+.companionMode .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"]) > .resourceTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
 }
 
 /* Content View Container */

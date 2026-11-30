@@ -349,6 +349,16 @@
    These rules set --view-size only and outweigh the general ones by naming the type (data-view-type and
    data-view-style, which the active view writes on its area with data-size). */
 
+/* Annotations, medium: in a player 1200px wide or less the cards are 120px wide instead of 160px (ContentView/style.css,
+   "Content View Item Sizes"), and the strip is as much lower, at the same ratio (cards 84px high, 4px of air above and
+   below them). Custom HTML keeps its 120px. A phone has no top or bottom area. */
+
+@container ft-root (max-width: 1200px) {
+    :is(.layoutArea.areaTopContainer, .layoutArea.areaBottomContainer)[data-view-type="TimedContent"][data-size="medium"] {
+        --view-size: 92px;
+    }
+}
+
 /* Chapters as steps: the row of dots and their texts */
 
 :is(.layoutArea.areaTopContainer, .layoutArea.areaBottomContainer)[data-view-type="Chapters"][data-view-style="steps"][data-size="small"] {
