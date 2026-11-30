@@ -59,6 +59,9 @@
 
 .adminSettingsDialog .themeContainer > .message {
     flex: 0 0 100%;
+    /* .message is content-box: without this its padding and border make it
+       10px wider than the row, and the panel's overflow-x clips the excess. */
+    box-sizing: border-box;
 }
 
 /* The CSS editor takes whatever the panel has left under its explanation,
