@@ -1055,11 +1055,6 @@
     line-height: 1;
 }
 
-.editingOptions #CustomOverlay .resourceThumb .resourceOverlay .resourceIcon [class^="icon-"]::before,
-.editingOptions #CustomOverlay .resourceThumb .resourceOverlay .resourceIcon [class*=" icon-"]::before {
-    font-size: 32px;
-}
-
 /* Edit Properties Container */
 
 .hypervideoContainer .infoAreaRight .editPropertiesContainer {
