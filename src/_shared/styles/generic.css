@@ -322,6 +322,7 @@ details[open] > summary {
 .layoutRow > * select {
     width: 100%;
     box-sizing: border-box;
+    margin-right: 0;
 }
 
 /* Field hints: the quiet explanation belonging to one form control, placed
