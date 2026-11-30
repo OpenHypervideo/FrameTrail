@@ -1048,6 +1048,17 @@
     display: block;
 }
 
+/* The Custom Overlay and Custom Annotation galleries use smaller tiles than the resource pickers */
+.editingOptions #CustomOverlay:has(> .resourceThumb),
+.editingOptions #CustomAnnotation:has(> .resourceThumb) {
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+}
+
+.editingOptions #CustomOverlay > .resourceThumb,
+.editingOptions #CustomAnnotation > .resourceThumb {
+    height: 70px;
+}
+
 /* The Custom Overlay gallery's tiles have no picture: the icon is their picture */
 .editingOptions #CustomOverlay .resourceThumb .resourceOverlay .resourceIcon {
     width: auto;
