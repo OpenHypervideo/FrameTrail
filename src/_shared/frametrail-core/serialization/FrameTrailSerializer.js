@@ -1765,7 +1765,8 @@
     /**
      * I list the media files a folder map refers to: the paths relative to
      * resources/ in the resource library (src of files, thumbnails), the
-     * overview map's background, the hypervideos' thumbnails and clips, and
+     * overview map's background, the hypervideos' thumbnails, poster frames
+     * and clips, and
      * the items of the hypervideos and annotation files (src of files,
      * thumbnails, the video they are on). URLs are not files; paths that
      * leave resources/ are left out.
@@ -1811,7 +1812,7 @@
             if (/^hypervideos\/.+\/hypervideo\.json$/.test(path)) {
                 var hypervideo = folderFile(files, path);
                 if (!isObject(hypervideo)) { return; }
-                if (isObject(hypervideo.meta)) { add(hypervideo.meta.thumb); }
+                if (isObject(hypervideo.meta)) { add(hypervideo.meta.thumb); add(hypervideo.meta.posterFrame); }
                 (Array.isArray(hypervideo.clips) ? hypervideo.clips : []).forEach(function(clip) { if (isObject(clip)) { add(clip.src); } });
                 (Array.isArray(hypervideo.contents) ? hypervideo.contents : []).forEach(addItem);
             } else if (/^hypervideos\/.+\/annotations\/[^\/]+\.json$/.test(path) && !/\/_index\.json$/.test(path)) {
@@ -1820,6 +1821,77 @@
         });
 
         return paths.sort();
+
+    }
+
+    /**
+     * I list where a folder map uses a resource of its library, the rule a
+     * resource that is in use is not deleted by: items of the hypervideos and
+     * annotation files and clips that name its id (frametrail:resourceId,
+     * resourceId), and the overview map's background (in the hypervideos
+     * index, or still in config.json) and hypervideos' poster frames, which
+     * name its file (src). The server's fileDelete answers the same list.
+     *
+     *     [{ type, hypervideoId?, annotationfilesId? }]
+     *
+     * type is the item's frametrail:type, "annotationsfile", "clip",
+     * "overviewMap" or "posterFrame".
+     *
+     * @method resourceUses
+     * @param {Object} files  a folder map
+     * @param {String|Number} resourceID
+     * @param {Object} [resource]  the library entry (for its src)
+     * @return {Array}
+     */
+    function resourceUses(files, resourceID, resource) {
+
+        var id   = String(resourceID),
+            src  = (isObject(resource) && typeof resource.src === 'string' && resource.src !== '') ? resource.src : null,
+            uses = [];
+
+        function names(item) {
+            var body = isObject(item) ? (Array.isArray(item.body) ? item.body[0] : item.body) : null;
+            return isObject(body) && body['frametrail:resourceId'] != null && String(body['frametrail:resourceId']) === id;
+        }
+
+        function usesBackground(map) {
+            return src !== null && isObject(map) && map.background === src;
+        }
+
+        if (usesBackground((folderFile(files, 'hypervideos/_index.json') || {}).overviewMap)
+                || usesBackground((folderFile(files, 'config.json') || {}).overviewMap)) {
+            uses.push({ type: 'overviewMap' });
+        }
+
+        Object.keys(files).sort().forEach(function(path) {
+            var match = /^hypervideos\/(.+)\/hypervideo\.json$/.exec(path),
+                hypervideoId, content;
+            if (match) {
+                hypervideoId = match[1];
+                content      = folderFile(files, path);
+                if (!isObject(content)) { return; }
+                (Array.isArray(content.contents) ? content.contents : []).forEach(function(item) {
+                    if (names(item)) { uses.push({ type: item['frametrail:type'] || 'item', hypervideoId: hypervideoId }); }
+                });
+                (Array.isArray(content.clips) ? content.clips : []).forEach(function(clip) {
+                    if (isObject(clip) && clip.resourceId != null && String(clip.resourceId) === id) {
+                        uses.push({ type: 'clip', hypervideoId: hypervideoId });
+                    }
+                });
+                if (src !== null && isObject(content.meta) && content.meta.posterFrame === src) {
+                    uses.push({ type: 'posterFrame', hypervideoId: hypervideoId });
+                }
+                return;
+            }
+            match = /^hypervideos\/(.+)\/annotations\/([^\/]+)\.json$/.exec(path);
+            if (match && match[2] !== '_index') {
+                itemsOf(folderFile(files, path)).forEach(function(item) {
+                    if (names(item)) { uses.push({ type: 'annotationsfile', hypervideoId: match[1], annotationfilesId: match[2] }); }
+                });
+            }
+        });
+
+        return uses;
 
     }
 
@@ -1995,6 +2067,7 @@
         selectFolder:            selectFolder,
         withoutLibrary:          withoutLibrary,
         mediaPaths:              mediaPaths,
+        resourceUses:            resourceUses,
         localAuthors:            localAuthors
 
     };

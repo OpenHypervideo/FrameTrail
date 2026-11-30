@@ -549,8 +549,8 @@ All AJAX requests go through `src/_server/ajaxServer.php`. Before an action runs
 | `hypervideoChange` | Update hypervideo |
 | `hypervideoClone` | Duplicate hypervideo |
 | `hypervideoDelete` | Remove hypervideo |
-| `resourcesAdd` | Upload resource |
-| `resourcesDelete` | Remove resource |
+| `fileUpload` | Upload resource |
+| `fileDelete` | Remove resource; refused with code 5 (and the uses in `used`) while an item or clip names its id or the overview map's background or a poster frame is its file (`FrameTrailSerializer.resourceUses()`, which a local folder and a project file apply too) |
 | `configChange` | Update config (admin; refused with code 8 under `externalSettings`) |
 | `configVersions` | Read the compare-and-swap tokens for `config.json` and `custom.css` |
 | `globalCSSChange` | Update `custom.css` (admin; refused with code 8 under `externalSettings`) |

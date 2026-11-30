@@ -1446,6 +1446,7 @@ describe('FrameTrailSerializer: folders for export', () => {
 
     test('mediaPaths: the files in resources/ a folder refers to, not URLs, nothing outside', () => {
         const files = twoHypervideos();
+        files['hypervideos/2/hypervideo.json'].meta.posterFrame = 'poster.jpg';
         assert.deepStrictEqual(Serializer.mediaPaths(files), [
             '1_1790000000_fixture-lecture.mp4',
             '1_1790000000_thumb_fixture-lecture.png',
@@ -1457,16 +1458,48 @@ describe('FrameTrailSerializer: folders for export', () => {
             '1_1790000780_thumb_dna.png',
             '1_1790001000_thumb_unused.png',
             '1_1790001000_unused.png',
-            'map.svg'
+            'map.svg',
+            'poster.jpg'
         ]);
         // Only through the items: the library left out, the paths items carry are still there.
         delete files['resources/_index.json'];
         const hypervideo = files['hypervideos/1/hypervideo.json'];
         hypervideo.meta.thumb = '../outside.png';
         hypervideo.clips[0].src = '/absolute/video.mp4';
-        assert.deepStrictEqual(Serializer.mediaPaths(files).filter((file) => !/^1_/.test(file)), ['map.svg']);
+        assert.deepStrictEqual(Serializer.mediaPaths(files).filter((file) => !/^1_/.test(file)), ['map.svg', 'poster.jpg']);
         assert.ok(Serializer.mediaPaths(files).includes('1_1790000180_handout.pdf'), 'from the PDF overlay');
         assert.ok(!Serializer.mediaPaths(files).includes('1_1790001000_unused.png'));
+    });
+
+    test('resourceUses: items and clips by id, the map background and poster frames by file', () => {
+        const files     = twoHypervideos(),
+              resources = files['resources/_index.json'].resources,
+              uses      = (id) => Serializer.resourceUses(files, id, resources[id]);
+
+        // The video: the clip, an overlay and an annotation in each hypervideo.
+        assert.deepStrictEqual(uses('1').filter((use) => use.type === 'clip'), [
+            { type: 'clip', hypervideoId: '1' },
+            { type: 'clip', hypervideoId: '2' }
+        ]);
+        assert.ok(uses('1').some((use) => use.type === 'Overlay' && use.hypervideoId === '1'));
+        assert.ok(uses('1').some((use) => use.type === 'annotationsfile' && use.hypervideoId === '2' && use.annotationfilesId === '1'));
+        assert.deepStrictEqual(Serializer.resourceUses(files, 1, resources['1']), uses('1'), 'a number is the same id');
+        assert.deepStrictEqual(uses('20'), [], 'a resource nobody uses');
+
+        // The map background and poster frames name the file.
+        files['hypervideos/_index.json'].overviewMap.background = resources['20'].src;
+        assert.deepStrictEqual(uses('20'), [{ type: 'overviewMap' }]);
+        delete files['hypervideos/_index.json'].overviewMap;
+        files['config.json'].overviewMap = { background: resources['20'].src, markers: [] };
+        assert.deepStrictEqual(uses('20'), [{ type: 'overviewMap' }], 'the legacy map in config.json');
+        delete files['config.json'].overviewMap;
+        files['hypervideos/2/hypervideo.json'].meta.posterFrame = resources['20'].src;
+        assert.deepStrictEqual(uses('20'), [{ type: 'posterFrame', hypervideoId: '2' }]);
+        assert.deepStrictEqual(Serializer.resourceUses(files, '20'), [], 'without the entry its file is not known');
+
+        // Files as text, as a folder map may hold them.
+        files['hypervideos/2/hypervideo.json'] = JSON.stringify(files['hypervideos/2/hypervideo.json']);
+        assert.deepStrictEqual(uses('20'), [{ type: 'posterFrame', hypervideoId: '2' }]);
     });
 
     test('localAuthors: account annotations become their authors\' guest annotations', () => {

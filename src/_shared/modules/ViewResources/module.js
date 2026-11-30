@@ -118,20 +118,10 @@ FrameTrail.defineModule('ViewResources', function(FrameTrail){
     // Set initial active state for grid view button
     domElement.querySelector('.viewToggle[data-view="grid-medium"]').classList.add('active');
 
-    // Delegated click handler for per-resource edit buttons
-    ResourcesList.addEventListener('click', function(e) {
-        var editBtn = e.target.closest('.resourceEditButton');
-        if (!editBtn) { return; }
-        e.stopPropagation();
-        var resourceID = editBtn.getAttribute('data-resource-id');
-        var resourceData = FrameTrail.module('Database').resources[resourceID];
-        FrameTrail.module('ResourceManager').openEditDialog(
-            resourceID,
-            resourceData,
-            updateList,
-            function() { showStatusMessage(labels['ResourceEditSaveSuccess']); }
-        );
-    });
+    // The edit buttons of the resources are handled by ResourceManager.renderList.
+    var listOptions = {
+        onSaved: function() { showStatusMessage(labels['ResourceEditSaveSuccess']); }
+    };
 
 
 
@@ -188,14 +178,15 @@ FrameTrail.defineModule('ViewResources', function(FrameTrail){
 
         if (type === 'ALL') {
 
-            FrameTrail.module('ResourceManager').renderList(ResourcesList, false);
+            FrameTrail.module('ResourceManager').renderList(ResourcesList, false, null, null, null, listOptions);
 
         } else {
 
             FrameTrail.module('ResourceManager').renderList(ResourcesList, true,
                 'type',
                 'contains',
-                type
+                type,
+                listOptions
             );
 
         }

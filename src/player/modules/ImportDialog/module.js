@@ -716,6 +716,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         hypervideo.meta.creatorId   = String(user.userID);
         hypervideo.meta.lastchanged = Date.now();
         if (typeof hypervideo.meta.thumb === 'string') { hypervideo.meta.thumb = mapPath(ctx, hypervideo.meta.thumb); }
+        if (typeof hypervideo.meta.posterFrame === 'string') { hypervideo.meta.posterFrame = mapPath(ctx, hypervideo.meta.posterFrame); }
 
         (hypervideo.clips || []).forEach(function(clip) {
             if (!isObject(clip)) { return; }

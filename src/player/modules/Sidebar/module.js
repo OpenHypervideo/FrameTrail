@@ -304,15 +304,28 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
                         + '</div>';
         var newDialog = _ndw.firstElementChild;
 
+        // Store reference to the Add Hypervideo button for enabling/disabling
+        var addHypervideoButton = null;
+
+        // The list's edit buttons are handled by ResourceManager.renderList. A video
+        // chosen here and then deleted is no longer chosen.
+        var videoListOptions = {
+            onDeleted: function(resourceID) {
+                var chosen = newDialog.querySelector('input[name="resourcesID"]');
+                if (String(chosen.value) === String(resourceID)) {
+                    chosen.value = '';
+                    updateAddButtonState();
+                }
+            }
+        };
+
         // Render video resource list
         FrameTrail.module('ResourceManager').renderList(newDialog.querySelector('.videoResourceList'), true,
             'type',
             'contains',
-            ['video', 'youtube', 'vimeo']
+            ['video', 'youtube', 'vimeo'],
+            videoListOptions
         );
-
-        // Store reference to the Add Hypervideo button for enabling/disabling
-        var addHypervideoButton = null;
 
         // Validation function to check if form is valid
         function validateHypervideoForm() {
@@ -501,34 +514,16 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
             FrameTrail.module('ResourceManager').uploadResource(function(){
 
                 var videoResourceList = newDialog.querySelector('.videoResourceList');
-                videoResourceList.innerHTML = '';
 
                 FrameTrail.module('ResourceManager').renderList(videoResourceList, true,
                     'type',
                     'contains',
-                    ['video', 'youtube', 'vimeo']
+                    ['video', 'youtube', 'vimeo'],
+                    videoListOptions
                 );
 
             });
 
-        });
-
-        // Handle edit button clicks in videoResourceList
-        newDialog.querySelector('.videoResourceList').addEventListener('click', function(e) {
-            var editBtn = e.target.closest('.resourceEditButton');
-            if (!editBtn) { return; }
-            e.stopPropagation();
-            var resourceID = editBtn.getAttribute('data-resource-id');
-            var resourceData = FrameTrail.module('Database').resources[resourceID];
-            FrameTrail.module('ResourceManager').openEditDialog(resourceID, resourceData, function() {
-                var videoResourceList = newDialog.querySelector('.videoResourceList');
-                videoResourceList.innerHTML = '';
-                FrameTrail.module('ResourceManager').renderList(videoResourceList, true,
-                    'type',
-                    'contains',
-                    ['video', 'youtube', 'vimeo']
-                );
-            });
         });
 
 

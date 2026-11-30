@@ -295,7 +295,13 @@ FrameTrail.defineModule('OverviewMapSettingsDialog', function(FrameTrail){
 
         var backgroundList = dialogContent.querySelector('.overviewMapBackgroundList');
 
-        FrameTrail.module('ResourceManager').renderList(backgroundList, true, 'type', 'contains', ['image']);
+        // The edit buttons are handled by renderList. A background chosen here,
+        // not saved yet, and then deleted is no longer chosen.
+        FrameTrail.module('ResourceManager').renderList(backgroundList, true, 'type', 'contains', ['image'], {
+            onDeleted: function(resourceID, resourceData) {
+                if (selectedBackground && selectedBackground === resourceData.src) { selectedBackground = ''; }
+            }
+        });
 
         // The list renders asynchronously and fades in, so the current
         // selection can only be marked once the loading screen is gone. The

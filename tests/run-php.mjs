@@ -28,7 +28,8 @@
  *   asked to;
  * - empty maps are written as {}, never as PHP's []: setup's indexes, new
  *   resources, and every file the backend reads and writes back (resource and
- *   hypervideo index, annotation files, config);
+ *   hypervideo index, annotation files, config); fileDelete refuses a resource
+ *   that is the map background or a poster frame (5);
  * - annotationfileDelete: only the user's own file and its index entry,
  *   compare-and-swap on that entry (code 7), 5 when there is none.
  *
@@ -585,6 +586,29 @@ describe('server contract (src/_server/)', () => {
         ok(await a.post({ a: 'fileUpdate', resourcesID: clipID, name: 'Clip 2', licenseType: '', licenseAttribution: '' }), 'fileUpdate');
         ok(await a.post({ a: 'fileUploadThumb', resourcesID: clipID, thumb: 'data:image/png;base64,' + PIXEL_PNG }), 'fileUploadThumb');
         assert.deepStrictEqual(resources()[pixelID].attributes, {}, 'after fileUpdate and fileUploadThumb');
+
+        // Not deleted while in use by its file: the map background (in the index, or still in
+        // config.json) and a poster frame (FrameTrailSerializer.resourceUses is the same rule).
+        const pixelSrc     = resources()[pixelID].src,
+              indexBefore  = readJSON(indexFile),
+              configBefore = readJSON(configFile),
+              hvBefore     = readJSON(hypervideoFile(folder)),
+              usesOf = async (what) => {
+                  const answer = await a.post({ a: 'fileDelete', resourcesID: pixelID });
+                  assert.equal(String(answer.code), '5', what + ': ' + JSON.stringify(answer));
+                  return answer.used.map((use) => use.type + (use.hypervideoId ? ' ' + use.hypervideoId : ''));
+              };
+        writeJSON(indexFile, Object.assign({}, indexBefore, { overviewMap: { background: pixelSrc, markers: {} } }));
+        assert.deepStrictEqual(await usesOf('map background'), ['overviewMap']);
+        writeJSON(indexFile, indexBefore);
+        writeJSON(configFile, Object.assign({}, configBefore, { overviewMap: { background: pixelSrc, markers: [] } }));
+        assert.deepStrictEqual(await usesOf('map background in config.json'), ['overviewMap']);
+        writeJSON(configFile, configBefore);
+        writeJSON(hypervideoFile(folder), Object.assign({}, hvBefore, { meta: Object.assign({}, hvBefore.meta, { posterFrame: pixelSrc }) }));
+        assert.deepStrictEqual(await usesOf('poster frame'), ['posterFrame 1']);
+        writeJSON(hypervideoFile(folder), hvBefore);
+        assert.ok(fs.existsSync(path.join(folder.dir, 'resources', pixelSrc)), 'the file is kept');
+
         ok(await a.post({ a: 'fileDelete', resourcesID: pixelID }), 'fileDelete');
         assert.deepStrictEqual(resources()[clipID].attributes, {}, 'after fileDelete');
         ok(await a.post({ a: 'fileDelete', resourcesID: clipID }), 'fileDelete');

@@ -525,13 +525,38 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
             return formBuilder.timeStringToSeconds(EditHypervideoForm.querySelector('input[name="duration"]').value);
         }
 
+        // The lists' edit buttons are handled by ResourceManager.renderList. A video
+        // or poster chosen here, not saved yet, and then deleted is no longer chosen:
+        // the video goes back to the one the hypervideo has.
+        var videoListOptions = {
+            onDeleted: function(resourceID) {
+                var chosen = EditHypervideoForm.querySelector('input[name="newResourceId"]');
+                if (String(chosen.value) !== String(resourceID)) { return; }
+                var original = originalResourceId ? database.resources[originalResourceId] : null;
+                chosen.value = originalResourceId || '';
+                EditHypervideoForm.querySelector('input[name="newResourceSrc"]').value = original ? original.src : '';
+                EditHypervideoForm.querySelector('input[name="newResourceDuration"]').value = original ? (original.duration || 0) : 0;
+                if (originalResourceId) {
+                    var originalThumb = EditHypervideoForm.querySelector('.videoResourceList .resourceThumb[data-resourceID="' + CSS.escape(String(originalResourceId)) + '"]');
+                    if (originalThumb) { originalThumb.classList.add('selected'); }
+                }
+            }
+        };
+
+        var posterListOptions = {
+            onDeleted: function(resourceID, resourceData) {
+                var posterInput = EditHypervideoForm.querySelector('input[name="posterFrame"]');
+                if (posterInput.value && posterInput.value === resourceData.src) { posterInput.value = ''; }
+            }
+        };
+
         // Video Source Tabs Initialization
         (function() {
             var tabs = EditHypervideoForm.querySelector('.videoSourceTabs');
             var videoList = EditHypervideoForm.querySelector('.videoResourceList');
-            
+
             // Render video resources list
-            FrameTrail.module('ResourceManager').renderList(videoList, true, 'type', 'contains', ['video', 'youtube', 'vimeo']);
+            FrameTrail.module('ResourceManager').renderList(videoList, true, 'type', 'contains', ['video', 'youtube', 'vimeo'], videoListOptions);
             
             // Pre-select current video resource after list is loaded (watch for loading screen removal)
             if (originalResourceId) {
@@ -558,7 +583,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
         (function() {
             var posterList = EditHypervideoForm.querySelector('.posterFrameList');
 
-            FrameTrail.module('ResourceManager').renderList(posterList, true, 'type', 'contains', ['image']);
+            FrameTrail.module('ResourceManager').renderList(posterList, true, 'type', 'contains', ['image'], posterListOptions);
 
             if (hypervideo.posterFrame) {
                 var checkPosterLoaded = setInterval(function() {
@@ -693,22 +718,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
         EditHypervideoForm.querySelector('.uploadNewVideoResource').addEventListener('click', function() {
             FrameTrail.module('ResourceManager').uploadResource(function() {
                 var videoList = EditHypervideoForm.querySelector('.videoResourceList');
-                videoList.innerHTML = '';
-                FrameTrail.module('ResourceManager').renderList(videoList, true, 'type', 'contains', ['video', 'youtube', 'vimeo']);
-            });
-        });
-
-        // Handle edit button clicks in videoResourceList
-        EditHypervideoForm.querySelector('.videoResourceList').addEventListener('click', function(e) {
-            var editBtn = e.target.closest('.resourceEditButton');
-            if (!editBtn) { return; }
-            e.stopPropagation();
-            var resourceID = editBtn.getAttribute('data-resource-id');
-            var resourceData = FrameTrail.module('Database').resources[resourceID];
-            FrameTrail.module('ResourceManager').openEditDialog(resourceID, resourceData, function() {
-                var videoList = EditHypervideoForm.querySelector('.videoResourceList');
-                videoList.innerHTML = '';
-                FrameTrail.module('ResourceManager').renderList(videoList, true, 'type', 'contains', ['video', 'youtube', 'vimeo']);
+                FrameTrail.module('ResourceManager').renderList(videoList, true, 'type', 'contains', ['video', 'youtube', 'vimeo'], videoListOptions);
             });
         });
 

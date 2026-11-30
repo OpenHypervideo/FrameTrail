@@ -896,7 +896,8 @@ function fileUploadThumb($resourcesID,$thumb) {
  * 2       =   failed. Could not find resources database (json)
  * 3       =   failed. resourcesID was not found. Missing or wrong ID
  * 4       =   failed. Not permitted. It's not your resource and you're not an admin!
- * 5       =   failed. Resource is in use. Check out $return["used"] for details
+ * 5       =   failed. Resource is in use. Check out $return["used"] for details: one entry per use,
+ *             type an item's frametrail:type, "annotationsfile", "clip", "posterFrame" or "overviewMap"
  */
 function fileDelete($resourcesID) {
     global $conf;
@@ -927,6 +928,9 @@ function fileDelete($resourcesID) {
     }
 
 
+    // In use: items and clips that name its id, the map background and poster
+    // frames that name its file (FrameTrailSerializer.resourceUses is the same rule).
+    $resourceSrc = (isset($resource->src) && is_string($resource->src) && $resource->src !== "") ? $resource->src : null;
     $json = file_get_contents($conf["dir"]["data"]."/hypervideos/_index.json");
     $hv = json_decode($json,true);
     $usedcnt = 0;
@@ -977,10 +981,27 @@ function fileDelete($resourcesID) {
                 array_push($used, $tmp);
             }
         }
-        
-        
+
+        // A poster frame names the resource's file, not its id.
+        if ($resourceSrc !== null && isset($hvIndex["meta"]["posterFrame"]) && $hvIndex["meta"]["posterFrame"] === $resourceSrc) {
+            $usedcnt++;
+            array_push($used, array("hypervideoId" => $hvk, "type" => "posterFrame"));
+        }
+
     }
-    
+
+    // The overview map's background names the resource's file too: in the
+    // hypervideos index, or still in config.json where older versions kept it.
+    if ($resourceSrc !== null) {
+        $configJson = @file_get_contents($conf["dir"]["data"]."/config.json");
+        $configData = $configJson ? json_decode($configJson, true) : null;
+        if ((isset($hv["overviewMap"]["background"]) && $hv["overviewMap"]["background"] === $resourceSrc)
+                || (isset($configData["overviewMap"]["background"]) && $configData["overviewMap"]["background"] === $resourceSrc)) {
+            $usedcnt++;
+            array_push($used, array("type" => "overviewMap"));
+        }
+    }
+
     
     if ($usedcnt > 0) {
         $return["status"] = "fail";

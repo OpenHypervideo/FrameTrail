@@ -1943,7 +1943,56 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
 
     /**
-     * I delete a resource from the server.
+     * I read, through a local adapter (a folder, a project file), the stored files a resource can be used
+     * in: config.json, the indexes, every hypervideo.json and the annotation files their indexes list. A
+     * file that is missing or cannot be read is left out.
+     *
+     * @method storedFolder
+     * @param {StorageAdapter} adapter
+     * @return {Promise} a folder map, { path: content }
+     * @private
+     */
+    function storedFolder(adapter) {
+
+        var Serializer = window.FrameTrailSerializer,
+            files      = {};
+
+        function read(path) {
+            return adapter.readJSON(path).then(function(content) {
+                if (content !== undefined && content !== null) { files[path] = content; }
+                return content;
+            }, function() { return null; });
+        }
+
+        return Promise.all([
+            read('config.json'),
+            read('resources/_index.json'),
+            read('hypervideos/_index.json')
+        ]).then(function(results) {
+            var index = results[2],
+                dirs  = (index && typeof index.hypervideos === 'object' && index.hypervideos) ? index.hypervideos : {};
+            return Promise.all(Object.keys(dirs).map(function(hypervideoID) {
+                var dir = 'hypervideos/' + String(dirs[hypervideoID] || hypervideoID).replace(/^\.\//, '') + '/';
+                return Promise.all([
+                    read(dir + 'hypervideo.json'),
+                    read(dir + 'annotations/_index.json').then(function(annotationIndex) {
+                        var entries = annotationIndex ? Serializer.parseAnnotationIndex(annotationIndex).annotationfiles : {};
+                        return Promise.all(Object.keys(entries).map(function(fileID) {
+                            return read(dir + 'annotations/' + fileID + '.json');
+                        }));
+                    })
+                ]);
+            }));
+        }).then(function() {
+            return files;
+        });
+
+    }
+
+
+    /**
+     * I delete a resource: from the server, or from a local folder or project file. A resource in use
+     * (FrameTrailSerializer.resourceUses) is not deleted: cancelCallback gets code 5 and the uses.
      *
      * @method deleteResource
      * @param {String} resourceID
@@ -1955,34 +2004,45 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
         if (FrameTrail.module('StorageManager').isLocal()) {
             var adapter = FrameTrail.module('StorageManager').getAdapter(),
                 // A project file's media files are not its own to delete.
-                ownsFiles = FrameTrail.getState('storageMode') === 'local';
-            // Out of the index in one step (updateJSON: another tab's change of
-            // it meanwhile is kept), then its files.
-            var res = null;
-            adapter.updateJSON('resources/_index.json', function(indexData) {
-                indexData = indexData || { 'resources-increment': 0, 'resources': {} };
-                res = (indexData.resources || {})[resourceID] || null;
-                if (res) { delete indexData.resources[resourceID]; }
-                return indexData;
-            }).then(function() {
-                if (!res) {
-                    cancelCallback({ code: 3, string: 'Resource not found' });
+                ownsFiles = FrameTrail.getState('storageMode') === 'local',
+                res = null;
+            // A resource in use is not deleted: the server's rule (FrameTrailSerializer.resourceUses),
+            // on the files as stored.
+            storedFolder(adapter).then(function(files) {
+                var stored   = ((files['resources/_index.json'] || {}).resources || {})[resourceID],
+                    resource = stored || FrameTrail.module('Database').resources[resourceID],
+                    used     = window.FrameTrailSerializer.resourceUses(files, resourceID, resource);
+                if (used.length) {
+                    cancelCallback({ code: 5, string: 'Resource is used', usedCount: used.length, used: used });
                     return;
                 }
-                var deleteTasks = [];
+                // Out of the index in one step (updateJSON: another tab's change of
+                // it meanwhile is kept), then its files.
+                return adapter.updateJSON('resources/_index.json', function(indexData) {
+                    indexData = indexData || { 'resources-increment': 0, 'resources': {} };
+                    res = (indexData.resources || {})[resourceID] || null;
+                    if (res) { delete indexData.resources[resourceID]; }
+                    return indexData;
+                }).then(function() {
+                    if (!res) {
+                        cancelCallback({ code: 3, string: 'Resource not found' });
+                        return;
+                    }
+                    var deleteTasks = [];
 
-                // Delete the source file if it's a local file (not an external URL)
-                if (ownsFiles && res.src && !/^(https?:|\/\/|file:|blob:)/.test(res.src)) {
-                    deleteTasks.push(adapter.deleteFile('resources/' + res.src).catch(function() {}));
-                }
-                // Delete the thumbnail file if it's a local file
-                if (ownsFiles && res.thumb && !/^(https?:|\/\/|file:|blob:)/.test(res.thumb)) {
-                    deleteTasks.push(adapter.deleteFile('resources/' + res.thumb).catch(function() {}));
-                }
+                    // Delete the source file if it's a local file (not an external URL)
+                    if (ownsFiles && res.src && !/^(https?:|\/\/|file:|blob:)/.test(res.src)) {
+                        deleteTasks.push(adapter.deleteFile('resources/' + res.src).catch(function() {}));
+                    }
+                    // Delete the thumbnail file if it's a local file
+                    if (ownsFiles && res.thumb && !/^(https?:|\/\/|file:|blob:)/.test(res.thumb)) {
+                        deleteTasks.push(adapter.deleteFile('resources/' + res.thumb).catch(function() {}));
+                    }
 
-                return Promise.all(deleteTasks).then(function() {
-                    delete FrameTrail.module('Database').resources[resourceID];
-                    successCallback();
+                    return Promise.all(deleteTasks).then(function() {
+                        delete FrameTrail.module('Database').resources[resourceID];
+                        successCallback();
+                    });
                 });
             }).catch(function(err) {
                 cancelCallback({ code: 1, string: err.message });
@@ -2023,14 +2083,28 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
      *
      * If filter is true, then the method will ask the server only for a list of resources which meet the key-condition-value requirements (e.g. "type" "==" "video"). See also server docs!
      *
+     * The edit buttons of the thumbnails (addEditButtonIfAllowed) are handled here: they open the edit
+     * dialog, and the list is rendered again after a save or a delete. options.onSaved is called after a
+     * save, options.onDeleted(resourceID, resourceData) after a delete and before the list is rendered
+     * again, so that a choice made in a dialog and not saved yet can be dropped. Thumbnails marked as
+     * selected stay so when the list is rendered again.
+     *
      * @method renderList
      * @param {HTMLElement} targetElement
      * @param {Boolean} filter
      * @param {String} key
      * @param {String} condition
      * @param {String} value
+     * @param {Object} [options]  { onSaved, onDeleted }
      */
-    function renderList(targetElement, filter, key, condition, value) {
+    function renderList(targetElement, filter, key, condition, value, options) {
+
+        var keepSelected = Array.prototype.map.call(targetElement.querySelectorAll('.resourceThumb.selected'), function(thumb) {
+            return String(thumb.dataset.resourceid);
+        });
+
+        targetElement._ftResourceList = { filter: filter, key: key, condition: condition, value: value, options: options || {} };
+        handleEditButtons(targetElement);
 
         targetElement.innerHTML = '';
         targetElement.insertAdjacentHTML('beforeend', '<div class="loadingScreen"><div class="workingSpinner dark"></div></div>');
@@ -2038,16 +2112,56 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
         if (filter) {
 
-            getFilteredList(targetElement, key, condition, value)
+            getFilteredList(targetElement, key, condition, value, keepSelected)
 
         } else {
 
-            getCompleteList(targetElement)
+            getCompleteList(targetElement, keepSelected)
 
         }
 
 
     };
+
+
+    /**
+     * I open the edit dialog for the edit buttons in a list renderList made, once per list element. The list
+     * is rendered again as it was last asked for (targetElement._ftResourceList).
+     *
+     * @method handleEditButtons
+     * @param {HTMLElement} targetElement
+     * @private
+     */
+    function handleEditButtons(targetElement) {
+
+        if (targetElement._ftEditButtons) { return; }
+        targetElement._ftEditButtons = true;
+
+        targetElement.addEventListener('click', function(e) {
+            var editBtn = e.target.closest('.resourceEditButton');
+            if (!editBtn || !targetElement.contains(editBtn)) { return; }
+            // Not the list's own click: a thumbnail is not selected by its edit button.
+            e.stopPropagation();
+
+            var resourceID   = editBtn.getAttribute('data-resource-id'),
+                resourceData = FrameTrail.module('Database').resources[resourceID];
+            if (!resourceData) { return; }
+
+            openEditDialog(resourceID, resourceData, function() {
+                var list = targetElement._ftResourceList;
+                // Before the list is rendered again: the caller may mark another thumbnail
+                // as selected in the list as it is, and the new list keeps the mark.
+                if (!FrameTrail.module('Database').resources[resourceID] && typeof list.options.onDeleted === 'function') {
+                    list.options.onDeleted(resourceID, resourceData);
+                }
+                renderList(targetElement, list.filter, list.key, list.condition, list.value, list.options);
+            }, function() {
+                var list = targetElement._ftResourceList;
+                if (typeof list.options.onSaved === 'function') { list.options.onSaved(resourceID); }
+            });
+        });
+
+    }
 
 
 
@@ -2092,7 +2206,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
     }
 
 
-    function renderResult(targetElement, array) {
+    function renderResult(targetElement, array, keepSelected) {
 
         for (var id in array) {
 
@@ -2106,6 +2220,10 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                 resourceTypeName,
                 array[id]
             ).renderThumb(id);
+
+            if (keepSelected && keepSelected.indexOf(String(id)) !== -1) {
+                resourceThumb.classList.add('selected');
+            }
 
             //add thumb to target element
             targetElement.append(resourceThumb);
@@ -2128,7 +2246,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
      * @param {HTMLElement} targetElement
      * @private
      */
-    function getCompleteList(targetElement) {
+    function getCompleteList(targetElement, keepSelected) {
 
         var database = FrameTrail.module('Database');
 
@@ -2136,7 +2254,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
             function(){
 
-                renderResult(targetElement, database.resources);
+                renderResult(targetElement, database.resources, keepSelected);
 
                 var _ls = targetElement.querySelector('.loadingScreen');
                 if (_ls) { _ls.style.transition = 'opacity 0.6s'; _ls.style.opacity = '0'; setTimeout(function() { if (_ls.parentNode) { _ls.parentNode.removeChild(_ls); } }, 600); }
@@ -2171,7 +2289,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
      * @param {Array} values
      * @private
      */
-    function getFilteredList(targetElement, key, condition, values) {
+    function getFilteredList(targetElement, key, condition, values, keepSelected) {
 
         // Only a server answers fileGetByFilter: in every other mode (a folder, a project file, a static page, in
         // memory) the list is filtered here. A static page has no server URL, so asking one posted to "null".
@@ -2190,7 +2308,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                 else if (condition === '>=') match = (v[key] >= values[0]);
                 if (match) result[k] = v;
             }
-            renderResult(targetElement, result);
+            renderResult(targetElement, result, keepSelected);
             var _ls2 = targetElement.querySelector('.loadingScreen');
             if (_ls2) { _ls2.style.transition = 'opacity 0.6s'; _ls2.style.opacity = '0'; setTimeout(function() { if (_ls2.parentNode) { _ls2.parentNode.removeChild(_ls2); } }, 600); }
             return;
@@ -2212,7 +2330,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
         .then(function(data) {
 
             if (data.code === 0) {
-                renderResult(targetElement, data.result);
+                renderResult(targetElement, data.result, keepSelected);
             }
 
             var _ls3 = targetElement.querySelector('.loadingScreen');
