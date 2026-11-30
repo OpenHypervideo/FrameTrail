@@ -327,9 +327,53 @@
     top: -35px;
 }
 
-.shareDialog input[type="text"], .shareDialog textarea {
+/* Share / Embed (ViewVideo.openShareDialog): "Start at", then each field with its Copy button beside it */
+.shareDialog .shareStartRow {
+    display: flex;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.shareDialog .shareStartRow .switch {
+    margin-top: 0 !important;
+}
+
+.shareDialog .shareStartTime {
+    margin: 0 0 0 10px;
+}
+
+/* A time in the video, not of the day: no clock picker (Chrome draws its icon dark on a dark theme, too) */
+.shareDialog .shareStartTime::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+.shareDialog .shareField {
+    display: flex;
+    gap: 8px;
+    margin: 4px 0 20px;
+}
+
+.shareDialog .shareField:last-child {
+    margin-bottom: 0;
+}
+
+.shareDialog .shareField :is(input, textarea) {
     box-sizing: border-box;
-    display: block;
-    width: 100%;
-    margin-bottom: 20px;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.shareDialog .shareField textarea {
+    height: 100px;
+    resize: vertical;
+}
+
+.shareDialog .shareField button {
+    flex: none;
+    margin: 0;
+}
+
+.shareDialog .shareField textarea + button {
+    align-self: flex-start;
 }

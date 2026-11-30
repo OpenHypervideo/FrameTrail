@@ -316,40 +316,102 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
     SharingWidget.addEventListener('click', function() {
         if (window.FrameTrail.instances.length > 1) { return; }
+        openShareDialog();
+    });
 
-        var RouteNavigation = FrameTrail.module('RouteNavigation'),
-            baseUrl = window.location.href.split('?')[0].split('#'),
-            url = baseUrl[0] + '#',
-            secUrl = window.location.protocol + '//' + window.location.host + window.location.pathname,
-            iframeUrl = secUrl + '#';
+    /**
+     * I open Share / Embed: the link to the open hypervideo and the code that embeds it, both starting at a time
+     * when "Start at" is on. The time is filled in with the playhead's, as the viewer sees it (from the clip's
+     * start); the address takes it in absolute seconds (#t=, what RouteNavigation seeks to).
+     *
+     * @method openShareDialog
+     * @private
+     */
+    function openShareDialog() {
 
-        if ( FrameTrail.getState('viewMode') == 'video' && RouteNavigation.hypervideoID ) {
-            url += 'hypervideo='+ RouteNavigation.hypervideoID;
-            iframeUrl += 'hypervideo='+ RouteNavigation.hypervideoID;
-        }
-
-        var hypervideoTitle = (FrameTrail.getState('viewMode') == 'video' && RouteNavigation.hypervideoID)
-            ? FrameTrail.module('HypervideoModel').hypervideoName
-            : '';
-
-        // The embed code is HTML shown as text: its attributes are escaped for the code, the code for the textarea.
-        var embedCode = '<iframe width="800" height="600" src="'+ FrameTrailMarkup.escapeAttribute(iframeUrl) +'" title="'+ FrameTrailMarkup.escapeAttribute(hypervideoTitle) +'" frameborder="0" allow="fullscreen" allowfullscreen></iframe>';
+        var RouteNavigation    = FrameTrail.module('RouteNavigation'),
+            HypervideoModel    = FrameTrail.module('HypervideoModel'),
+            FormBuilder        = FrameTrail.module('HypervideoFormBuilder'),
+            hypervideoID       = (FrameTrail.getState('viewMode') == 'video') ? RouteNavigation.hypervideoID : null,
+            pageURL            = window.location.href.split('#')[0].split('?')[0],
+            offsetIn           = HypervideoModel.offsetIn || 0,
+            duration           = HypervideoModel.duration || 0,
+            playhead           = Math.floor(FrameTrail.module('HypervideoController').currentTime - offsetIn) || 0,
+            lastSecond         = Math.floor(duration),
+            startTime          = Math.max(0, lastSecond ? Math.min(playhead, lastSecond) : playhead),
+            title              = (hypervideoID && HypervideoModel.hypervideoName) || document.title || 'FrameTrail';
 
         var _sdWrapper = document.createElement('div');
         _sdWrapper.innerHTML = '<div class="shareDialog">'
+                        + '    <div class="checkboxRow shareStartRow">'
+                        + '        <label class="switch"><input type="checkbox" id="shareStartAt"><span class="slider round"></span></label>'
+                        + '        <label for="shareStartAt">'+ labels['ShareStartAt'] +'</label>'
+                        + '        <input type="time" class="shareStartTime" step="1" min="00:00:00"'+ (lastSecond ? ' max="'+ FormBuilder.secondsToTimeString(lastSecond) +'"' : '') +' aria-label="'+ labels['ShareStartAt'] +'"/>'
+                        + '    </div>'
                         + '    <label for="shareLink">'+ labels['ShareLink'] +'</label>'
-                        + '    <input type="text" id="shareLink" value="'+ FrameTrailMarkup.escapeAttribute(url) +'" readonly/>'
+                        + '    <div class="shareField">'
+                        + '        <input type="text" id="shareLink" readonly/>'
+                        + '        <button type="button" class="shareCopyButton">'+ labels['GenericCopy'] +'</button>'
+                        + '    </div>'
                         + '    <label for="shareEmbedCode">'+ labels['ShareEmbedCode'] +'</label>'
-                        + '    <textarea id="shareEmbedCode" class="m-0" style="height: 100px;" readonly>'+ FrameTrailMarkup.escapeText(embedCode) +'</textarea>'
+                        + '    <div class="shareField">'
+                        + '        <textarea id="shareEmbedCode" readonly></textarea>'
+                        + '        <button type="button" class="shareCopyButton">'+ labels['GenericCopy'] +'</button>'
+                        + '    </div>'
                         + '</div>';
-        var shareDialog = _sdWrapper.firstElementChild;
+        var shareDialog = _sdWrapper.firstElementChild,
+            startSwitch = shareDialog.querySelector('#shareStartAt'),
+            timeField   = shareDialog.querySelector('.shareStartTime'),
+            linkField   = shareDialog.querySelector('#shareLink'),
+            embedField  = shareDialog.querySelector('#shareEmbedCode'),
+            copyButtons = shareDialog.querySelectorAll('.shareCopyButton');
 
-        shareDialog.querySelectorAll('input[type="text"], textarea').forEach(function(el) {
-            el.addEventListener('click', function() {
+        timeField.value = FormBuilder.secondsToTimeString(startTime);
+
+        function update() {
+            var hash = hypervideoID ? 'hypervideo=' + hypervideoID : '';
+            if (hypervideoID && startSwitch.checked && startTime > 0) {
+                hash += '&t=' + parseFloat((offsetIn + startTime).toFixed(3));
+            }
+            var url = pageURL + '#' + hash;
+            linkField.value = url;
+            // The embed code is HTML shown as text (its attributes escaped for the code). The size attributes are
+            // for hosts that strip the style; the style makes it as wide as its column. allow: FrameTrail's own
+            // fullscreen and copy buttons, and what the videos and embeds it plays in frames of their own need
+            // (a permission a frame does not have, a frame inside it cannot have either).
+            embedField.value = '<iframe src="'+ FrameTrailMarkup.escapeAttribute(url) +'"'
+                + ' title="'+ FrameTrailMarkup.escapeAttribute(title) +'"'
+                + ' width="800" height="600" style="width: 100%; height: auto; aspect-ratio: 4 / 3; border: 0;"'
+                + ' allow="autoplay; fullscreen; encrypted-media; clipboard-write" allowfullscreen loading="lazy"></iframe>';
+            copyButtons.forEach(function(button) { button.textContent = labels['GenericCopy']; });
+        }
+
+        // The time input of an empty video's duration (HH:MM:SS). A changed time counts at once and switches
+        // "Start at" on; one past the end is the end, and a field left incomplete gets the last time back.
+        timeField.addEventListener('input', function() {
+            if (!timeField.value) { return; }
+            var seconds = FormBuilder.timeStringToSeconds(timeField.value);
+            startTime = lastSecond ? Math.min(seconds, lastSecond) : seconds;
+            startSwitch.checked = true;
+            update();
+        });
+        timeField.addEventListener('change', function() {
+            timeField.value = FormBuilder.secondsToTimeString(startTime);
+        });
+        startSwitch.addEventListener('change', update);
+
+        [linkField, embedField].forEach(function(field, i) {
+            field.addEventListener('click', function() {
                 this.focus();
                 this.select();
             });
+            copyButtons[i].addEventListener('click', function() {
+                var button = this;
+                copyShareText(field, function() { button.textContent = labels['GenericCopied']; });
+            });
         });
+
+        update();
 
         var shareDialogCtrl = Dialog({
             title:     labels['GenericShareEmbed'],
@@ -365,7 +427,28 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                 shareDialogCtrl.destroy();
             }
         });
-    });
+
+    }
+
+    /**
+     * I copy a field's text to the clipboard (in a secure context through the Clipboard API, else as the selection).
+     *
+     * @method copyShareText
+     * @param {HTMLInputElement|HTMLTextAreaElement} field
+     * @param {Function} done
+     * @private
+     */
+    function copyShareText(field, done) {
+        field.focus();
+        field.select();
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(field.value).then(done, function() {
+                if (document.execCommand('copy')) { done(); }
+            });
+        } else if (document.execCommand('copy')) {
+            done();
+        }
+    }
 
     PairingButton.addEventListener('click', function() {
         FrameTrail.module('PairingDialog').open(PairingButton);

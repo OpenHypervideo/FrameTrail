@@ -133,13 +133,13 @@
 }
 
 /* Quiet fields: the dialog's own colours, a thin line around them */
-.ft-dialog.playerDialog :is(input[type="text"], textarea) {
+.ft-dialog.playerDialog :is(input[type="text"], input[type="time"], textarea) {
     background: transparent;
     color: var(--text-color);
     border-color: color-mix(in srgb, var(--text-color) 30%, transparent);
 }
 
-.ft-dialog.playerDialog :is(input[type="text"], textarea):focus {
+.ft-dialog.playerDialog :is(input[type="text"], input[type="time"], textarea):focus {
     border-color: var(--accent-color);
 }
 
