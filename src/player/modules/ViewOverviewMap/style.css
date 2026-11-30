@@ -194,8 +194,8 @@
     margin-top: 6px;
     padding: 2px 8px;
     border-radius: 4px;
-    background: var(--primary-fg-color);
-    color: var(--primary-bg-color);
+    background: var(--primary-bg-color);
+    color: var(--primary-fg-color);
     font-size: 12px;
     white-space: nowrap;
     max-width: 160px;
@@ -203,7 +203,7 @@
     text-overflow: ellipsis;
     pointer-events: none;
     transition: opacity 200ms linear;
-    box-shadow: 0 0 2px 0px var(--primary-bg-color);
+    box-shadow: 0 0 2px 0px var(--primary-fg-color);
 }
 
 /* A label on the pin being placed only hides what is being placed. */
