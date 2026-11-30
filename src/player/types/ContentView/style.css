@@ -10,7 +10,7 @@
     opacity: .7;
     background: var(--primary-bg-color);
     box-sizing: border-box;
-    border: 2px solid var(--primary-bg-color);
+    border: 2px solid var(--frame-color, var(--primary-bg-color));
 }
 
 .layoutAreaDetails .collectionElement {
@@ -929,7 +929,7 @@
 }
 
 .contentViewEditingUI .contentViewData > div[data-value="large"] {
-    width: 200px;
+    width: 196px;
 }
 
 .contentViewEditingUI .contentViewData > div[data-value="large"] .contentViewOptionThumb {

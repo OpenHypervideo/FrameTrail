@@ -746,7 +746,7 @@ input:checked + .slider:before {
     gap: 3px;
     padding: 3px;
     background: var(--primary-bg-color);
-    border: 1px solid var(--primary-bg-color);
+    border: 1px solid var(--frame-color, var(--primary-bg-color));
     opacity: .7;
 }
 

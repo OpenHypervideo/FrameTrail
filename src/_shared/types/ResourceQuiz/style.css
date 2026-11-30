@@ -15,7 +15,7 @@
     background: var(--primary-bg-color);
     font-size: 24px;
     color: var(--primary-fg-color);
-    border-radius: 4px;
+    border-radius: var(--panel-radius, 4px);
 }
 
 .resourceDetail[data-type="quiz"] .resourceQuizAnswersContainer {
@@ -31,7 +31,7 @@
     margin-top: 10px;
     color: var(--primary-fg-color);
     background-color: var(--secondary-bg-color);
-    border: 2px solid transparent;
+    border: 2px solid var(--frame-color, transparent);
 }
 
 .resourceDetail[data-type="quiz"] .resourceQuizAnswersContainer button:hover:not(:disabled) {

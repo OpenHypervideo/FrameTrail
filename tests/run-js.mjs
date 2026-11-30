@@ -3154,12 +3154,24 @@ describe('themes', () => {
 
     const colours = (body) => { const found = {}; body.replace(/--([a-z-]+)\s*:\s*(rgba?\([^)]+\))\s*;/g, (all, name, value) => { if (!(name in found)) { found[name] = value; } return all; }); return found; };
     const base    = colours(css.slice(0, css.indexOf('}'))),
-          themes  = {}, lists = [];
+          themes  = {}, lists = [], bodies = {};
     css.replace(/\.frametrail-body\[data-frametrail-theme="([a-z]+)"\] :is\(([^{]*?)\),\s*\.themeItem\[data-theme="\1"\]\s*\{([^}]*)\}/g, (all, name, list, body) => {
         themes[name] = Object.assign({}, base, colours(body), { own: colours(body) });
         lists.push(list.replace(/\s+/g, ' ').trim());
+        bodies[name] = body;
         return all;
     });
+
+    // The style properties a theme may set besides its colours (variables.css, "Style properties")
+    const STYLE = ['label-font', 'label-transform', 'label-letter-spacing', 'glow', 'icon-glow', 'frame-color', 'panel-radius'];
+    const declared = (body) => [...body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/--([a-z-]+)\s*:/g)].map((m) => m[1]);
+    const styleSheets = (function list(dir) {
+        return fs.readdirSync(dir).sort().flatMap((name) => {
+            const file = path.join(dir, name);
+            if (fs.statSync(file).isDirectory()) { return name.startsWith('_data') ? [] : list(file); }
+            return name.endsWith('.css') ? [file] : [];
+        });
+    })(path.join(ROOT, 'src'));
     const names = Object.keys(themes);
 
     test('every theme is read, and every theme has a tile in the settings and in the setup wizard (and the other way round)', () => {
@@ -3190,6 +3202,31 @@ describe('themes', () => {
               low    = names.filter((name) => themes[name].own['text-color'] && contrast(parse(themes[name]['text-color']), parse(themes[name]['primary-bg-color'])) < 7),
               strong = names.filter((name) => themes[name].own['text-color'] && oklch(parse(themes[name]['text-color'])).c > 0.05);
         assert.deepStrictEqual({ none, low, strong }, { none: [], low: [], strong: [] });
+    });
+
+    test('a theme sets only properties FrameTrail reads: its colours, the defaults it may change, and the style properties', () => {
+        const known   = new Set(declared(css.slice(0, css.indexOf('}'))).concat(STYLE)),
+              unknown = names.flatMap((name) => declared(bodies[name]).filter((property) => !known.has(property)).map((property) => name + ': --' + property));
+        assert.deepStrictEqual(unknown, []);
+    });
+
+    test('a theme that sets no style property looks as before: none is declared for every theme, and where one is read without a fallback, no other rule is outweighed', () => {
+        const baseBlock = declared(css.slice(0, css.indexOf('}')));
+        assert.deepStrictEqual(baseBlock.filter((property) => STYLE.includes(property)), [], 'the base block declares no style property');
+        // Read without a fallback, an unset property makes the declaration act as `unset`. That is today's look only
+        // where nothing else would decide, so such a declaration stands in a rule of no specificity (:where()).
+        const pattern = new RegExp('var\\(\\s*--(' + STYLE.join('|') + ')\\s*\\)', 'g'), wrong = [];
+        let uses = 0;
+        styleSheets.forEach((file) => {
+            const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            for (const m of text.matchAll(pattern)) {
+                uses++;
+                const open = text.lastIndexOf('{', m.index), selector = text.slice(text.lastIndexOf('}', open) + 1, open).trim();
+                if (!selector.startsWith(':where(')) { wrong.push(path.relative(ROOT, file) + ': ' + m[0] + ' in ' + selector.replace(/\s+/g, ' ')); }
+            }
+        });
+        assert.ok(uses > 0, 'the style properties are read');
+        assert.deepStrictEqual(wrong, []);
     });
 
     test('grounds are calm: little chroma, and dark or light enough for text', () => {

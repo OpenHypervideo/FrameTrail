@@ -692,7 +692,7 @@
     background-color: #000;
     background-repeat: no-repeat;
     border: 2px solid var(--primary-bg-color);
-    border-radius: 3px;
+    border-radius: var(--panel-radius, 3px);
     box-shadow: 0 0 3px 1px rgba(0, 0, 0, 0.7);
     pointer-events: none;
     z-index: 100001;

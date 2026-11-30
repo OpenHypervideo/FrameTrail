@@ -439,6 +439,33 @@ body > .contentViewPreview,
     --semi-transparent-fg-highlight-color: rgba(0, 255, 180, .4);
 }
 
+/* ── Starship: near-black blue with cyan, a control room. It also sets style properties (see "Style properties" at the end of this file): labels in capitals, a glow on what is active, thin frames, square corners ── */
+.frametrail-body[data-frametrail-theme="starship"] :is(
+    .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
+    .mainContainer[data-edit-mode] .hypervideoContainer,
+    .loadingScreen,
+    .userLoginOverlay,
+    .signInWall,
+    .titlebar:not(.editActive),
+    .sidePanel:not(.editActive),
+    .layoutEditor
+),
+.themeItem[data-theme="starship"] {
+    --primary-bg-color: rgba(7, 16, 28, 1);
+    --secondary-bg-color: rgba(16, 38, 60, .6);
+    --primary-fg-color: rgba(58, 215, 255, 1);
+    --secondary-fg-color: rgba(42, 111, 142, 1);
+    --text-color: rgba(212, 236, 246, 1);
+
+    --label-transform: uppercase;
+    --label-letter-spacing: .08em;
+    --glow: 0 0 10px rgba(58, 215, 255, .55);
+    --icon-glow: 0 0 8px rgba(58, 215, 255, .6);
+    --frame-color: rgba(58, 215, 255, .28);
+    --panel-radius: 0;
+    --input-border-radius: 0;
+}
+
 /* ── Inspiration 1: deep navy-indigo (German podcast app) ── */
 .frametrail-body[data-frametrail-theme="navy"] :is(
     .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
@@ -1067,6 +1094,15 @@ body > .contentViewPreview,
     --accent-color: rgba(255, 255, 255, 1);
     --on-accent-color: rgba(47, 50, 58, 1);
     --video-background-color: #000;
+    /* and the style properties of a theme (see the end of this file): unset, as outside every theme */
+    --label-font: initial;
+    --label-transform: initial;
+    --label-letter-spacing: initial;
+    --glow: initial;
+    --icon-glow: initial;
+    --frame-color: initial;
+    --panel-radius: initial;
+    --input-border-radius: 3px;
 }
 
 
@@ -1081,4 +1117,49 @@ body > .contentViewPreview,
     --primary-fg-color: var(--text-color);
     --semi-transparent-fg-color: color-mix(in srgb, var(--text-color) 30%, transparent);
     --semi-transparent-fg-highlight-color: color-mix(in srgb, var(--text-color) 40%, transparent);
+}
+
+
+/* Style properties: besides its colours a theme may set how the player's interface is drawn. All of them are optional, and no rule here or in the base block declares them, so a theme that sets none looks as it did.
+
+     --label-font, --label-transform, --label-letter-spacing: font, letter case and spacing of labels (title, tabs, chapter and item titles, quiz questions, speakers)
+     --glow: box-shadow of what is active or played
+     --icon-glow: text-shadow of the controls' icons
+     --frame-color: the thin frame of list items, quiz answers, hypervideo cards and layout areas
+     --panel-radius: corners of the quiz panel on the video and of the scrub preview
+     (--input-border-radius of the base block squares buttons and fields)
+
+   Where a place does not set a property today, it is read below, in rules of no specificity and without a fallback: unset, the declaration is invalid when computed and acts as `unset` (inherited properties inherit, a shadow is none), and any other rule outweighs it, custom CSS included. Where a place sets the property itself (a border colour, a radius), its own declaration reads the style property with today's value as the fallback. */
+:where(
+    .titlebar .titlebarTitle > span,
+    .layoutArea .layoutAreaTabs .contentViewTab .contentViewTabName,
+    .layoutArea .contentViewContainer .chapterCardTitle,
+    .layoutArea .collectionElement .resourceTitle,
+    .hypervideoThumb .hypervideoTitle,
+    .resourceDetail[data-type="quiz"] .resourceQuizQuestion,
+    .transcriptContainer .transcriptSpeaker,
+    .themeItem .themeName
+) {
+    font-family: var(--label-font);
+    text-transform: var(--label-transform);
+    letter-spacing: var(--label-letter-spacing);
+}
+
+:where(
+    .collectionElement.active,
+    .playerContainer .playerProgress .ui-slider-range,
+    .playerContainer .playerProgress .ui-slider-handle-circle,
+    .hypervideoThumb.activeHypervideo,
+    .resourceDetail[data-type="quiz"] .resourceQuizAnswersContainer button:hover:not(:disabled),
+    .themeItem .themeSampleCard.active
+) {
+    box-shadow: var(--glow);
+}
+
+:where(.playerContainer .controls .playerControl [class^="icon-"], .playerContainer .controls .playerControl [class*=" icon-"])::before {
+    text-shadow: var(--icon-glow);
+}
+
+:where(.layoutArea:not([data-area="areaCircular"]) .layoutAreaContent) {
+    box-shadow: inset 0 0 0 1px var(--frame-color);
 }

@@ -139,7 +139,10 @@ window.Dialog = function(opts) {
             '--semi-transparent-fg-highlight-color',
             '--text-color', '--accent-color', '--on-accent-color',
             '--annotation-preview-bg-color', '--highlight-color',
-            '--tooltip-bg-color', '--video-background-color'
+            '--tooltip-bg-color', '--video-background-color',
+            // a theme's style properties (variables.css, "Style properties"); unset ones are empty and skipped
+            '--label-font', '--label-transform', '--label-letter-spacing',
+            '--glow', '--icon-glow', '--frame-color', '--panel-radius', '--input-border-radius'
         ];
         var _cs = getComputedStyle(inheritTheme);
         _themeVars.forEach(function(v) {

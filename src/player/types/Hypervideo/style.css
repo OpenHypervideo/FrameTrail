@@ -5,7 +5,7 @@
     height: 120px;
     margin: 10px;
     background-color: #333333;
-    border: 2px solid rgba(53,57,60,0.7);
+    border: 2px solid var(--frame-color, rgba(53,57,60,0.7));
     background-position: center;
     background-size: 110%;
     -webkit-transition-property: background, border;

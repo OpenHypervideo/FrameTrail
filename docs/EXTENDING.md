@@ -709,6 +709,10 @@ Edit `src/_shared/styles/variables.css`:
      *   --tooltip-bg-color: #D8D3AD
      *   --video-background-color: #000
      */
+
+    /* Optional: style (see "Style properties" below) */
+    --label-transform: uppercase;
+    --glow: 0 0 10px rgba(r, g, b, .55);
 }
 ```
 
@@ -719,6 +723,16 @@ What makes a theme work:
 - **`--text-color` is what is read.** Where annotations, cards, quizzes and transcripts are shown, FrameTrail draws text in it, not in the theme's own colour. Give it the hue of your colour with little of its strength, light or dark enough for a contrast of 7 or more on the ground. Left out, it is your `--primary-fg-color` with most of the colour taken out, as light or dark as that is (in browsers without relative colours: the colour itself).
 
 The built-in themes are checked for all of this by the tests (`node tests/run-js.mjs`, "themes").
+
+**Style properties (optional).** Besides its colours a theme may say how the player's interface is drawn. The built-in Starship theme does; the other built-in themes leave them out.
+
+- `--label-font`, `--label-transform`, `--label-letter-spacing`: font, letter case and spacing of labels: the title, the tabs of the layout areas, chapter titles, the titles of items in views and of hypervideos, quiz questions, transcript speakers.
+- `--glow`: a `box-shadow` for what is active or played: the active item in a view, the progress bar, the open hypervideo in the overview, a quiz answer under the pointer.
+- `--icon-glow`: a `text-shadow` for the icons of the controls.
+- `--frame-color`: the thin frame of items in views, quiz answers, hypervideo cards and the layout areas.
+- `--panel-radius`: the corners of a quiz on the video and of the scrub preview. `--input-border-radius` does the same for buttons and fields.
+
+A theme that sets none of them looks as before, and your own CSS outweighs them: FrameTrail reads them in rules of no specificity (`:where()`), or as the first choice of a value that falls back to the one it had. A font named in `--label-font` has to be loaded by your CSS (`@font-face` in `custom.css`).
 
 In your own CSS, inside the content areas (content views, their details, the resource preview, cards and quizzes on the video) `--primary-fg-color` *is* the body text colour, so `color: var(--primary-fg-color)` is right for text everywhere; use `var(--accent-color)` for what should carry the theme's colour there, with `var(--on-accent-color)` for text on it.
 
