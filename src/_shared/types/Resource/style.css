@@ -802,6 +802,26 @@ body > .resourceThumb .resourceTitle {
     margin-top: 0px;
 }
 
+/* Number fields start right below their label, as text fields, selects and colour pickers do, so fields side by side
+   line up (generic.css gives them a top margin of 4px) */
+.editPropertiesContainer .ui-tabs input[type="number"] {
+    margin-top: 0px;
+}
+
+/* A switch below a label (often an empty one, to line it up) is a field too: as high as a text field (31px) with the
+   switch in its middle, so it lines up with the fields beside it */
+.editPropertiesContainer .ui-tabs .layoutRow > * > label:not(.switch) + .checkboxRow {
+    display: flex;
+    align-items: center;
+    min-height: 31px;
+    margin-bottom: 0;
+}
+
+/* its own top margin (generic.css, !important) would put it below the middle */
+.editPropertiesContainer .ui-tabs .layoutRow > * > label:not(.switch) + .checkboxRow > .switch {
+    margin-top: 0 !important;
+}
+
 .editPropertiesContainer .ui-tabs label:not(.switch) {
     display: block;
     margin-bottom: 3px;

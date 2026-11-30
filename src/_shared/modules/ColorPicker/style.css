@@ -1,16 +1,21 @@
-/* The colour picker (ColorPicker.create): one row of round swatches, as high as a field. The chip of the author's own
-   colour has a ring of the rainbow around it; then the theme's colours; then None, a crossed-out checkerboard. The chosen
-   one has a ring in the colour of the panel's input borders. The row wraps where its column is narrow, and has room around
-   it for that ring (a panel that scrolls cuts off what lies outside it).
+/* The colour picker (ColorPicker.create): one row of round swatches. The chip of the author's own colour has a ring of
+   the rainbow around it; then the theme's colours; then None, a crossed-out checkerboard. The chosen one has a ring in
+   the colour of the panel's input borders. The row wraps where its column is narrow, and has room around it for that
+   ring (a panel that scrolls cuts off what lies outside it).
+   It is a field: as high as a text field or a select (31px: 14px text, its line, padding and border) and right below
+   its label, with the swatches in its middle, so it lines up with the fields beside it.
    The selectors name the elements: the edit panels' rules for buttons and inputs would win otherwise. */
 
 div.colorPicker {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    align-content: center;
     gap: 6px;
+    box-sizing: border-box;
+    min-height: 31px;
     padding: 3px;
-    margin: 2px 0;
+    margin: 0;
 }
 
 div.colorPicker > .colorPickerCustom,
