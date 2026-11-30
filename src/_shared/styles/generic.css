@@ -687,13 +687,14 @@ input:checked + .slider:before {
     background: linear-gradient(135deg, #7d93b442, #46587a5e);
 }
 
-/* The start button: the play triangle in the theme's colour with an edge of its ground, as on the video. The edge is a filter of the span, because the triangle is cut out of its ::after. */
+/* The start button, as on the video: a disc of the ground in a ring of the theme's colour, the play triangle in that colour in its middle (nudged right, where its weight is not). The triangle is a mask of a layer as large as the disc: a mask is painted where the disc's background is, also when the disc lies on a part of a pixel (centred twice in the 53px video, in a centred dialog), where a clip-path stood up to half a pixel off the disc's middle. */
 .themeItem .themeSamplePlay {
     position: relative;
-    width: 9px;
-    height: 11px;
-    margin-left: 1px;
-    filter: drop-shadow(0 0 1px var(--primary-bg-color));
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--primary-bg-color);
+    box-shadow: inset 0 0 0 1px var(--primary-fg-color);
 }
 
 .themeItem .themeSamplePlay::after {
@@ -701,7 +702,8 @@ input:checked + .slider:before {
     position: absolute;
     inset: 0;
     background: var(--primary-fg-color);
-    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M5 4L10 7L5 10Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M5 4L10 7L5 10Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 
 .themeItem .themeSampleControls {
