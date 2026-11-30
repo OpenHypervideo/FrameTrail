@@ -333,7 +333,7 @@ FrameTrail.defineModule('AdminSettingsDialog', function(FrameTrail){
         var THEMES = [
             'classic', 'bright', 'dark', 'midnight', 'slate', 'studio', 'lagoon', 'dusk',
             'nordic', 'obsidian', 'jungle', 'carbon', 'aurora', 'terra', 'eclipse', 'parchment',
-            'neon', 'starship', 'blueprint', 'amber', 'navy', 'blue', 'grey', 'plum', 'crimson', 'ocean', 'forest',
+            'neon', 'starship', 'blueprint', 'amber', 'radar', 'navy', 'blue', 'grey', 'plum', 'crimson', 'ocean', 'forest',
             'emerald', 'coral', 'sunset', 'coffee', 'mocha', 'sand',
             'rose', 'arctic', 'sage', 'mint', 'sky', 'steel', 'lavender', 'peach',
             'blush', 'lemon', 'turquoise', 'grape', 'tangerine', 'tomato', 'orange'

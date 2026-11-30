@@ -520,6 +520,33 @@ body > .contentViewPreview,
     --input-border-radius: 0;
 }
 
+/* ── Radar: green-black with a phosphor green, a radar screen. Style properties as Starship ── */
+.frametrail-body[data-frametrail-theme="radar"] :is(
+    .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
+    .mainContainer[data-edit-mode] .hypervideoContainer,
+    .loadingScreen,
+    .userLoginOverlay,
+    .signInWall,
+    .titlebar:not(.editActive),
+    .sidePanel:not(.editActive),
+    .layoutEditor
+),
+.themeItem[data-theme="radar"] {
+    --primary-bg-color: rgba(7, 16, 11, 1);
+    --secondary-bg-color: rgba(19, 42, 28, .6);
+    --primary-fg-color: rgba(95, 205, 123, 1);
+    --secondary-fg-color: rgba(50, 115, 70, 1);
+    --text-color: rgba(214, 236, 220, 1);
+
+    --label-transform: uppercase;
+    --label-letter-spacing: .08em;
+    --glow: 0 0 10px rgba(95, 205, 123, .55);
+    --icon-glow: 0 0 8px rgba(95, 205, 123, .6);
+    --frame-color: rgba(95, 205, 123, .28);
+    --panel-radius: 0;
+    --input-border-radius: 0;
+}
+
 /* ── Inspiration 1: deep navy-indigo (German podcast app) ── */
 .frametrail-body[data-frametrail-theme="navy"] :is(
     .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),

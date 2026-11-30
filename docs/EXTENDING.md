@@ -724,7 +724,7 @@ What makes a theme work:
 
 The built-in themes are checked for all of this by the tests (`node tests/run-js.mjs`, "themes").
 
-**Style properties (optional).** Besides its colours a theme may say how the player's interface is drawn. The built-in themes Starship, Blueprint and Amber do; the others leave them out.
+**Style properties (optional).** Besides its colours a theme may say how the player's interface is drawn. The built-in themes Starship, Blueprint, Amber and Radar do; the others leave them out.
 
 - `--label-font`, `--label-transform`, `--label-letter-spacing`: font, letter case and spacing of labels: the title, the tabs of the layout areas, chapter titles, the titles of items in views and of hypervideos, quiz questions, transcript speakers.
 - `--glow`: a `box-shadow` for what is active or played: the active item in a view, the progress bar, the open hypervideo in the overview, a quiz answer under the pointer.
