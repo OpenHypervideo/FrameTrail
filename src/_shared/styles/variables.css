@@ -466,6 +466,60 @@ body > .contentViewPreview,
     --input-border-radius: 0;
 }
 
+/* ── Blueprint: navy with sky blue, a technical drawing. Style properties as Starship ── */
+.frametrail-body[data-frametrail-theme="blueprint"] :is(
+    .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
+    .mainContainer[data-edit-mode] .hypervideoContainer,
+    .loadingScreen,
+    .userLoginOverlay,
+    .signInWall,
+    .titlebar:not(.editActive),
+    .sidePanel:not(.editActive),
+    .layoutEditor
+),
+.themeItem[data-theme="blueprint"] {
+    --primary-bg-color: rgba(14, 32, 57, 1);
+    --secondary-bg-color: rgba(31, 62, 99, .6);
+    --primary-fg-color: rgba(92, 200, 255, 1);
+    --secondary-fg-color: rgba(59, 109, 156, 1);
+    --text-color: rgba(216, 230, 243, 1);
+
+    --label-transform: uppercase;
+    --label-letter-spacing: .08em;
+    --glow: 0 0 10px rgba(92, 200, 255, .55);
+    --icon-glow: 0 0 8px rgba(92, 200, 255, .6);
+    --frame-color: rgba(92, 200, 255, .28);
+    --panel-radius: 0;
+    --input-border-radius: 0;
+}
+
+/* ── Amber: warm black with amber, an old control console. Style properties as Starship ── */
+.frametrail-body[data-frametrail-theme="amber"] :is(
+    .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
+    .mainContainer[data-edit-mode] .hypervideoContainer,
+    .loadingScreen,
+    .userLoginOverlay,
+    .signInWall,
+    .titlebar:not(.editActive),
+    .sidePanel:not(.editActive),
+    .layoutEditor
+),
+.themeItem[data-theme="amber"] {
+    --primary-bg-color: rgba(14, 12, 8, 1);
+    --secondary-bg-color: rgba(48, 38, 18, .6);
+    --primary-fg-color: rgba(255, 178, 46, 1);
+    --secondary-fg-color: rgba(138, 106, 44, 1);
+    --text-color: rgba(239, 228, 207, 1);
+
+    --label-transform: uppercase;
+    --label-letter-spacing: .08em;
+    --glow: 0 0 10px rgba(255, 178, 46, .55);
+    --icon-glow: 0 0 8px rgba(255, 178, 46, .6);
+    --frame-color: rgba(255, 178, 46, .28);
+    --panel-radius: 0;
+    --input-border-radius: 0;
+}
+
 /* ── Inspiration 1: deep navy-indigo (German podcast app) ── */
 .frametrail-body[data-frametrail-theme="navy"] :is(
     .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
