@@ -1,3 +1,8 @@
+/* The start screen (InterfaceModal): the theme's ground, the title, and a line that fills while
+   FrameTrail and the video load; when that fails, why and what can be done.
+   .loadingScreen is also the class of the resource lists' loading overlays (ResourceManager.renderList),
+   which stay hidden: every rule but this first one is scoped to the start screen. */
+
 .loadingScreen {
     position: absolute;
     z-index: 9000;
@@ -6,41 +11,230 @@
     width: 100%;
     height: 100%;
     background: var(--primary-bg-color);
-    /*
-    background: -moz-radial-gradient(center, ellipse cover,  #484a54 1%, var(--primary-bg-color) 100%);
-    background: -webkit-gradient(radial, center center, 0px, center center, 100%, color-stop(1%,#484a54), color-stop(100%,var(--primary-bg-color)));
-    background: -webkit-radial-gradient(center, ellipse cover,  #484a54 1%,var(--primary-bg-color) 100%);
-    background: -o-radial-gradient(center, ellipse cover,  #484a54 1%,var(--primary-bg-color) 100%);
-    background: -ms-radial-gradient(center, ellipse cover,  #484a54 1%,var(--primary-bg-color) 100%);
-    background: radial-gradient(ellipse at center,  #484a54 1%,var(--primary-bg-color) 100%);
-    filter: progid:DXImageTransform.Microsoft.gradient( startColorstr='#484a54', endColorstr='var(--primary-bg-color)',GradientType=1 );
-    */
     display: none;
 }
 
-.loadingScreen .loadingTitle {
+/* The ground eases into the theme's colours once config.json is read */
+.frametrail-body > .loadingScreen.open {
+    display: block;
+    transition: background-color .3s ease;
+}
+
+/* Opened again (a switch to another hypervideo): it comes only when the load takes a while */
+.frametrail-body > .loadingScreen.open.later {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.frametrail-body > .loadingScreen.open.later.due {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity .25s ease var(--ft-loading-delay, .3s), visibility 0s linear var(--ft-loading-delay, .3s), background-color .3s ease;
+}
+
+.frametrail-body > .loadingScreen.open.later.due.now {
+    transition: opacity .2s ease, visibility 0s, background-color .3s ease;
+}
+
+/* Title, line and problem: they come after the delay, so a quick load shows the ground only */
+.frametrail-body > .loadingScreen .loadingStage {
+    position: absolute;
+    top: 46%;
+    left: 50%;
+    width: min(240px, 60%);
+    transform: translateX(-50%);
+    opacity: 0;
+    transition: opacity .25s ease;
+}
+
+.frametrail-body > .loadingScreen.due .loadingStage {
+    opacity: 1;
+    transition-delay: var(--ft-loading-delay, .3s);
+}
+
+.frametrail-body > .loadingScreen.due.now .loadingStage,
+.frametrail-body > .loadingScreen.failed .loadingStage {
+    opacity: 1;
+    transition-delay: 0s;
+}
+
+/* Somebody has to answer something first (the login box) */
+.frametrail-body > .loadingScreen.held:not(.failed) .loadingStage {
+    opacity: 0;
+    transition-delay: 0s;
+}
+
+/* The title sits on the line, so a title that arrives late, or takes two lines, never moves the line */
+.frametrail-body > .loadingScreen .loadingTitle {
+    position: absolute;
+    bottom: calc(100% + 16px);
+    left: 50%;
+    width: max-content;
+    max-width: 80cqw;
+    transform: translateX(-50%);
+    text-align: center;
     color: var(--primary-fg-color);
     font-size: 22px;
-    font-weight: 100;
-    left: 50%;
-    margin-left: -40%;
+    font-weight: 200;
+    line-height: 1.3;
+}
+
+/* It flies onto the title bar's title when the load is done (a transform: inline-block) */
+.frametrail-body > .loadingScreen .loadingTitleText {
+    display: inline-block;
+    transform-origin: center;
+    overflow-wrap: anywhere;
+}
+
+.frametrail-body > .loadingScreen .loadingLine {
+    position: relative;
+    height: 2px;
+    border-radius: 1px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--accent-color) 20%, transparent);
+}
+
+.frametrail-body > .loadingScreen .loadingLineFill {
     position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--accent-color);
+    transform: scaleX(0);
+    transform-origin: left center;
+}
+
+/* Nothing is loading any more: the line goes, the problem takes its place */
+.frametrail-body > .loadingScreen.failed .loadingLine {
+    visibility: hidden;
+}
+
+.frametrail-body > .loadingScreen .loadingProblem {
+    position: absolute;
+    top: calc(100% + 22px);
+    left: 50%;
+    width: min(440px, 86cqw);
+    transform: translateX(-50%);
     text-align: center;
-    top: 20%;
-    width: 80%;
+    color: var(--text-color);
 }
 
-.loadingScreen .workingSpinner {
-    top: 110%;
-    -webkit-transition: top 0.6s ease;
-    -moz-transition: top 0.6s ease;
-    -o-transition: top 0.6s ease;
-    transition: top 0.6s ease;
+.frametrail-body > .loadingScreen .loadingMessage {
+    margin: 0 0 16px;
+    font-size: 15px;
+    line-height: 1.45;
 }
 
-.loadingScreen.active .workingSpinner {
-    top: 50%;
+.frametrail-body > .loadingScreen .loadingActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
 }
+
+.frametrail-body > .loadingScreen .loadingActions button {
+    padding: 5px 14px;
+    background: var(--secondary-bg-color);
+    color: var(--text-color);
+    border-color: transparent;
+}
+
+/* The first way out is the main one */
+.frametrail-body > .loadingScreen .loadingActions button:first-child,
+.frametrail-body > .loadingScreen .loadingActions button:hover {
+    background: var(--accent-color);
+    color: var(--on-accent-color);
+}
+
+.frametrail-body > .loadingScreen .loadingActions button:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+
+/* Notices below the title bar (showNotice): in the colours they copy from the title bar */
+
+.ftNotices {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    z-index: 100001;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.ftNotice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 480px;
+    padding: 8px 12px 8px 12px;
+    background: var(--primary-bg-color);
+    color: var(--text-color);
+    border: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
+    border-left: 3px solid var(--accent-color);
+    border-radius: var(--panel-radius, 6px);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, .3);
+    font-size: 14px;
+    line-height: 1.4;
+    pointer-events: auto;
+    animation: ftNoticeIn .25s ease, ftNoticeOut .3s ease 4.5s forwards;
+}
+
+.ftNotice.stay {
+    animation: ftNoticeIn .25s ease;
+}
+
+.ftNotice:hover {
+    animation-play-state: paused;
+}
+
+.ftNotice .ftNoticeIcon {
+    flex: none;
+    color: var(--accent-color);
+}
+
+.ftNotice .ftNoticeIcon::before {
+    margin: 0;
+}
+
+.ftNotice .ftNoticeClose {
+    flex: none;
+    padding: 0 2px;
+    background: transparent;
+    border: none;
+    color: var(--text-color);
+    opacity: .7;
+}
+
+.ftNotice .ftNoticeClose:hover,
+.ftNotice .ftNoticeClose:focus-visible {
+    background: transparent;
+    color: var(--text-color);
+    opacity: 1;
+}
+
+.ftNotice .ftNoticeClose[hidden] {
+    display: none;
+}
+
+@keyframes ftNoticeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+}
+
+@keyframes ftNoticeOut {
+    to { opacity: 0; transform: translateY(-6px); }
+}
+
+
+/* The editor's status messages */
 
 .statusMessage {
     display: none;

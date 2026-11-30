@@ -2039,11 +2039,29 @@
      */
     function updateHypervideo(newHypervideoID, restartEditMode, update, arrival) {
 
-        // A transition between hypervideos (HypervideoTransition) covers the player meanwhile: then no message.
-        var transitionModule = FrameTrail.module('HypervideoTransition');
+        // Viewers see the start screen with the next hypervideo's title, when the switch takes a while
+        // (InterfaceModal.progress); under a transition's cover (HypervideoTransition) nothing, unless the
+        // cover goes before the hypervideo comes. While editing, the editor's message.
+        var transitionModule = FrameTrail.module('HypervideoTransition'),
+            covered          = !!(transitionModule && transitionModule.switching(newHypervideoID)),
+            InterfaceModal   = FrameTrail.module('InterfaceModal'),
+            Progress         = InterfaceModal.progress,
+            nextEntry        = FrameTrail.module('Database').hypervideos[newHypervideoID],
+            run              = null;
 
-        if (!transitionModule || !transitionModule.switching(newHypervideoID)) {
-            FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageStateLoading']);
+        if (restartEditMode) {
+            InterfaceModal.showStatusMessage(labels['MessageStateLoading']);
+        } else {
+            run = Progress.start('switch', { title: (nextEntry && nextEntry.name) || '', hidden: covered });
+        }
+
+        // Data and video failures: the start screen or the video says why (the editor's message while editing).
+        function failed(errorMsg) {
+            if (restartEditMode) {
+                InterfaceModal.showErrorMessage(errorMsg);
+            } else {
+                InterfaceModal.startupFailed(errorMsg);
+            }
         }
 
         // What was unsaved goes with this model: the user was asked before
@@ -2126,11 +2144,14 @@
         FrameTrail.module('Database').updateHypervideoData(function() {
 
             if (FrameTrail.module('Database').config.alwaysForceLogin) {
-                FrameTrail.module('InterfaceModal').hideMessage();
+                InterfaceModal.hideMessage();
+                Progress.hold();
                 FrameTrail.module('UserManagement').ensureAuthenticated(function() {
+                    Progress.resume();
                     reInitHypervideo();
                 }, function() {
                     // Nobody signed in: the hypervideo does not come, a transition's cover goes away.
+                    Progress.cancel();
                     if (FrameTrail.module('HypervideoTransition')) {
                         FrameTrail.module('HypervideoTransition').failed();
                     }
@@ -2140,6 +2161,15 @@
             }
 
             function reInitHypervideo() {
+                try {
+                    reInit();
+                } catch (e) {
+                    console.error('FrameTrail error while opening a hypervideo:', e);
+                    failed(labels['ErrorGeneric'] + ': ' + e.message);
+                }
+            }
+
+            function reInit() {
 
                 //TODO: Implement proper destroy method
 
@@ -2151,12 +2181,15 @@
 
                 FrameTrail.module('HypervideoModel').initModel(function(){
 
+                    Progress.reach('model', run);
 
                     FrameTrail.module('ViewLayout').create();
                     FrameTrail.module('ViewOverview').refreshList();
                     FrameTrail.module('ViewVideo').create();
                     var vsOverlay = document.querySelector(FrameTrail.getState('target') + ' .videoStartOverlay');
-                if (vsOverlay) { vsOverlay.style.display = 'none'; }
+                    if (vsOverlay) { vsOverlay.style.display = 'none'; }
+
+                    Progress.reach('interface', run);
 
                     FrameTrail.module('HypervideoController').initController(
 
@@ -2166,11 +2199,12 @@
 
                             if (restartEditMode) {
                                 FrameTrail.changeState('editMode', 'preview');
+                                InterfaceModal.hideMessage(600);
                             }
 
-                            FrameTrail.module('InterfaceModal').hideMessage(600);
-
                             if (FrameTrail.module('Extensions')) {
+                                // Ready once (a start whose video failed, and was then tried again, was not)
+                                FrameTrail.module('Extensions').ready();
                                 FrameTrail.module('Extensions').hypervideoChanged(newHypervideoID);
                             }
 
@@ -2179,10 +2213,13 @@
                                 FrameTrail.module('PairingHost').hypervideoChanged(newHypervideoID);
                             }
 
-                            // The cover of a transition goes out, and a hypervideo with config.autoplay starts (never while editing).
-                            if (FrameTrail.module('HypervideoTransition')) {
-                                FrameTrail.module('HypervideoTransition').arrived(newHypervideoID, !!arrival && !restartEditMode);
-                            }
+                            // The start screen goes; then the cover of a transition goes out, and a hypervideo
+                            // with config.autoplay starts (never while editing, never under the start screen).
+                            (run ? Progress.done(run) : Promise.resolve()).then(function() {
+                                if (FrameTrail.module('HypervideoTransition')) {
+                                    FrameTrail.module('HypervideoTransition').arrived(newHypervideoID, !!arrival && !restartEditMode);
+                                }
+                            });
 
                             window.setTimeout(function() {
                                 //FrameTrail.changeState('viewSize', FrameTrail.getState('viewSize'));
@@ -2196,20 +2233,23 @@
                         },
 
                         function(errorMsg){
-                            FrameTrail.module('InterfaceModal').showErrorMessage(errorMsg);
+                            // The video did not come: the video says why.
+                            InterfaceModal.showVideoError(errorMsg);
                         },
                         update
 
                     );
 
                 }, function(errorMsg) {
-                    FrameTrail.module('InterfaceModal').showErrorMessage(errorMsg);
+                    failed(errorMsg);
                 });
             }
 
 
         }, function(errorMsg) {
-            FrameTrail.module('InterfaceModal').showErrorMessage(errorMsg);
+            failed(errorMsg);
+        }, function(step) {
+            Progress.reach(step, run);
         });
 
     }

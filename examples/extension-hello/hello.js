@@ -194,8 +194,7 @@ FrameTrail.registerExtension('hello', function(FrameTrail) {
                 icon:    'icon-chat',
                 when:    'view',
                 onClick: function() {
-                    FrameTrail.module('InterfaceModal').showStatusMessage(greeting + '!');
-                    FrameTrail.module('InterfaceModal').hideMessage(2000);
+                    FrameTrail.module('InterfaceModal').showNotice(greeting + '!');
                 }
             },
 

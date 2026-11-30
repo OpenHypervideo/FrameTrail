@@ -58,7 +58,7 @@ FrameTrail.defineModule('HypervideoTransition', function(FrameTrail){
         reducedMotionQuery = (window.matchMedia) ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
     cover.className   = 'hypervideoTransitionCover';
-    spinner.className = 'workingSpinner';
+    spinner.className = 'workingSpinner ring';
     cover.appendChild(spinner);
     target.appendChild(cover);
 
@@ -346,9 +346,11 @@ FrameTrail.defineModule('HypervideoTransition', function(FrameTrail){
         } else if (state === 'enter' && elapsed >= Rules.CAPS.enter) {
             enterDone(run);
         } else if (state === 'wait' && elapsed >= Rules.CAPS.wait) {
-            // The hypervideo is still loading: from here on as without a transition.
+            // The hypervideo is still loading: from here on as without a transition (the start screen, now).
             stop();
-            FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageStateLoading']);
+            if (!FrameTrail.module('InterfaceModal').progress.reveal()) {
+                FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageStateLoading']);
+            }
         }
 
         if (state !== 'idle' && frameID === null) {

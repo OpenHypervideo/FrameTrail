@@ -75,7 +75,10 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         companion              = FrameTrail.getState('companion'),
         stopFollowing          = null,
 
-        videoElement           = ViewVideo.Video;
+        videoElement           = ViewVideo.Video,
+
+        // While the video loads (initVideo): what to do when its file cannot be loaded.
+        mediaFailed            = null;
 
     // Media URLs come from data (an import can bring any): only those a video may load (FrameTrailMarkup.mediaURL).
     function appendVideoSource(url) {
@@ -84,6 +87,31 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         if (src) { source.setAttribute('src', src); }
         source.setAttribute('type', 'video/mp4');
         videoElement.appendChild(source);
+    }
+
+    /**
+     * The video's file cannot be loaded (missing, refused, a format the browser cannot play): said at once
+     * rather than after initVideo's wait. The error of a <source> does not bubble, so it is heard on its
+     * way down (capture). An aborted load is no failure (a hypervideo that is left lets go of its media),
+     * nor is an element that is no longer in the page, nor a <source> after which the element tries another.
+     *
+     * @method onMediaError
+     * @private
+     */
+    function onMediaError(evt) {
+
+        if (!mediaFailed || !videoElement.isConnected) { return; }
+
+        if (evt.target === videoElement) {
+            if (videoElement.error && videoElement.error.code === 1) { return; }
+        } else {
+            var next = evt.target.nextElementSibling;
+            while (next && next.tagName !== 'SOURCE') { next = next.nextElementSibling; }
+            if (next) { return; }
+        }
+
+        mediaFailed();
+
     }
 
     /**
@@ -127,11 +155,20 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
             FrameTrail.changeState('videoWorking', true);
 
+            videoElement.addEventListener('error', onMediaError, true);
+
             if (HypervideoModel.sourcePath.indexOf('.m3u8') != -1) {
                 if(Hls.isSupported()) {
                     var hls = new Hls();
                     hls.loadSource(FrameTrail.module('RouteNavigation').getResourceURL(HypervideoModel.sourcePath));
                     hls.attachMedia(videoElement);
+
+                    // A stream that cannot be loaded (hls.js gives up): as a file that cannot be loaded.
+                    hls.on(Hls.Events.ERROR, function(evt, data) {
+                        if (data && data.fatal && mediaFailed && videoElement.isConnected) {
+                            mediaFailed();
+                        }
+                    });
 
                     hls.on(Hls.Events.LEVEL_LOADED,function(evt, data) {
                         if (data.details.live && !FrameTrail.module('HypervideoModel').livestream) {
@@ -269,9 +306,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
             var lastYoutubePlayerID = 'yt_' + Date.now();
             FrameTrail.changeState('lastYoutubePlayerID', lastYoutubePlayerID);
             if (window.location.protocol === 'file:') {
-                FrameTrail.changeState('videoWorking', false);
-                FrameTrail.module('InterfaceModal').hideLoadingScreen();
-                FrameTrail.module('InterfaceModal').showErrorMessage(labels['ErrorYouTubeRequiresHTTP']);
+                FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorYouTubeRequiresHTTP'], { retry: false });
                 return;
             }
             var yt_options = 'autoplay=0&controls=0&rel=0&disablekb=1&enablejsapi=1&fs=0&modestbranding=1&playsinline=1&color=white&cc_load_policy=0&iv_load_policy=3&origin='+ window.location.origin;
@@ -411,23 +446,25 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                     } 
                 }
 
+                // The video says why it cannot be played; trying again helps only with a failure of the player.
                 function onError(event) {
                     switch(event.data) {
                         case 2:
                             // invalid parameter value
-                            FrameTrail.module('InterfaceModal').showErrorMessage('Youtube '+ labels['ErrorInvalidParameterValue']);
+                            FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorInvalidParameterValue'], { retry: false });
                             break;
                         case 5:
                             // error in HTML5 player
-                            FrameTrail.module('InterfaceModal').showErrorMessage('Youtube '+ labels['ErrorPlaybackError']);
+                            FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorPlaybackError']);
                             break;
                         case 100:
                             // video has not been found (private?)
-                            FrameTrail.module('InterfaceModal').showErrorMessage('Youtube '+ labels['ErrorVideoNotFoundOrPrivate']);
+                            FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorVideoNotFoundOrPrivate'], { retry: false });
                             break;
                         case 101:
+                        case 150:
                             // owner does not allow embedding
-                            FrameTrail.module('InterfaceModal').showErrorMessage('Youtube '+ labels['ErrorOwnerDoesNotAllowEmbed']);
+                            FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorOwnerDoesNotAllowEmbed'], { retry: false });
                             break;
                         default:
                         // default
@@ -553,7 +590,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                         switch (error.name) {
                             case 'PasswordError':
                                 // The video is password-protected
-                                FrameTrail.module('InterfaceModal').showErrorMessage('Vimeo '+ labels['ErrorVideoIsPasswordProtected']);
+                                FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorVideoIsPasswordProtected'], { retry: false });
                                 ViewVideo.VideoStartOverlay.classList.add('inactive'); ViewVideo.VideoStartOverlay.style.display = 'none';
                                 ViewVideo.OverlayContainer.style.display = 'none';
                                 FrameTrail.changeState('videoWorking', false);
@@ -561,7 +598,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
                             case 'PrivacyError':
                                 // The video is private
-                                FrameTrail.module('InterfaceModal').showErrorMessage('Vimeo '+ labels['ErrorVideoNotFoundOrPrivate']);
+                                FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorVideoNotFoundOrPrivate'], { retry: false });
                                 ViewVideo.VideoStartOverlay.classList.add('inactive'); ViewVideo.VideoStartOverlay.style.display = 'none';
                                 ViewVideo.OverlayContainer.style.display = 'none';
                                 FrameTrail.changeState('videoWorking', false);
@@ -595,7 +632,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                             switch (error.name) {
                                 case 'PasswordError':
                                     // The video is password-protected
-                                    FrameTrail.module('InterfaceModal').showErrorMessage('Vimeo '+ labels['ErrorVideoIsPasswordProtected']);
+                                    FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorVideoIsPasswordProtected'], { retry: false });
                                     ViewVideo.VideoStartOverlay.classList.add('inactive'); ViewVideo.VideoStartOverlay.style.display = 'none';
                                     ViewVideo.OverlayContainer.style.display = 'none';
                                     FrameTrail.changeState('videoWorking', false);
@@ -603,7 +640,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
                                 case 'PrivacyError':
                                     // The video is private
-                                    FrameTrail.module('InterfaceModal').showErrorMessage('Vimeo '+ labels['ErrorVideoNotFoundOrPrivate']);
+                                    FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorVideoNotFoundOrPrivate'], { retry: false });
                                     ViewVideo.VideoStartOverlay.classList.add('inactive'); ViewVideo.VideoStartOverlay.style.display = 'none';
                                     ViewVideo.OverlayContainer.style.display = 'none';
                                     FrameTrail.changeState('videoWorking', false);
@@ -738,7 +775,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 }
 
                 callback.call();
-            }, companion ? 0 : 1100);
+            }, 0);
 
         }
 
@@ -771,14 +808,40 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
     function initVideo(callback, failCallback) {
 
         var waitingInterval = 500,  // milliseconds
-            counter         = 50;   // 25 seconds waiting time
+            counter         = 50,   // 25 seconds waiting time
+            settled         = false;
 
+        // Ready as soon as the metadata are there; a file that cannot be loaded fails at once (onMediaError);
+        // the polling is the net for a load that neither comes nor fails.
+        function succeed() {
+            if (settled) { return; }
+            settled     = true;
+            mediaFailed = null;
+            videoElement.removeEventListener('loadedmetadata', succeed);
+            callback();
+        }
+
+        function fail(message) {
+            if (settled) { return; }
+            settled     = true;
+            mediaFailed = null;
+            videoElement.removeEventListener('loadedmetadata', succeed);
+            failCallback(message);
+        }
+
+        mediaFailed = function() {
+            fail(labels['ErrorVideoFileUnavailable']);
+        };
+
+        videoElement.addEventListener('loadedmetadata', succeed);
 
         function checkReadyState() {
 
+            if (settled) { return; }
+
             if (videoElement.readyState > 0){
 
-                callback();
+                succeed();
 
             } else {
 
@@ -788,11 +851,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
                 } else {
 
-                    failCallback(
-                            labels['ErrorVideoPlayerReceivedNoData']
-                        +   Math.round(waitingInterval * 50 / 1000)
-                        +   ' '+ labels['GenericSeconds'] +'.'
-                    );
+                    fail(labels['ErrorVideoPlayerReceivedNoData'].replace('%s', Math.round(waitingInterval * 50 / 1000)));
 
                 }
 
@@ -1750,10 +1809,10 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 vimeoPlayRequested = false;
                 switch (error.name) {
                     case 'PasswordError':
-                        FrameTrail.module('InterfaceModal').showErrorMessage('Vimeo '+ labels['ErrorVideoIsPasswordProtected']);
+                        FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorVideoIsPasswordProtected'], { retry: false });
                     break;
                     case 'PrivacyError':
-                        FrameTrail.module('InterfaceModal').showErrorMessage('Vimeo '+ labels['ErrorVideoNotFoundOrPrivate']);
+                        FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorVideoNotFoundOrPrivate'], { retry: false });
                     break;
                     case 'NotAllowedError':
                         // The browser refuses to play without a click (autoplay): the viewer presses play.
@@ -1765,7 +1824,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                     break;
                     default:
                         // Some other error occurred
-                        FrameTrail.module('InterfaceModal').showErrorMessage('Vimeo '+ labels['GenericError'] +': '+ error.name);
+                        FrameTrail.module('InterfaceModal').showVideoError(labels['ErrorPlaybackError'] + ' (' + error.name + ')');
                     break;
                 }
             });
@@ -2344,6 +2403,10 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
         window.clearInterval(highPriorityIntervalID);
         window.clearInterval(lowPriorityIntervalID);
+
+        // A video element the page adopted goes on to the next hypervideo: its load is not mine any more.
+        mediaFailed = null;
+        videoElement.removeEventListener('error', onMediaError, true);
 
         if (HypervideoModel.videoType == 'canvas') {
             window.clearInterval(nullVideoIntervalID);

@@ -668,7 +668,7 @@ FrameTrail.defineModule('StorageManager', function(FrameTrail) {
      * once one is open; rejects when closed (options.closable).
      *
      * @method openStorageDialog
-     * @param {Object} [options] { closable, allowNew }
+     * @param {Object} [options] { closable, allowNew, problem (why the one that was open could not be loaded) }
      * @return {Promise<String>}
      */
     function openStorageDialog(options) {
@@ -739,6 +739,12 @@ FrameTrail.defineModule('StorageManager', function(FrameTrail) {
             message.className = 'message error';
             message.style.flexBasis = '100%';
             ctrl.widget().querySelector('.ft-dialog-buttonpane').prepend(message);
+
+            // Why the folder or file that was open could not be loaded (options.problem)
+            if (options.problem) {
+                message.textContent = options.problem;
+                message.classList.add('active');
+            }
 
         });
 

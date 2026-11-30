@@ -470,7 +470,7 @@ transcriber: {
 
 The promise resolves with the WebVTT text and its language (a code of letters, digits, `_` and `-`; when missing, the language asked for). FrameTrail checks the text as the player reads it (`FrameTrailLint.checkVTT`) and asks before it replaces a transcript that has cues. A rejection is shown to the user with its message. Cue times are on the video's timeline, so a clip with an in point starts later than 0. A run goes on while the user works in other edit modes.
 
-**`transition`**: what the viewer sees while a link leads from one hypervideo to another, in place of the built-in looks (fade, wipe, iris). It runs when the instance's setting names the extension (`config.json` → `"hypervideoTransition": "<extension name>"`, or Administration → Advanced Settings, where it is listed by its `label`), and only for a jump from inside a hypervideo: a "Jump to hypervideo" action of a hotspot or a quiz answer, event code that writes the address, Back and Forward between hypervideos. Opening a hypervideo from the overview and every change while editing have no transition. FrameTrail does the rest: it holds the jump back, covers the whole player so that nothing can be clicked, changes the hypervideo, keeps it from playing under the cover, and leaves out its "Loading …" message.
+**`transition`**: what the viewer sees while a link leads from one hypervideo to another, in place of the built-in looks (fade, wipe, iris). It runs when the instance's setting names the extension (`config.json` → `"hypervideoTransition": "<extension name>"`, or Administration → Advanced Settings, where it is listed by its `label`), and only for a jump from inside a hypervideo: a "Jump to hypervideo" action of a hotspot or a quiz answer, event code that writes the address, Back and Forward between hypervideos. Opening a hypervideo from the overview and every change while editing have no transition. FrameTrail does the rest: it holds the jump back, covers the whole player so that nothing can be clicked, changes the hypervideo, keeps it from playing under the cover, and leaves out its start screen.
 
 ```javascript
 transition: {
@@ -513,6 +513,15 @@ FrameTrail.module('Localization').addLabels({
 ```
 
 A key that exists already is replaced, so prefix yours with the extension's name. A label missing in the current language is shown in English.
+
+### Telling the viewer something
+
+```javascript
+var notice = FrameTrail.module('InterfaceModal').showNotice(labels['HelloSent']);     // fades out after a few seconds
+FrameTrail.module('InterfaceModal').showNotice(labels['HelloFailed'], { error: true }); // stays until closed
+```
+
+A notice appears below the title bar, in the title bar's colours (the theme's outside the editing modes); `{ stay: true }` keeps one that is no error, and the handle it returns changes it (`notice.update(text, options)`) or takes it away (`notice.close()`). `showStatusMessage()` is the editor's message (Saving …, Changes saved): use it in an edit panel only.
 
 ### Styling
 

@@ -1442,15 +1442,106 @@
 }
 
 
+/* The video waits (loading, seeking, buffering): the indicator comes only after half a second, so a quick
+   seek shows nothing (ViewVideo.toggleVideoWorking). A shadow keeps the accent's ring visible on any picture. */
 .hypervideoContainer .videoContainer .workingIndicator {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 60px;
-    height: 60px;
-    margin-top: -30px;
-    margin-left: -30px;
+    width: 40px;
+    height: 40px;
+    margin-top: -20px;
+    margin-left: -20px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, .8)) drop-shadow(0 0 4px rgba(0, 0, 0, .5));
+    transition: opacity .2s ease, visibility 0s linear .2s;
+}
+
+.hypervideoContainer .videoContainer .workingIndicator.active {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity .3s ease .5s, visibility 0s linear .5s;
+}
+
+.hypervideoContainer .videoContainer.hasVideoError .workingIndicator {
     display: none;
+}
+
+/* The video cannot be loaded: a card on it says why (ViewVideo.showVideoError), in the theme's colours */
+.hypervideoContainer .videoContainer .videoError {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 31;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(420px, 90%);
+    max-height: 90%;
+    overflow: auto;
+    padding: 12px 20px 16px;
+    transform: translate(-50%, -50%);
+    background: var(--primary-bg-color);
+    color: var(--text-color);
+    border: 1px solid var(--frame-color, color-mix(in srgb, var(--text-color) 14%, transparent));
+    border-radius: var(--panel-radius, 8px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .45);
+    text-align: center;
+    cursor: default;
+    animation: videoErrorIn .25s ease;
+}
+
+/* The icon stands before the heading, on its line */
+.hypervideoContainer .videoContainer .videoError .videoErrorIcon {
+    margin-right: 6px;
+    font-size: 15px;
+    color: var(--accent-color);
+}
+
+.hypervideoContainer .videoContainer .videoError .videoErrorIcon::before {
+    margin: 0;
+}
+
+.hypervideoContainer .videoContainer .videoError .videoErrorTitle {
+    display: inline;
+    color: var(--accent-color);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.hypervideoContainer .videoContainer .videoError .videoErrorDetail {
+    margin: 4px 0 0;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.hypervideoContainer .videoContainer .videoError .videoErrorDetail:empty {
+    display: none;
+}
+
+.hypervideoContainer .videoContainer .videoError button {
+    margin-top: 12px;
+    padding: 5px 14px;
+    background: var(--secondary-bg-color);
+    color: var(--text-color);
+    border-color: transparent;
+}
+
+.hypervideoContainer .videoContainer .videoError button:hover,
+.hypervideoContainer .videoContainer .videoError button:focus-visible {
+    background: var(--accent-color);
+    color: var(--on-accent-color);
+}
+
+.hypervideoContainer .videoContainer .videoError button:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+@keyframes videoErrorIn {
+    from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); }
 }
 
 /* ===========================================

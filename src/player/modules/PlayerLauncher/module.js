@@ -197,10 +197,14 @@
     // Set up Overlay interface
     FrameTrail.initModule('InterfaceModal');
     FrameTrail.initModule('SignInWall');
-    FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageStateLoadingData']);
 
     // Set up the various data models
     FrameTrail.initModule('RouteNavigation');
+
+    // The start screen's line follows the load (InterfaceModal.progress): its steps are reached below,
+    // the data's own by Database.loadData's onStep, and the run is done when the video is ready.
+    var Progress = FrameTrail.module('InterfaceModal').progress,
+        bootRun  = Progress.start(FrameTrail.module('RouteNavigation').hypervideoID ? 'video' : 'overview');
     FrameTrail.initModule('StorageManager');
     FrameTrail.initModule('UserManagement');
     FrameTrail.initModule('AnimationLibrary');
@@ -262,6 +266,8 @@
 
         var storageMode = FrameTrail.getState('storageMode');
 
+        Progress.reach('storage', bootRun);
+
         if (storageMode === 'needsFolder') {
             // File System Access API available but no folder selected — prompt user
             showFolderPrompt();
@@ -272,8 +278,7 @@
             // Browser opened the file directly but doesn't support the File System Access API
             // (e.g. Firefox, Safari). There is no way to load persistent data in this context.
             // Only applies when no inline config was provided — examples with inline data work fine.
-            FrameTrail.module('InterfaceModal').hideLoadingScreen();
-            FrameTrail.module('InterfaceModal').showErrorMessage(labels['ErrorBrowserFileProtocol']);
+            FrameTrail.module('InterfaceModal').startupFailed(labels['ErrorBrowserFileProtocol'], { reload: false });
             return;
         }
 
@@ -330,8 +335,7 @@
 
         if (authNoticeOnBoot === 'signedout') {
             authNoticeOnBoot = null;
-            FrameTrail.module('InterfaceModal').showStatusMessage(labels['SignInWallSignedOut']);
-            FrameTrail.module('InterfaceModal').hideMessage(5000);
+            FrameTrail.module('InterfaceModal').showNotice(labels['SignInWallSignedOut']);
         }
 
         var intent = FrameTrail.module('UserManagement').consumeAuthIntent();
@@ -418,11 +422,19 @@
     function continueLoading() {
 
         // A wall is an answer, not a wait. Loading on underneath it would only
-        // produce requests that are going to be refused, and a spinner arguing
+        // produce requests that are going to be refused, and a line arguing
         // with the question on screen.
         if (FrameTrail.module('SignInWall').isVisible) {
             return;
         }
+
+        // The start screen's line: a load that was given up (a wall, the folder
+        // dialog) starts again; one that waited for somebody goes on.
+        if (!Progress.active) {
+            bootRun = Progress.start(FrameTrail.module('RouteNavigation').hypervideoID ? 'video' : 'overview');
+        }
+        Progress.resume();
+        Progress.reach('session', bootRun);
 
         // Private server instance (config.alwaysForceLogin): the _data files are
         // gated behind a valid session, so we must authenticate BEFORE loading
@@ -447,6 +459,7 @@
                 return;
             }
 
+            Progress.hold();
             FrameTrail.module('UserManagement').ensureAuthenticated(function() {
                 continueLoading();
             }, function() {}, true);
@@ -454,6 +467,8 @@
         }
 
         if (FrameTrail.module('RouteNavigation').hypervideoID) {
+
+            var hypervideoID = FrameTrail.module('RouteNavigation').hypervideoID;
 
             FrameTrail.module('Database').loadData(
 
@@ -469,6 +484,8 @@
 
                     function initVideoInterface() {
 
+                        Progress.reach('extensions', bootRun);
+
                         // Initialize UI modules after language is set so labels are correct
                         FrameTrail.initModule('Interface');
                         FrameTrail.initModule('HypervideoController');
@@ -477,7 +494,9 @@
 
                         if (FrameTrail.module('Database').config.alwaysForceLogin) {
                             FrameTrail.module('InterfaceModal').hideMessage();
+                            Progress.hold();
                             FrameTrail.module('UserManagement').ensureAuthenticated(function() {
+                                Progress.resume();
                                 initHypervideo();
                             }, function() {}, true);
                         } else {
@@ -491,20 +510,24 @@
                                 function () {
                                     try {
 
-                                    FrameTrail.module('InterfaceModal').setLoadingTitle(FrameTrail.module('Database').hypervideo.name);
+                                    Progress.reach('tags', bootRun);
+                                    Progress.title(FrameTrail.module('Database').hypervideo.name);
 
                                     FrameTrail.module('HypervideoModel').initModel(function(){
 
+                                        Progress.reach('model', bootRun);
+
                                         FrameTrail.module('Interface').create(function(){
 
-                                            FrameTrail.module('InterfaceModal').hideLoadingScreen();
+                                            Progress.reach('interface', bootRun);
 
                                             FrameTrail.module('HypervideoController').initController(
 
                                                 function(){
 
-                                                    // Finished
-                                                    FrameTrail.module('InterfaceModal').hideMessage();
+                                                    // Finished: the start screen goes once the video is ready
+                                                    // (or has gone already, at its cap).
+                                                    Progress.done(bootRun);
 
                                                     var hvVid = document.querySelector(FrameTrail.getState('target') + ' .hypervideo video.video');
                                                     if (hvVid) { hvVid.classList.remove('nocolor', 'dark'); }
@@ -522,8 +545,9 @@
 
                                                 function(errorMsg){
 
-                                                    // Fail: Init thread was aborted with:
-                                                    FrameTrail.module('InterfaceModal').showErrorMessage(errorMsg);
+                                                    // Fail: the video did not come. The rest of the
+                                                    // hypervideo is there: the video says why.
+                                                    FrameTrail.module('InterfaceModal').showVideoError(errorMsg);
 
                                                 }
 
@@ -536,14 +560,14 @@
 
                                     } catch (e) {
                                         console.error('FrameTrail init error:', e);
-                                        FrameTrail.module('InterfaceModal').showErrorMessage(labels['ErrorGeneric'] + ': ' + e.message);
+                                        FrameTrail.module('InterfaceModal').startupFailed(labels['ErrorGeneric'] + ': ' + e.message);
                                     }
 
                                 },
 
                                 function (errorMsg) {
                                     console.error('FrameTrail TagModel init error:', errorMsg);
-                                    FrameTrail.module('InterfaceModal').showErrorMessage(errorMsg || labels['ErrorCouldNotInitTagModel']);
+                                    FrameTrail.module('InterfaceModal').startupFailed(errorMsg || labels['ErrorCouldNotInitTagModel']);
                                 }
 
                             );
@@ -557,9 +581,26 @@
                 function(errorMsg){
 
                     // Fail: Init was aborted with:
-                    FrameTrail.module('InterfaceModal').showErrorMessage(errorMsg);
+                    // A hypervideo that does not exist does not come with a reload: the overview may
                     if (FrameTrail.module('StorageManager').isLocal()) {
-                        showFolderPrompt();
+                        showFolderPrompt(errorMsg);
+                    } else {
+                        FrameTrail.module('InterfaceModal').startupFailed(errorMsg, {
+                            reload:  errorMsg !== labels['ErrorHypervideoDoesNotExist'],
+                            actions: overviewAction()
+                        });
+                    }
+
+                },
+
+                function(step) {
+
+                    Progress.reach(step, bootRun);
+
+                    // The hypervideo's name is known with the index
+                    if (step === 'hypervideos') {
+                        var known = FrameTrail.module('Database').hypervideos[hypervideoID];
+                        if (known && known.name) { Progress.title(known.name); }
                     }
 
                 }
@@ -581,6 +622,8 @@
                     if (hvIDs.length === 1 && !FrameTrail.module('RouteNavigation').overviewRequested) {
                         FrameTrail.module('RouteNavigation').hypervideoID = hvIDs[0];
                         FrameTrail.changeState('viewMode', 'video');
+                        // The line goes on from where it is, through the steps of a hypervideo
+                        bootRun = Progress.start('video', { replan: true });
                         continueLoading();
                         return;
                     }
@@ -593,6 +636,8 @@
 
                     function initOverviewInterface() {
 
+                        Progress.reach('extensions', bootRun);
+
                         // Initialize UI modules after language is set so labels are correct
                         FrameTrail.initModule('Interface');
 
@@ -600,7 +645,9 @@
 
                         if (FrameTrail.module('Database').config.alwaysForceLogin) {
                             FrameTrail.module('InterfaceModal').hideMessage();
+                            Progress.hold();
                             FrameTrail.module('UserManagement').ensureAuthenticated(function() {
+                                Progress.resume();
                                 initOverview();
                             }, function() {}, true);
                         } else {
@@ -609,13 +656,13 @@
 
                         function initOverview() {
 
-                            FrameTrail.module('InterfaceModal').setLoadingTitle(FrameTrail.module('Database').overviewTitle);
+                            Progress.title(FrameTrail.module('Database').overviewTitle);
 
                             FrameTrail.module('Interface').create(function(){
 
                                 // Finished
-                                FrameTrail.module('InterfaceModal').hideMessage();
-                                FrameTrail.module('InterfaceModal').hideLoadingScreen();
+                                Progress.reach('interface', bootRun);
+                                Progress.done(bootRun);
 
                                 FrameTrail.module('Extensions').ready();
 
@@ -630,9 +677,27 @@
                 function(errorMsg){
 
                     // Fail: Init was aborted with:
-                    FrameTrail.module('InterfaceModal').showErrorMessage(errorMsg);
                     if (FrameTrail.module('StorageManager').isLocal()) {
-                        showFolderPrompt();
+                        showFolderPrompt(errorMsg);
+                    } else {
+                        FrameTrail.module('InterfaceModal').startupFailed(errorMsg);
+                    }
+
+                },
+
+                function(step) {
+
+                    Progress.reach(step, bootRun);
+
+                    // The title once it is known: the one hypervideo's, when it opens by itself
+                    if (step === 'hypervideos') {
+                        var hypervideos = FrameTrail.module('Database').hypervideos || {},
+                            ids         = Object.keys(hypervideos);
+                        if (ids.length === 1 && !FrameTrail.module('RouteNavigation').overviewRequested) {
+                            Progress.title(hypervideos[ids[0]].name);
+                        } else {
+                            Progress.title(FrameTrail.module('Database').overviewTitle);
+                        }
                     }
 
                 }
@@ -645,25 +710,51 @@
 
 
     /**
-     * Ask where the project is: a local folder or a project file (see
-     * StorageManager.openStorageDialog), then load it.
+     * Where a hypervideo could not be opened, the overview may still be: a way there
+     * for the start screen's failure (InterfaceModal.startupFailed).
      *
-     * @method showFolderPrompt
+     * @method overviewAction
+     * @return {Array}
      * @private
      */
-    function showFolderPrompt() {
-        FrameTrail.module('InterfaceModal').hideLoadingScreen();
+    function overviewAction() {
+
+        return [{
+            label: labels['GenericOverview'],
+            icon:  'icon-th-large',
+            run:   function() {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search + '#overview');
+                window.location.reload();
+            }
+        }];
+
+    }
+
+
+    /**
+     * Ask where the project is: a local folder or a project file (see
+     * StorageManager.openStorageDialog), then load it. The start screen's
+     * ground stays under the dialog, its title and line make way; a problem
+     * with the folder that was open is said in the dialog.
+     *
+     * @method showFolderPrompt
+     * @param {String} problem (optional)
+     * @private
+     */
+    function showFolderPrompt(problem) {
+        Progress.hold();
         FrameTrail.module('InterfaceModal').hideMessage();
 
-        FrameTrail.module('StorageManager').openStorageDialog({ closable: false }).then(function() {
+        FrameTrail.module('StorageManager').openStorageDialog({ closable: false, problem: problem }).then(function() {
             // Clear hypervideo hash — old ID likely doesn't exist in new folder
             if (window.location.hash) {
                 window.location.hash = '';
                 window.location.reload();
                 return;
             }
-            FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageStateLoadingData']);
-            FrameTrail.module('InterfaceModal').showLoadingScreen();
+            // Another folder: its load starts from the beginning
+            bootRun = Progress.start(FrameTrail.module('RouteNavigation').hypervideoID ? 'video' : 'overview');
+            Progress.reach('storage', bootRun);
             applyLocalGlobalCSS();
             continueLoading();
         });

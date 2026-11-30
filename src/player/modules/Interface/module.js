@@ -63,8 +63,6 @@ FrameTrail.defineModule('Interface', function(FrameTrail){
      */
     function create(callback) {
 
-        FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageStateLoadingInterface']);
-
         // Check if window is in iFrame
         var iFrame;
         try {

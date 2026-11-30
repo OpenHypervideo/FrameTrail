@@ -475,12 +475,15 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
                 case 0:
                     _lfs.classList.remove('error'); _lfs.classList.add('active', 'success'); _lfs.textContent = labels['MessageSuccessfullyRegistered'];
                     loginBox.querySelector('.loginTabButton').click();
-                    FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageUpdatingClientData']);
-                    FrameTrail.module('Database').loadData(function() {
-                        FrameTrail.module('InterfaceModal').showStatusMessage(labels['MessageClientDataUpdated']);
-                        FrameTrail.module('InterfaceModal').hideMessage(800);
-                    }, function() {
-                        FrameTrail.module('InterfaceModal').showErrorMessage(labels['ErrorUpdatingClientData']);
+                    // The data again, with the new account in it: said only when it fails (the login box
+                    // says the account is made). The resource manager has no InterfaceModal.
+                    FrameTrail.module('Database').loadData(function() {}, function() {
+                        var modal = FrameTrail.module('InterfaceModal');
+                        if (modal) {
+                            modal.showNotice(labels['ErrorUpdatingClientData'], { error: true });
+                        } else {
+                            console.error(labels['ErrorUpdatingClientData']);
+                        }
                     });
                     break;
                 case 1:
@@ -710,7 +713,7 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
             var modal   = FrameTrail.module('InterfaceModal');
 
             if (modal) {
-                modal.showErrorMessage(message);
+                modal.showNotice(message, { error: true });
             } else {
                 console.error(message);
             }
@@ -1166,8 +1169,7 @@ FrameTrail.defineModule('UserManagement', function(FrameTrail){
         var modal = FrameTrail.module('InterfaceModal');
 
         if (modal) {
-            modal.showStatusMessage(labels['MessageSessionEnded']);
-            modal.hideMessage(5000);
+            modal.showNotice(labels['MessageSessionEnded']);
         }
 
     }

@@ -58,7 +58,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                        <div class="expandLabel"><span class="icon-resize-full-1"></span></div>'
                         + '                    </div>'
                         + '                    <div class="workingIndicator">'
-                        + '                        <div class="workingSpinner"></div>'
+                        + '                        <div class="workingSpinner ring"></div>'
                         + '                    </div>'
                         + '                </div>'
                         + '                <div class="areaRightContainer layoutArea" data-area="areaRight">'
@@ -2060,24 +2060,81 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
 
     /**
-     * Toggles the visibility of the working (loading) indicator.
+     * Toggles the working (loading) indicator. It comes only when the video waits for more than
+     * half a second (a CSS transition delay), so a quick seek shows nothing.
      *
      * @method toggleVideoWorking
      * @param {Boolean} working
      */
     function toggleVideoWorking(working) {
 
-        if ( working ) {
-
-            WorkingIndicator.style.display = 'block';
-
-        } else {
-
-            WorkingIndicator.style.display = 'none';
-
-        }
+        WorkingIndicator.classList.toggle('active', !!working);
 
     };
+
+
+    /**
+     * The video cannot be loaded: a card on it says why (InterfaceModal.showVideoError), in the
+     * theme's colours, with "Try again" when retry is given. The start button goes, so a click
+     * beside the card does not try to play.
+     *
+     * @method showVideoError
+     * @param {String} heading
+     * @param {String} detail
+     * @param {Function} retry (optional)
+     */
+    function showVideoError(heading, detail, retry) {
+
+        hideVideoError();
+
+        var card     = document.createElement('div'),
+            icon     = document.createElement('span'),
+            title    = document.createElement('div'),
+            text     = document.createElement('p');
+
+        card.className = 'videoError';
+        card.setAttribute('role', 'alert');
+        icon.className = 'videoErrorIcon icon-attention';
+        icon.setAttribute('aria-hidden', 'true');
+        title.className = 'videoErrorTitle';
+        title.textContent = heading;
+        text.className = 'videoErrorDetail';
+        text.textContent = detail || '';
+
+        card.append(icon, title, text);
+
+        if (typeof retry === 'function') {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.innerHTML = '<span class="icon-arrows-cw"></span> ';
+            button.appendChild(document.createTextNode(labels['GenericTryAgain']));
+            button.addEventListener('click', function(evt) {
+                evt.stopPropagation();
+                retry();
+            });
+            card.appendChild(button);
+        }
+
+        // Clicks on the card stay on it (the video beneath would toggle playback)
+        card.addEventListener('click', function(evt) { evt.stopPropagation(); });
+
+        VideoStartOverlay.classList.add('inactive');
+        VideoStartOverlay.style.display = 'none';
+        VideoContainer.classList.add('hasVideoError');
+        VideoContainer.appendChild(card);
+
+    }
+
+
+    /**
+     * @method hideVideoError
+     */
+    function hideVideoError() {
+
+        VideoContainer.querySelectorAll(':scope > .videoError').forEach(function(card) { card.remove(); });
+        VideoContainer.classList.remove('hasVideoError');
+
+    }
 
     /**
      * I return the closest element from a given position {top: XX, left: XX} in a collection.
@@ -2481,6 +2538,12 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
          * @method previewBox
          */
         previewBox: previewBox,
+        /**
+         * A card on the video that says why it cannot be loaded (see InterfaceModal.showVideoError).
+         * @method showVideoError
+         */
+        showVideoError: showVideoError,
+        hideVideoError: hideVideoError,
         /**
          * I contain the CaptionContainer element.
          * @attribute CaptionContainer

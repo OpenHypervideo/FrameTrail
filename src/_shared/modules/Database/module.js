@@ -1544,17 +1544,22 @@
      * Then I call the nested load functions to fetch all data from the server.
      * I call my success or fail callback respectively.
      *
+     * onStep, when given, is told the name of every part once it is loaded
+     * ('config', 'resources', 'users', 'hypervideos', 'sequence', 'subtitles',
+     * 'contents', 'annotations'): the start screen's line follows them.
+     *
      * @method loadData
      * @param {Function} success
      * @param {Function} fail
+     * @param {Function} onStep (optional)
      */
-    function loadData(success, fail) {
+    function loadData(success, fail, onStep) {
+
+        var step = stepper(onStep);
 
         hypervideoID = FrameTrail.module('RouteNavigation').hypervideoID;
 
        if(!hypervideoID){
-
-            //FrameTrail.module('InterfaceModal').showStatusMessage('No Hypervideo is selected.');
 
             hypervideo    = null;
             sequence      = {};
@@ -1563,34 +1568,34 @@
             codeSnippets  = {};
             otherContents = [];
 
-            return  loadConfigData(function(){
+            return  loadConfigData(step('config', function(){
 
-                        loadResourceData(function(){
+                        loadResourceData(step('resources', function(){
 
-                            loadUserData(function(){
+                            loadUserData(step('users', function(){
 
-                                loadHypervideoData(function(){
+                                loadHypervideoData(step('hypervideos', function(){
 
                                     success.call();
 
-                                }, fail);
+                                }), fail);
 
-                            }, fail);
+                            }), fail);
 
-                        }, fail);
+                        }), fail);
 
-                    }, fail);
+                    }), fail);
         }
 
 
 
-        loadConfigData(function(){
+        loadConfigData(step('config', function(){
 
-            loadResourceData(function(){
+            loadResourceData(step('resources', function(){
 
-                loadUserData(function(){
+                loadUserData(step('users', function(){
 
-                    loadHypervideoData(function(){
+                    loadHypervideoData(step('hypervideos', function(){
 
 
                         hypervideo = hypervideos[hypervideoID];
@@ -1602,36 +1607,72 @@
 
                         }
 
-                        loadSequenceData(function(){
-
-                            loadSubtitleData(function(){
-
-                                loadContentData(function(){
-
-                                    loadAnnotationData(function(){
-
-                                        success.call();
-
-                                    }, fail);
-
-                                }, fail);
-
-                            }, fail);
-
-                        }, fail);
+                        loadHypervideoParts(success, fail, step);
 
 
-                    }, fail);
+                    }), fail);
 
 
-                }, fail);
+                }), fail);
 
-            }, fail);
+            }), fail);
 
-        }, fail);
+        }), fail);
 
 
     };
+
+
+    /**
+     * I wrap a callback so that it reports its step first (see loadData).
+     *
+     * @method stepper
+     * @param {Function} onStep (optional)
+     * @return {Function} step(name, callback) → callback
+     * @private
+     */
+    function stepper(onStep) {
+
+        return function(name, callback) {
+            return function() {
+                if (typeof onStep === 'function') {
+                    try { onStep(name); } catch (e) { console.error(e); }
+                }
+                return callback.apply(this, arguments);
+            };
+        };
+
+    }
+
+
+    /**
+     * I load what belongs to the hypervideo in hypervideo: its sequence,
+     * subtitles, contents and annotations.
+     *
+     * @method loadHypervideoParts
+     * @private
+     */
+    function loadHypervideoParts(success, fail, step) {
+
+        loadSequenceData(step('sequence', function(){
+
+            loadSubtitleData(step('subtitles', function(){
+
+                loadContentData(step('contents', function(){
+
+                    loadAnnotationData(step('annotations', function(){
+
+                        success.call();
+
+                    }), fail);
+
+                }), fail);
+
+            }), fail);
+
+        }), fail);
+
+    }
 
 
 
@@ -1641,8 +1682,11 @@
      * @method updateHypervideoData
      * @param {Function} success
      * @param {Function} fail
+     * @param {Function} onStep (optional, see loadData)
      */
-    function updateHypervideoData(success, fail) {
+    function updateHypervideoData(success, fail, onStep) {
+
+        var step = stepper(onStep);
 
         hypervideoID = FrameTrail.module('RouteNavigation').hypervideoID;
 
@@ -1650,7 +1694,7 @@
         // one again from what is stored): everything is read as stored.
         editorHypervideoID = null;
 
-        loadHypervideoData(function(){
+        loadHypervideoData(step('hypervideos', function(){
 
             hypervideo = hypervideos[hypervideoID];
             editorHypervideoID = hypervideo ? hypervideoID : null;
@@ -1661,26 +1705,9 @@
 
             }
 
-            loadSequenceData(function(){
+            loadHypervideoParts(success, fail, step);
 
-                loadSubtitleData(function(){
-
-                    loadContentData(function(){
-
-                        loadAnnotationData(function(){
-
-                            success.call();
-
-                        }, fail);
-
-                    }, fail);
-
-                }, fail);
-
-            }, fail);
-
-
-        }, fail);
+        }), fail);
 
     };
 

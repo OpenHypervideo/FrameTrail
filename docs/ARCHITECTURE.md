@@ -135,7 +135,7 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `InteractionController` | Drag/drop, resize for editing |
 | `TimelineController` | Timeline UI and scrubbing |
 | `Interface` | Main UI coordinator |
-| `InterfaceModal` | Dialogs, loading screens |
+| `InterfaceModal` | The start screen and its progress line, failures (start screen, card on the video), notices, the editor's status messages |
 | `Sidebar` | Sidebar panel management |
 | `Titlebar` | Top bar with controls |
 | `ViewVideo` | Video player view |
@@ -161,7 +161,7 @@ The `PlayerLauncher` module orchestrates initialization:
 
 ```
 1. Localization
-2. InterfaceModal (shows loading screen)
+2. InterfaceModal (shows the start screen)
 3. RouteNavigation
 4. StorageManager (detects storage mode)
 5. UserManagement
@@ -189,7 +189,7 @@ Slots: a side panel (`.sidePanel`, docked right of `.mainContainer`, which narro
 
 `HypervideoTransition` (`src/player/modules/HypervideoTransition/`) covers the player while a jump leads from one hypervideo to another (`config.json` → `hypervideoTransition`: `fade`, `wipe`, `iris`, or the name of an extension with a `transition` slot), and starts a hypervideo that has `config.autoplay`. Its rules are the pure `FrameTrailTransition` (`src/_shared/frametrail-core/transition/`, tested in Node): the states `idle`, `leave`, `covered`, `wait`, `arrived`, `enter`, and what a change of the address means in each.
 
-The hooks: `RouteNavigation.routeHasChanged()` asks `takes(id)` / `stays(overview)` before it applies a route (while a phase runs, a jump waits, and `applyRoute()` reads the address again when the phase is over); `HypervideoModel.updateHypervideo()` reports `switching(id)` (no "Loading …" message under the cover) and `arrived(id, cameHere)`; `InterfaceModal.showErrorMessage()` reports `failed()`; `HypervideoController.play()` asks `holdPlay()`, and its `reportEnded()` skips a hypervideo that is being left. `updateHypervideo()` clears every timer on the page, so the module uses none: a phase ends with its animation (`Animation.finished`) or the extension's promise, and the caps are checked on animation frames.
+The hooks: `RouteNavigation.routeHasChanged()` asks `takes(id)` / `stays(overview)` before it applies a route (while a phase runs, a jump waits, and `applyRoute()` reads the address again when the phase is over); `HypervideoModel.updateHypervideo()` reports `switching(id)` (the start screen stays hidden under the cover) and `arrived(id, cameHere)`; every failure `InterfaceModal` shows (`startupFailed()`, `showVideoError()`, `showErrorMessage()`) reports `failed()`; `HypervideoController.play()` asks `holdPlay()`, and its `reportEnded()` skips a hypervideo that is being left. `updateHypervideo()` clears every timer on the page, so the module uses none: a phase ends with its animation (`Animation.finished`) or the extension's promise, and the caps are checked on animation frames.
 
 ### Areas That Open With Their Annotations
 
