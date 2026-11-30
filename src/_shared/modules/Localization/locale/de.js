@@ -932,6 +932,8 @@ window.FrameTrail_L10n['de'] = {
     "SettingsVideoFitCover": "Füllend (Ränder beschneiden)",
     "SettingsVideoSource": "Video auswählen oder eine Dauer für ein leeres Video festlegen",
     "SettingsVisualEditor": "Visueller Editor",
+    "ShareEmbedCode": "Code zum Einbetten",
+    "ShareLink": "Link",
     "SidebarChapters": "Kapitel",
     "SidebarLayoutEditor": "Layout-Editor",
     "SidebarMyAnnotations": "Meine Annotationen",

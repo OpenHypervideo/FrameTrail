@@ -54,11 +54,13 @@ FrameTrail.defineModule('PairingDialog', function(FrameTrail){
 
     /**
      * I open the dialog and, unless a room is open already, ask the
-     * PairingHost to open one.
+     * PairingHost to open one. I am drawn in the theme of the element I was
+     * opened from (the pairing button), as the player's other dialogs are.
      *
      * @method open
+     * @param {HTMLElement} [origin] the element whose theme I take
      */
-    function open() {
+    function open(origin) {
 
         var Host = FrameTrail.module('PairingHost');
 
@@ -100,7 +102,8 @@ FrameTrail.defineModule('PairingDialog', function(FrameTrail){
             title:        labels['PairingTitle'],
             icon:         'icon-mobile-1',
             content:      content,
-            inheritTheme: document.querySelector(FrameTrail.getState('target')),
+            inheritTheme: origin || document.querySelector(FrameTrail.getState('target')),
+            classes:      'playerDialog',
             modal:        true,
             resizable:    false,
             width:        620,

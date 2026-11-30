@@ -337,10 +337,10 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
         var _sdWrapper = document.createElement('div');
         _sdWrapper.innerHTML = '<div class="shareDialog">'
-                        + '    <div>Link</div>'
-                        + '    <input type="text" value="'+ FrameTrailMarkup.escapeAttribute(url) +'"/>'
-                        + '    <div>Embed Code</div>'
-                        + '    <textarea class="m-0" style="height: 100px;" readonly>'+ FrameTrailMarkup.escapeText(embedCode) +'</textarea>'
+                        + '    <label for="shareLink">'+ labels['ShareLink'] +'</label>'
+                        + '    <input type="text" id="shareLink" value="'+ FrameTrailMarkup.escapeAttribute(url) +'" readonly/>'
+                        + '    <label for="shareEmbedCode">'+ labels['ShareEmbedCode'] +'</label>'
+                        + '    <textarea id="shareEmbedCode" class="m-0" style="height: 100px;" readonly>'+ FrameTrailMarkup.escapeText(embedCode) +'</textarea>'
                         + '</div>';
         var shareDialog = _sdWrapper.firstElementChild;
 
@@ -356,6 +356,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             icon:      'icon-share',
             content:   shareDialog,
             inheritTheme: SharingWidget,
+            classes:   'playerDialog',
             modal:     true,
             resizable: false,
             width:     500,
@@ -367,7 +368,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     });
 
     PairingButton.addEventListener('click', function() {
-        FrameTrail.module('PairingDialog').open();
+        FrameTrail.module('PairingDialog').open(PairingButton);
     });
 
     /**
