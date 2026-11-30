@@ -1365,6 +1365,19 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
         VideoContainer.style.width = videoContainerWidth + 'px';
 
+        var videoWidth = (_video.videoWidth) ? _video.videoWidth : 1920;
+        var videoHeight = (_video.videoHeight) ? _video.videoHeight : 1080;
+
+        // In a narrow player the video's container is no higher than the video at its full width, where left and right
+        // areas are stacked with it (style.css, "Narrow container layout"): that height, resolved by the stylesheet in the
+        // same layout (100cqw is the main container's width, less the frame of Preview), so it never feeds back through
+        // followVideoContainer. Not in the edit modes but Preview, and not with a ring, whose strip lies below the video.
+        if (!inEditMode && FrameTrail.getState('editMode') != 'layout' && !FrameTrail.getState('hv_config_areaCircularVisible')) {
+            VideoContainer.style.setProperty('--ft-video-height', 'calc((100cqw - ' + editBorder + 'px) * ' + (videoHeight / videoWidth) + ')');
+        } else {
+            VideoContainer.style.removeProperty('--ft-video-height');
+        }
+
         var _vcH = VideoContainer.offsetHeight;
 
         if (_vcH < 10) {
@@ -1387,9 +1400,6 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             _video.style.height = FrameTrail.getState('viewSize')[1] + 'px';
             _video.style.width = FrameTrail.getState('viewSize')[0] + 'px';
         }
-
-        var videoWidth = (_video.videoWidth) ? _video.videoWidth : 1920;
-        var videoHeight = (_video.videoHeight) ? _video.videoHeight : 1080;
 
         // The ring around the video (the circular area) fills the space; the video goes into the block it leaves.
         // Controls that hide themselves lie over the bottom of the player, so there the ring ends above them.
@@ -1426,6 +1436,11 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             // isMobileWidth skips subtracting the side-area widths from
             // videoContainerWidth but those areas still occupy flex space.
             ratio = Math.min(VideoContainer.offsetWidth / videoWidth, _vcH / videoHeight);
+            // A container as high as the video at its width (a narrow player) has a height rounded to whole pixels:
+            // within a pixel the video takes the whole width, rather than leaving a hairline at either side
+            if (Math.abs(_vcH - VideoContainer.offsetWidth * videoHeight / videoWidth) < 1) {
+                ratio = VideoContainer.offsetWidth / videoWidth;
+            }
             scaledWidth = videoWidth * ratio;
             scaledHeight = videoHeight * ratio;
 

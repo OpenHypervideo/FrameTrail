@@ -869,6 +869,16 @@
     --transcript-lines: 12;
 }
 
+/* … but in a narrow player (768px and less: a phone) one column that scrolls downwards, as at the sides: the strip
+   showed one column there, and turned it like a page */
+@container ft-root (max-width: 768px) {
+    :is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] .contentViewContents .transcriptContainer {
+        columns: auto;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+}
+
 /* The search field stays at the strip's start while the columns scroll */
 :is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] .transcriptSearchInput {
     position: sticky;

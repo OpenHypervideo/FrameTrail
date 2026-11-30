@@ -767,6 +767,8 @@ The size itself is the custom property `--view-size`: the view's height in the t
 
 `--view-fit` is the height the content needs (set by FrameTrail on the area for the types that are as high as their content, missing for the others). Rules written for earlier versions, which set `flex-basis` and `min-height` (or `flex` and `min-width`) of `.areaBottomContainer[data-size="…"]` and the like, keep working: they outweigh `--view-size`.
 
+In a player 768px wide or less (a phone held upright) the left area, the video and the right area are rows of one column, and the left and right areas' tabs lie across them. The video's row is as high as the video at the full width, and the open left and right areas share the rest; only when the room is too short for that do all rows share it equally. A transcript in the top or bottom area is one column there that scrolls downwards, as high as the lines of its size.
+
 ### Lists of Annotations
 
 A medium collection view in the left or right area is a list: a row per annotation with its picture and its title beside it, and a text as a card with its title and its whole text. A row is 110px high with a picture 160px wide; in a player 1200px wide or less, and on a paired phone, it is 82px high with a picture 120px wide, and its title ends after three lines (the cards of a medium collection view in the top and bottom areas are 120px wide there too, in a strip of 92px instead of 120px). Three custom properties size it at every width, set on the area, on a view (through the view's CSS class) or on single rows:

@@ -1978,16 +1978,49 @@
         display: none !important;
     }
 
+    /* Their tabs lie across them, as the top and bottom areas' do (and not turned along their side): the left area's below
+       its views, next to the video, as the top area's; the right area's above them, as the bottom area's. So a closed
+       area is its row of tabs. */
+    .hypervideoContainer > .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"]) > .layoutAreaTabs {
+        top: 0;
+        right: 0;
+        width: 100%;
+        transform: none;
+    }
+
+    .hypervideoContainer > .layoutArea[data-area="areaLeft"] > .layoutAreaTabs {
+        top: auto;
+        bottom: 0;
+    }
+
+    .hypervideoContainer > .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"]) > .layoutAreaTabs .contentViewTab .contentViewTabName [class^="icon-"]::before {
+        transform: none;
+    }
+
+    .hypervideoContainer > .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"]):not(.hiddenTabs) .contentViewContainer {
+        top: 0;
+        right: auto;
+        left: 0;
+        width: 100%;
+        height: calc(100% - 36px);
+    }
+
+    .hypervideoContainer > .layoutArea[data-area="areaRight"]:not(.hiddenTabs) .contentViewContainer {
+        top: 36px;
+    }
+
     .areaLeftContainer.closed, .areaRightContainer.closed {
         flex: 0 0 36px !important;
         min-width: 0 !important;
         min-height: 36px;
     }
 
+    /* (without its border too: it would be a line across the player where the area was) */
     .areaLeftContainer.closed.hiddenTabs, .areaRightContainer.closed.hiddenTabs {
         flex: 0 0 0px !important;
         min-height: 0;
         overflow: hidden;
+        border-width: 0;
     }
 
     .startEditButton {
@@ -1998,6 +2031,37 @@
         order: 0;
         flex: 1 1 100%;
         width: 100%;
+    }
+
+    /* In the player and in Preview the left area, the video and the right area are rows of one column, so the size of
+       each is its height: an area that opens or closes does so downwards (in a row that wraps it grew and shrank sideways
+       from the middle). The edit modes, whose panel is in the same box and which hide the areas, keep the rows above.
+
+       The video's row is never higher than the video at its full width (--ft-video-height, set by adjustHypervideo in
+       module.js), where a left or right area with a view is shown: the open areas share the rest. When the room is short,
+       all rows share it equally, as before. What nobody takes (all areas closed, or one closing) is the video's margin,
+       in the video's background colour, as the bars around the video were: so an area that closes gives its room to the
+       margins frame by frame, and the video only moves. Without such an area, and with a ring (its strip lies below the
+       video in the same box), the video's row fills the room as before. */
+    .mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .hypervideoContainer {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        background: var(--video-background-color);
+    }
+
+    .mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .hypervideoContainer > :is(.areaLeftContainer, .areaRightContainer):not(.closed) {
+        flex: 1 1 0px !important;
+        min-height: 0;
+    }
+
+    .mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .hypervideoContainer > .videoContainer {
+        flex: 1 1 0px;
+        min-height: 0;
+        margin-block: auto;
+    }
+
+    .mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .hypervideoContainer:has(> :is(.areaLeftContainer, .areaRightContainer) .contentViewContainer) > .videoContainer {
+        max-height: var(--ft-video-height);
     }
 
     /* A large top or bottom area takes less of a narrow player, with or without tabs (so a view without tabs is the higher one) */

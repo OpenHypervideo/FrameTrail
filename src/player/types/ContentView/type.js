@@ -1362,8 +1362,8 @@ FrameTrail.defineType(
                         if (!self.contentViewContainer.classList.contains('active')) { return; }
                         var firstActiveElement = container.querySelector(activeSelector);
                         if (!firstActiveElement) { return; }
-                        // A transcript in a strip is columns that scroll sideways
-                        if (self.contentViewData.type == 'Transcript' && self.isHorizontalArea()) {
+                        // A transcript in a strip is columns that scroll sideways (one column that scrolls downwards in a narrow player, as at the sides)
+                        if (self.contentViewData.type == 'Transcript' && self.isHorizontalArea() && window.getComputedStyle(container).columnWidth !== 'auto') {
                             self._showTranscriptColumn(firstActiveElement);
                             return;
                         }

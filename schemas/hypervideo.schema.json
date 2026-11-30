@@ -239,7 +239,7 @@
                             "default": ""
                         },
                         "contentSize": {
-                            "description": "Size of the view. In the top and bottom areas the text runs in columns and the area is as high as the text, up to 3 (`small`), 6 (`medium`) or 12 (`large`) lines; what does not fit goes on in columns to the right. In the left and right areas it is one column, `medium` or `large` wide: there is no `small` there (too narrow to read), such a view is shown, and saved, as `medium`.",
+                            "description": "Size of the view. In the top and bottom areas the text runs in columns and the area is as high as the text, up to 3 (`small`), 6 (`medium`) or 12 (`large`) lines; what does not fit goes on in columns to the right (in a player 768px wide or less it is one column that scrolls). In the left and right areas it is one column, `medium` or `large` wide: there is no `small` there (too narrow to read), such a view is shown, and saved, as `medium`.",
                             "type": "string",
                             "enum": ["small", "medium", "large"],
                             "default": "small"
