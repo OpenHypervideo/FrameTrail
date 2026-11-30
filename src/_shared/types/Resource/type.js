@@ -446,11 +446,11 @@ FrameTrail.defineType(
                         hypervideoID = fromPlayer ? FrameTrail.module('RouteNavigation').hypervideoID : null,
                         resumePlayback = false;
 
-                    // List views show the thumbnail in a ::before pseudo-element (ancestor-dependent CSS). A clone would lose that context, so the poster is a clean element with the picture.
+                    // List views show the thumbnail in a ::before pseudo-element (ancestor-dependent CSS). A clone would lose that context, so the poster is a clean element with the picture. In the left and right areas: a medium view, and a small one where the player is narrow (its one-line rows, ContentView/style.css).
                     var isListView = !!(elementOrigin.closest('.view-list') ||
                         (elementOrigin.closest('.collectionElement') &&
-                         elementOrigin.closest('[data-size="medium"]') &&
-                         (elementOrigin.closest('[data-area="areaLeft"]') || elementOrigin.closest('[data-area="areaRight"]'))));
+                         (elementOrigin.closest('[data-area="areaLeft"]') || elementOrigin.closest('[data-area="areaRight"]')) &&
+                         (elementOrigin.closest('[data-size="medium"]') || window.getComputedStyle(elementOrigin, '::before').content !== 'none')));
 
                     /**
                      * Where the thumbnail is shown now, or null when it is gone. Asked again for closing: collections follow the playback, the ring is laid out again.

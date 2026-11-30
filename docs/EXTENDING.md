@@ -782,6 +782,8 @@ A medium collection view in the left or right area is a list: a row per annotati
 
 A text higher than `--text-card-max` (260px) fades out and opens in the preview on a click; a shorter one has nothing to open.
 
+In a player 768px wide or less, where the left and right areas are rows above and below the video, a small collection view there is a list too: one line per annotation, with its picture and type icon, then its tag labels and its title, cut with an ellipsis. A text shows its title, or else the beginning of its text.
+
 An annotation without a picture shows its type's icon in the middle of a plain pane; its thumbnail has the class `noPicture`.
 
 With "Show tags above the titles" in a collection view's settings, every item has a line with the labels of its tags above its title (`.resourceTags`). Each label is a `.resourceTag` that also has the tag's id as a class, which is how a tag gets a colour of its own:
