@@ -1353,20 +1353,32 @@
     left: 0;
     width: 100%;
     height: 100%;
-    /*background: rgba(0, 0, 0, .4);
-    transition-property: background;
-    transition-duration: 600ms;*/
     z-index: 29;
 }
 
 .hypervideoContainer .videoContainer .videoStartOverlay:hover {
     cursor: pointer;
-    /*background: rgba(0, 0, 0, .6);*/
 }
 
+/* Until the first play the picture lies under a tint of the theme's ground, so the start button stands out from the frame and its overlays. On the picture only, above every overlay in it (their zIndex has no upper bound; the quiz panel stays above), not on the bars beside it or the ring around it. It fades as the video starts. */
+.hypervideoContainer .videoContainer .hypervideo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2147482999;
+    background: color-mix(in srgb, var(--primary-bg-color) 45%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 300ms ease;
+}
+
+.hypervideoContainer .videoContainer:has(> .videoStartOverlay:not(.inactive)) > .hypervideo::after {
+    opacity: 1;
+}
+
+/* The start button: the controls' play glyph, with no disc behind it (round all the same, for custom CSS that gives it a background). Nothing clips it, so its halo is whole. */
 .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig {
     --play-button-size: 80px;
-    background-color: var(--primary-bg-color);
     border: none;
     border-radius: 50%;
     height: var(--play-button-size);
@@ -1379,19 +1391,27 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
 }
 
+/* The glyph as a block of 1em, its ink centred in it; the triangle nudged right, where its weight is not. A halo of the ground keeps it readable on any frame (the theme holds its colour on its ground); in em, so it grows with the size. Grows a little while the pointer is over the video. */
 .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class^="icon-"]::before, .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class*=" icon-"]::before {
-    transition-duration: 600ms;
-    transition-property: opacity;
+    display: block;
+    margin: 0;
+    translate: 0.04em 0;
+    transition: scale 200ms ease;
     color: var(--primary-fg-color);
-    font-size: calc(var(--play-button-size) * 1.075);
-    opacity: .7;
+    font-size: var(--play-button-size);
+    text-shadow: 0.026em 0 0 var(--primary-bg-color), -0.026em 0 0 var(--primary-bg-color), 0 0.026em 0 var(--primary-bg-color), 0 -0.026em 0 var(--primary-bg-color), 0.018em 0.018em 0 var(--primary-bg-color), -0.018em 0.018em 0 var(--primary-bg-color), 0.018em -0.018em 0 var(--primary-bg-color), -0.018em -0.018em 0 var(--primary-bg-color), 0 0 0.2em color-mix(in srgb, var(--primary-bg-color) 85%, transparent), 0 0 0.7em color-mix(in srgb, var(--primary-bg-color) 50%, transparent);
 }
 
 .hypervideoContainer .videoContainer .videoStartOverlay:hover .playButtonBig [class^="icon-"]::before, .hypervideoContainer .videoContainer .videoStartOverlay:hover .playButtonBig [class*=" icon-"]::before {
-    opacity: 1;
+    scale: 1.08;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class^="icon-"]::before, .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class*=" icon-"]::before {
+        transition: none;
+    }
 }
 
 .hypervideoContainer .videoContainer .expandButton {

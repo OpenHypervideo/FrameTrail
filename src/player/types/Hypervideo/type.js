@@ -50,7 +50,7 @@ FrameTrail.defineType(
                     var _thumbWrapper = document.createElement('div');
                     _thumbWrapper.innerHTML = '<div class="hypervideoThumb" data-hypervideoid="'+ Markup.escapeAttribute(hypervideoID) +'" data-name="'+ Markup.escapeAttribute(this.data.name) +'" style="'+ thumbBackground +'">'
                                             + '<div class="hypervideoThumbContent">'
-                                            + '    <a href="'+ Markup.escapeAttribute(href) +'" class="hypervideoIcon"><span class="icon-play-circled"></span></a>'
+                                            + '    <a href="'+ Markup.escapeAttribute(href) +'" class="hypervideoIcon"><span class="icon-play-1"></span></a>'
                                             + '</div>'
                                             + '<div class="hypervideoTitle">'+ Markup.escapeText(this.data.name) +'</div>'
                                             + '</div>';

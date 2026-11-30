@@ -52,7 +52,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                        <div class="captionContainer"></div>'
                         + '                    </div>'
                         + '                    <div class="videoStartOverlay">'
-                        + '                        <div class="playButtonBig"><span class="icon-play-circled"></span></div>'
+                        + '                        <div class="playButtonBig"><span class="icon-play-1"></span></div>'
                         + '                    </div>'
                         + '                    <div class="expandButton">'
                         + '                        <div class="expandLabel"><span class="icon-resize-full-1"></span></div>'

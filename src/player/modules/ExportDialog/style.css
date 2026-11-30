@@ -27,9 +27,9 @@
     container-type: inline-size;
 }
 
-/* The hypervideo: the overview's thumb (Hypervideo/style.css), sized to the card. Its name stays on one line and its play icon (40px there) shrinks in a narrow card, so the two never meet. */
+/* The hypervideo: the overview's thumb (Hypervideo/style.css), sized to the card. Its name stays on one line and its play icon (48px there) shrinks in a narrow card, so the two never meet. */
 .exportDialog .exportPreview > .hypervideoThumb {
-    --play-size: min(40px, 19cqw);
+    --play-size: min(48px, 22cqw);
     float: none;
     width: 100%;
     height: auto;
@@ -61,8 +61,6 @@
 .exportDialog .exportPreview > .hypervideoThumb .hypervideoIcon [class^="icon-"]::before,
 .exportDialog .exportPreview > .hypervideoThumb .hypervideoIcon [class*=" icon-"]::before {
     font-size: var(--play-size);
-    margin-left: calc(var(--play-size) / -2);
-    margin-top: calc(var(--play-size) * -0.6);
 }
 
 /* The project: a folder, its title on the tab, a 16:9 tile in it for each hypervideo. */
@@ -127,19 +125,19 @@
     background: color-mix(in srgb, var(--primary-fg-color) 50%, var(--primary-bg-color));
 }
 
-/* The overview thumb's play icon in small: the glyph on a disc of the ground, about as large against the tile as the thumb's is against the thumb. */
+/* The overview thumb's play icon in small, with its halo of the ground, about as large against the tile as the thumb's is against the thumb. */
 .exportDialog .exportFolderTile > span {
     display: block;
-    font-size: max(6px, var(--tile) * 0.22);
+    font-size: max(8px, var(--tile) * 0.26);
     line-height: 1;
 }
 
 .exportDialog .exportFolderTile > span::before {
     display: block;
     margin: 0;
+    translate: 0.04em 0;
     color: var(--primary-fg-color);
-    background: var(--primary-bg-color);
-    border-radius: 50%;
+    text-shadow: 0.035em 0 0 var(--primary-bg-color), -0.035em 0 0 var(--primary-bg-color), 0 0.035em 0 var(--primary-bg-color), 0 -0.035em 0 var(--primary-bg-color), 0.025em 0.025em 0 var(--primary-bg-color), -0.025em 0.025em 0 var(--primary-bg-color), 0.025em -0.025em 0 var(--primary-bg-color), -0.025em -0.025em 0 var(--primary-bg-color), 0 0 0.2em color-mix(in srgb, var(--primary-bg-color) 85%, transparent), 0 0 0.7em color-mix(in srgb, var(--primary-bg-color) 50%, transparent);
 }
 
 .exportDialog .exportFolderTile.more {

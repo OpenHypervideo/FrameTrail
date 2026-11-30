@@ -64,7 +64,7 @@ FrameTrail.defineModule('ExportDialog', function(FrameTrail){
         for (var i = 0; i < cells; i++) {
             tiles += (i === 8 && count > 9)
                    ? '<span class="exportFolderTile more">+' + (count - 8) + '</span>'
-                   : '<span class="exportFolderTile"><span class="icon-play-circled"></span></span>';
+                   : '<span class="exportFolderTile"><span class="icon-play-1"></span></span>';
         }
         var folder = document.createElement('div');
         folder.className = 'exportFolder';

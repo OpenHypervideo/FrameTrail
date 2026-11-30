@@ -687,23 +687,21 @@ input:checked + .slider:before {
     background: linear-gradient(135deg, #7d93b442, #46587a5e);
 }
 
+/* The start button: the play triangle in the theme's colour with an edge of its ground, as on the video. The edge is a filter of the span, because the triangle is cut out of its ::after. */
 .themeItem .themeSamplePlay {
     position: relative;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--primary-fg-color);
-    box-shadow: 0 0 0 1px var(--primary-bg-color);
+    width: 9px;
+    height: 11px;
+    margin-left: 1px;
+    filter: drop-shadow(0 0 1px var(--primary-bg-color));
 }
 
 .themeItem .themeSamplePlay::after {
     content: "";
     position: absolute;
-    left: 4px;
-    top: 3px;
-    border-style: solid;
-    border-width: 3px 0 3px 5px;
-    border-color: transparent transparent transparent var(--primary-bg-color);
+    inset: 0;
+    background: var(--primary-fg-color);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .themeItem .themeSampleControls {

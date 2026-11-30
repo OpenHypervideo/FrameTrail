@@ -62,21 +62,24 @@
     cursor: pointer;
 }
 
+/* The player controls' play glyph, with no disc behind it: a halo of the ground keeps it readable on any picture (the theme holds its colour on its ground). In em, so custom CSS that only changes the size keeps it in place. The glyph's ink is centred in its 1em box; the triangle is nudged right, where its weight is not, and the whole lifted a little above the title strip. */
 .hypervideoThumb .hypervideoIcon [class^="icon-"]::before, .hypervideoThumb .hypervideoIcon [class*=" icon-"]::before {
     position: absolute;
     top: 50%;
     left: 50%;
-    font-size: 40px;
-    margin-left: -20px;
-    margin-top: -24px;
+    font-size: 48px;
+    margin-left: -0.5em;
+    margin-top: -0.6em;
+    translate: 0.04em 0;
     color: var(--primary-fg-color);
-    background: var(--primary-bg-color);
-    border-radius: 50%;
-    text-shadow: 0px 0px 20px var(--primary-bg-color);
+    text-shadow: 0.035em 0 0 var(--primary-bg-color), -0.035em 0 0 var(--primary-bg-color), 0 0.035em 0 var(--primary-bg-color), 0 -0.035em 0 var(--primary-bg-color), 0.025em 0.025em 0 var(--primary-bg-color), -0.025em 0.025em 0 var(--primary-bg-color), 0.025em -0.025em 0 var(--primary-bg-color), -0.025em -0.025em 0 var(--primary-bg-color), 0 0 0.2em color-mix(in srgb, var(--primary-bg-color) 85%, transparent), 0 0 0.7em color-mix(in srgb, var(--primary-bg-color) 50%, transparent);
 }
 
+/* The open hypervideo: the controls' pause glyph, which needs no nudge, scaled to the triangle's height (its bars are higher in the font). */
 .hypervideoThumb.activeHypervideo .hypervideoIcon [class^="icon-"]::before, .hypervideoThumb.activeHypervideo .hypervideoIcon [class*=" icon-"]::before {
-    content: "\f28b";
+    content: "\e8a9";
+    translate: none;
+    scale: 0.87;
 }
 
 .hypervideoThumb .hypervideoTitle {

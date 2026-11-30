@@ -159,7 +159,7 @@ FrameTrail.defineModule('OverviewMapSettingsDialog', function(FrameTrail){
         card.className = 'hypervideoThumb mapCard';
         card.style.backgroundImage = 'linear-gradient(135deg, var(--secondary-fg-color), var(--primary-fg-color))';
         card.innerHTML = '<div class="hypervideoThumbContent">'
-                       + '    <span class="hypervideoIcon"><span class="icon-play-circled"></span></span>'
+                       + '    <span class="hypervideoIcon"><span class="icon-play-1"></span></span>'
                        + '</div>'
                        + '<div class="hypervideoTitle"></div>';
         card.querySelector('.hypervideoTitle').textContent = labels['GenericHypervideo'];
