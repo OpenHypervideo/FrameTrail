@@ -44,3 +44,21 @@
 .ui-dialog[aria-describedby="loggedOutDialog"] {
     z-index: 100002;
 }
+
+/* My Settings: the row that creates an API token. The name takes the room the expiry and the button leave, and all three are one line of one height, edge to edge with the token list above: the global text input rule gives a field margins the select and the button do not have, and a select keeps the browser's smaller font unless it is given one. */
+.apiTokenCreate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.apiTokenCreate .apiTokenName {
+    flex: 1 1 180px;
+    min-width: 0;
+    margin: 0;
+}
+
+.apiTokenCreate .apiTokenExpiry {
+    font-size: 14px;
+}
