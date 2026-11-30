@@ -1069,7 +1069,7 @@ window.FrameTrail_L10n['fr'] = {
     "UserDividerOr": "ou",
     "UserEditAsGuest": "Modifier en tant qu'invité",
     "UserExternalAccountNote": "Votre compte est géré par %s.",
-    "UserGuestEditNote": "Modifier et exporter des hypervideos existants sans compte. Vous ne pourrez pas créer ou supprimer des hypervideos. Les modifications sont effectuées entièrement dans votre navigateur et ne peuvent pas être enregistrées sur le serveur.",
+    "UserGuestEditNote": "Modifier sans compte. Les modifications sont effectuées entièrement dans votre navigateur. Une fois terminé, vous pouvez télécharger / exporter vos modifications.",
     "UserGuestName": "Votre nom",
     "UserInactive": "Inactif",
     "UserLogin": "Connexion",

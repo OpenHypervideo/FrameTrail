@@ -1069,7 +1069,7 @@ window.FrameTrail_L10n['en'] = {
     "UserDividerOr": "or",
     "UserEditAsGuest": "Edit as Guest",
     "UserExternalAccountNote": "Your account is managed by %s.",
-    "UserGuestEditNote": "Edit and export existing hypervideos without an account. You will not be able to create or delete hypervideos. Changes happen fully in your browser and cannot be saved to the server.",
+    "UserGuestEditNote": "Edit without an account. Changes happen fully in your browser. When you're finished, you can download / export your changes.",
     "UserGuestName": "Your name",
     "UserInactive": "Inactive",
     "UserLogin": "Login",
