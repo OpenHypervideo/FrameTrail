@@ -85,6 +85,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                <div class="ui-slider-range"></div>'
                         + '                <div class="ui-slider-handle"><div class="ui-slider-handle-circle"><div class="ui-slider-handle-circle-inner"></div></div></div>'
                         + '            </div>'
+                        + '            <div class="controlMenuBackdrop"></div>'
                         + '            <div class="controls">'
                         + '                <div class="leftControlPanel">'
                         + '                    <div class="playButton playerControl"><span class="icon-play-1"></span></div>'
@@ -185,6 +186,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         TranscriptTimeline          = domElement.querySelector('.transcriptTimeline'),
 
         Controls                    = domElement.querySelector('.controls'),
+        ControlMenuBackdrop         = domElement.querySelector('.controlMenuBackdrop'),
         SharingWidget               = domElement.querySelector('.sharingWidget'),
         PairingButton               = domElement.querySelector('.pairingButton'),
         AnnotationSearchButton      = domElement.querySelector('.annotationSearchButton'),
@@ -531,16 +533,10 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     layoutAreasButton.addEventListener('click', function(evt) {
         evt.stopPropagation();
 
-        Controls.querySelectorAll('.rightControlPanel .active:not([data-config]):not(.layoutAreasButton):not(.layoutAreasPanel)').forEach(function(el) { el.classList.remove('active'); });
-        closeCaptionPanel();
-
-        if (!layoutAreasPanel.classList.contains('active')) {
+        if (openMenu !== layoutAreasPanel) {
             updateLayoutAreasPanel();
-            layoutAreasPanel.classList.add('active');
-            addOutsideClickHandler();
-        } else {
-            layoutAreasPanel.classList.remove('active');
         }
+        toggleControlMenu(layoutAreasPanel);
 
     });
 
@@ -657,17 +653,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     captionsButton.addEventListener('click', function(evt) {
         evt.stopPropagation();
 
-        Controls.querySelectorAll('.rightControlPanel .active:not([data-config]):not(.captionsButton):not(.captionSelectContainer):not(.annotationSetButton)').forEach(function(el) { el.classList.remove('active'); });
-        layoutAreasPanel.classList.remove('active');
-
-        if ( !captionContainer.classList.contains('active') ) {
-            captionContainer.classList.add('active');
+        if (toggleControlMenu(captionContainer)) {
             fitControlMenu(captionContainer, captionsButton, true);
-            VideoContainer.style.opacity = '0.3';
-            domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '0.3'; });
-            addOutsideClickHandler();
-        } else {
-            closeCaptionPanel();
         }
 
     });
@@ -676,40 +663,95 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         evt.stopPropagation();
     });
 
-    function closeCaptionPanel() {
-        captionContainer.classList.remove('active');
-        VideoContainer.style.opacity = '1';
-        domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '1'; });
-    }
-
     var chapterButton = Controls.querySelector('.chapterButton');
     var chapterContainer = chapterButton.querySelector('.chapterSelectContainer');
 
     chapterButton.addEventListener('click', function(evt) {
-        if (evt.target.closest('.chapterSelectContainer')) { return; }
+
+        // A chapter is chosen (its row seeks): the menu has done its work
+        if (evt.target.closest('.chapterSelectContainer')) {
+            if (evt.target.closest('.chapterSelect')) {
+                closeControlMenus();
+            }
+            return;
+        }
+
         evt.stopPropagation();
 
-        Controls.querySelectorAll('.rightControlPanel .active:not([data-config]):not(.chapterButton):not(.chapterSelectContainer):not(.annotationSetButton)').forEach(function(el) { el.classList.remove('active'); });
-        layoutAreasPanel.classList.remove('active');
-
-        if ( !chapterContainer.classList.contains('active') ) {
-            closeCaptionPanel();
-            chapterContainer.classList.add('active');
+        if (toggleControlMenu(chapterContainer)) {
             fitControlMenu(chapterContainer, chapterButton, false);
-            VideoContainer.style.opacity = '0.3';
-            domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '0.3'; });
-            addOutsideClickHandler();
-        } else {
-            closeChapterPanel();
         }
 
     });
 
-    function closeChapterPanel() {
-        chapterContainer.classList.remove('active');
-        VideoContainer.style.opacity = '1';
-        domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '1'; });
+    // The menu of the control bar that is open (chapters, captions or layout areas), or null
+    var openMenu = null;
+
+    /**
+     * I open a menu of the control bar (chapters, captions, layout areas), or close it when it is the one open. One is
+     * open at a time. While it is, the rest of the player is dimmed behind the control bar, as behind a dialog
+     * (.controlMenuOpen on the player container: its stylesheet shows .controlMenuBackdrop), and a click or tap outside
+     * the menu, Escape (InteractionController), leaving the video view and entering an edit mode close it. A click on
+     * the backdrop does nothing else.
+     *
+     * Nothing else of the control bar is touched: .active on its buttons is state (fullscreen, muted, captions shown,
+     * phones paired), and clearing it showed the wrong icons.
+     *
+     * @method toggleControlMenu
+     * @private
+     * @param {HTMLElement} menu
+     * @return {Boolean} whether it opened
+     */
+    function toggleControlMenu(menu) {
+
+        var wasOpen = (openMenu === menu);
+
+        closeControlMenus();
+
+        if (wasOpen) { return false; }
+
+        menu.classList.add('active');
+        openMenu = menu;
+        PlayerContainer.classList.add('controlMenuOpen');
+        document.addEventListener('click', closeOnClickOutside);
+
+        return true;
+
     }
+
+    /**
+     * I close the open menu of the control bar.
+     *
+     * @method closeControlMenus
+     * @return {Boolean} whether a menu was open
+     */
+    function closeControlMenus() {
+
+        if (!openMenu) { return false; }
+
+        openMenu.classList.remove('active');
+        openMenu = null;
+        PlayerContainer.classList.remove('controlMenuOpen');
+        document.removeEventListener('click', closeOnClickOutside);
+
+        // The controls stayed while the menu was open (toggleUserActive): they hide now if the viewer is inactive
+        if (FrameTrail.getState('userActive') === false) {
+            toggleUserActive(false);
+        }
+
+        return true;
+
+    }
+
+    function closeOnClickOutside(evt) {
+        if (openMenu && openMenu.contains(evt.target)) { return; }
+        closeControlMenus();
+    }
+
+    ControlMenuBackdrop.addEventListener('click', function(evt) {
+        evt.stopPropagation();
+        closeControlMenus();
+    });
 
     /**
      * I fit a menu of the control bar that has just opened into the player: how high and wide it may grow
@@ -738,20 +780,6 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             list.scrollTop = chosen ? chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2 : 0;
         }
 
-    }
-
-    function closeAllPanels() {
-        layoutAreasPanel.classList.remove('active');
-        closeCaptionPanel();
-        closeChapterPanel();
-    }
-
-    function addOutsideClickHandler() {
-        var handler = function() {
-            closeAllPanels();
-            document.removeEventListener('click', handler);
-        };
-        document.addEventListener('click', handler);
     }
 
     Controls.querySelector('.captionSelect.none').addEventListener('click', function() {
@@ -1659,7 +1687,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         AreaCircularContainer.style.display = 'none';
 
         layoutAreasButton.style.display = 'none';
-        layoutAreasPanel.classList.remove('active');
+        closeControlMenus();
 
         // Timeline visibility is handled by CSS rules based on .editActive[data-edit-mode]
         // Don't use .show() here as it sets inline display:block that persists after leaving edit mode
@@ -2515,7 +2543,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             var _target = document.querySelector(FrameTrail.getState('target'));
             if (activeState) {
                 _target.classList.remove('userinactive');
-            } else {
+            } else if (!openMenu) {
+                // An open menu keeps the controls: hidden, it would leave the player dimmed without it (closeControlMenus hides them)
                 _target.classList.add('userinactive');
             }
         }
@@ -2540,6 +2569,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     return {
 
         onUnload: function() {
+            closeControlMenus();
             if (_videoContainerObserver) {
                 _videoContainerObserver.disconnect();
                 _videoContainerObserver = null;
@@ -2551,7 +2581,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             viewSize:        changeViewSize,
             viewSizeChanged: onViewSizeChanged,
             fullscreen:      toggleFullscreen,
-            viewMode:        function(viewMode) { toggleViewMode(viewMode); updatePairingButton(); },
+            viewMode:        function(viewMode) { if (viewMode !== 'video') { closeControlMenus(); } toggleViewMode(viewMode); updatePairingButton(); },
             editMode:        function(editMode, oldEditMode) { toggleEditMode(editMode, oldEditMode); updatePairingButton(); },
             config:          updatePairingButton,
             pairing:         updatePairingButton,
@@ -2579,6 +2609,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         adjustLayout:                   adjustLayout,
         adjustHypervideo:               adjustHypervideo,
         setLayoutAreaOpen:              setLayoutAreaOpen,
+        closeControlMenus:              closeControlMenus,
         updateCircularProgress:         updateCircularProgress,
         toggleNativeFullscreenState:    toggleNativeFullscreenState,
         switchInfoTab:                  switchInfoTab,

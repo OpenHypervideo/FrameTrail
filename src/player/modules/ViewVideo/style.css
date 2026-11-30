@@ -746,6 +746,44 @@
     display: flex;
 }
 
+/* While a menu of the control bar is open (chapters, captions, layout areas: .controlMenuOpen, ViewVideo's
+   toggleControlMenu()), the main container is dimmed behind the control bar, as behind a dialog, and a click on it only
+   closes the menu. The backdrop has to lie in the player container's stacking context, between the progress bar (101)
+   and the control bar, which is raised above it; the player container itself is raised above the details (2). Its
+   insets reach the main container's edges (cq units of ft-main) from wherever the player sits in it, and the slide
+   area, the video view and the main container clip it there. */
+.playerContainer .controlMenuBackdrop {
+    position: absolute;
+    inset: -100cqh -100cqw;
+    z-index: 102;
+    background: rgba(0, 0, 0, .5);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 150ms, visibility 150ms;
+}
+
+.playerContainer.controlMenuOpen {
+    z-index: 3;
+}
+
+.playerContainer.controlMenuOpen > .controlMenuBackdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.playerContainer.controlMenuOpen > .controls {
+    z-index: 103;
+}
+
+/* The bar's tint is translucent: over the backdrop it would be dimmed too. It keeps the ground it has over the
+   player's background (with autohide controls, where it lies over the video, it is opaque while the menu is open).
+   As specific as the bar's own rule, so custom CSS that styles the bar still wins. */
+.controlMenuOpen > .controls {
+    background: linear-gradient(var(--secondary-bg-color), var(--secondary-bg-color)), var(--primary-bg-color);
+}
+
 /* A control is drawn at .9 while not hovered: not its open menu, which would show the video through it */
 .playerContainer .controls .playerControl:has(> .controlMenu.active) {
     opacity: 1;

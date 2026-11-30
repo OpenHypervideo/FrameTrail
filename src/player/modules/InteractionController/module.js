@@ -435,6 +435,12 @@ FrameTrail.defineModule('InteractionController', function(FrameTrail){
             return;
         }
 
+        // An open menu of the control bar closes first, as a dialog would
+        var ViewVideo = FrameTrail.module('ViewVideo');
+        if (ViewVideo && ViewVideo.closeControlMenus()) {
+            return;
+        }
+
         var OverlayAnimationEditor = FrameTrail.module('OverlayAnimationEditor');
         if (OverlayAnimationEditor && OverlayAnimationEditor.isKeyframeMenuOpen()) {
             return;

@@ -847,6 +847,14 @@ There is no Custom Code edit mode (overlay actions cover running code).
 - **A hypervideo's `customCSS`** is deprecated: still applied (by `CodeSnippetsController`, in one `style.FrameTrailCustomCSS` element that the next hypervideo replaces), never edited; `HypervideoModel.customCSS` is read-only. CSS belongs in the instance's `custom.css` (Administration → Global CSS).
 - **`globalEvents`** (onReady, onPlay, onPause, onEnded) are edited in the hypervideo settings dialog's Advanced Options (see the cross-hypervideo rule), below the "Auto-hide controls" switch (`config.autohideControls`) and the poster frame. The action preset picker of those editors and of the overlay actions is `HypervideoFormBuilder.renderActionPresetPicker()`: `{ label, code, group? }` entries, a `group` listed as an `<optgroup>` (Open / Close Layout Area, one preset per area, see Layout Area Actions).
 
+## Control Bar Menus
+
+The chapters, captions and layout areas menus of the control bar open and close through `ViewVideo.toggleControlMenu(menu)` (one at a time) and `closeControlMenus()` (public; Escape in `InteractionController.escapeKey()`, leaving the video view, entering an edit mode, `onUnload`).
+
+- **Like a dialog:** while one is open, `.playerContainer.controlMenuOpen` shows `.controlMenuBackdrop`, which dims the whole main container but the control bar; a click or tap on it only closes the menu. It lies in the player container's stacking context between the progress bar (101) and the control bar (raised to 103), the player container is raised above the details, and its insets reach the main container's edges in cq units of `ft-main` (clipped there). The bar's tint is translucent, so while a menu is open it gets its tint over `--primary-bg-color` as ground (opaque under autohide, where it lies over the video). Clicks outside the main container (title bar, sidebar) close it through a document listener; other buttons of the bar work and close it, another menu's button switches to that menu.
+- **`.active` on the bar's buttons is state** (fullscreen, muted, captions shown, phones paired): never clear it wholesale (the menus did, which showed the fullscreen button as not in fullscreen).
+- An open menu keeps the controls shown under autohide (`toggleUserActive()`); closing it hides them if the viewer is inactive.
+
 ## Layout Area Actions
 
 A layout area is open or closed by the class `.closed` on its container, nothing is stored. One call changes it: `ViewVideo.setLayoutAreaOpen(name, open)` (`top`, `bottom`, `left`, `right`, `circular`, also `areaTop` …; `open` true, false, or missing to toggle; returns whether it changed). The layout areas panel, the arrow in an area's tabs (`ContentView._renderTab()`) and event code all go through it.
