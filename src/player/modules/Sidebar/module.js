@@ -536,6 +536,8 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
             modal:    true,
             width:    830,
             height:   600,
+            title:    labels['HypervideoNew'],
+            icon:     'icon-hypervideo-add',
             content:  newDialog,
             autoOpen: false,
             open: function() {
