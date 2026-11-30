@@ -785,6 +785,18 @@
     width: calc(100% + var(--scrollbar-size, 0px));
 }
 
+/* A collection's items are floats that overflow the contents' box (as high as the view), and what scrolls ends at the
+   last item's edge, not after its margin: scrolled to the end, the last item lay on the area's edge. An empty float
+   where that margin ends keeps the air there (1px high, taken back by its own margin, so it takes no room; as wide as
+   the contents, so it always goes below the last item). Not for the phone's slideshow (large), a row of flex items. */
+:is(.layoutArea[data-area="areaLeft"], .layoutArea[data-area="areaRight"]) .contentViewContainer[data-type="TimedContent"]:not([data-size="large"]) .contentViewContents::after {
+    content: '';
+    float: left;
+    width: 100%;
+    height: 1px;
+    margin-top: -1px;
+}
+
 .layoutArea .contentViewContainer .contentViewContents .transcriptContainer,
 .layoutArea .contentViewContainer .contentViewContents .customhtmlContainer {
     margin: 0px 4px 4px 4px;
