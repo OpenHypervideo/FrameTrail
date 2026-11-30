@@ -934,6 +934,7 @@ window.FrameTrail_L10n['de'] = {
     "SettingsVisualEditor": "Visueller Editor",
     "ShareEmbedCode": "Code zum Einbetten",
     "ShareLink": "Link",
+    "ShareOverviewLink": "Link zur Übersicht",
     "ShareStartAt": "Starten bei",
     "SidebarChapters": "Kapitel",
     "SidebarLayoutEditor": "Layout-Editor",

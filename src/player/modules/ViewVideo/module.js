@@ -322,7 +322,9 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     /**
      * I open Share / Embed: the link to the open hypervideo and the code that embeds it, both starting at a time
      * when "Start at" is on. The time is filled in with the playhead's, as the viewer sees it (from the clip's
-     * start); the address takes it in absolute seconds (#t=, what RouteNavigation seeks to).
+     * start); the address takes it in absolute seconds (#t=, what RouteNavigation seeks to). In a library of
+     * more than one hypervideo there is a link to the overview, too (the title bar's rule for its overview button,
+     * Titlebar.updateViewModeVisibility(), without the exception for editing).
      *
      * @method openShareDialog
      * @private
@@ -339,7 +341,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             playhead           = Math.floor(FrameTrail.module('HypervideoController').currentTime - offsetIn) || 0,
             lastSecond         = Math.floor(duration),
             startTime          = Math.max(0, lastSecond ? Math.min(playhead, lastSecond) : playhead),
-            title              = (hypervideoID && HypervideoModel.hypervideoName) || document.title || 'FrameTrail';
+            title              = (hypervideoID && HypervideoModel.hypervideoName) || document.title || 'FrameTrail',
+            hasOverview        = Object.keys(FrameTrail.module('Database').hypervideos).length > 1;
 
         var _sdWrapper = document.createElement('div');
         _sdWrapper.innerHTML = '<div class="shareDialog">'
@@ -358,6 +361,13 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '        <textarea id="shareEmbedCode" readonly></textarea>'
                         + '        <button type="button" class="shareCopyButton">'+ labels['GenericCopy'] +'</button>'
                         + '    </div>'
+                        + (hasOverview
+                            ? '    <label for="shareOverviewLink">'+ labels['ShareOverviewLink'] +'</label>'
+                            + '    <div class="shareField">'
+                            + '        <input type="text" id="shareOverviewLink" readonly value="'+ FrameTrailMarkup.escapeAttribute(pageURL + '#overview') +'"/>'
+                            + '        <button type="button" class="shareCopyButton">'+ labels['GenericCopy'] +'</button>'
+                            + '    </div>'
+                            : '')
                         + '</div>';
         var shareDialog = _sdWrapper.firstElementChild,
             startSwitch = shareDialog.querySelector('#shareStartAt'),
@@ -400,13 +410,14 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         });
         startSwitch.addEventListener('change', update);
 
-        [linkField, embedField].forEach(function(field, i) {
+        shareDialog.querySelectorAll('.shareField').forEach(function(row) {
+            var field  = row.querySelector('input, textarea'),
+                button = row.querySelector('.shareCopyButton');
             field.addEventListener('click', function() {
                 this.focus();
                 this.select();
             });
-            copyButtons[i].addEventListener('click', function() {
-                var button = this;
+            button.addEventListener('click', function() {
                 copyShareText(field, function() { button.textContent = labels['GenericCopied']; });
             });
         });
