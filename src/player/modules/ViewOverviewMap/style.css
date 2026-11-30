@@ -523,10 +523,10 @@
     margin-top: 8px;
     padding: 4px 10px 3px 10px;
     border-radius: 4px;
-    background: var(--primary-fg-color);
-    color: var(--primary-bg-color);
+    background: var(--primary-bg-color);
+    color: var(--primary-fg-color);
     opacity: 1;
-    box-shadow: 0 0 2px 0px var(--primary-bg-color);
+    box-shadow: 0 0 2px 0px var(--primary-fg-color);
 }
 
 /* A row across the top of the disc: the top right corner of its box is outside it. */
