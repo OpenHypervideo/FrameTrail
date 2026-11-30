@@ -130,7 +130,7 @@
     position: relative;
     width: 100%;
     flex: 0 0 auto;
-    height: 6px;
+    height: 4px;
     background: var(--semi-transparent-fg-color);
     z-index: 101;
     pointer-events: all;
