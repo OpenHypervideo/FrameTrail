@@ -44,7 +44,9 @@
     top: 0;
     left: 0;
     z-index: 2;
+    /* A glow in the outline's colour (--ft-hotspot-color, set by renderContent) */
     box-shadow: 0 0 10px rgba(0, 150, 255, 0.5);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--ft-hotspot-color, #0096ff) 50%, transparent);
     box-sizing: border-box;
     transition: border-radius 0.2s ease, border-width 0.2s ease, background-color 0.2s ease, --ft-hotspot-hover-tint 0.15s ease;
     /* Override the UA pointer on <a href> — only interactive hotspots get it back */
@@ -189,6 +191,13 @@ a.hotspot-element {
     overflow: visible;
     pointer-events: none;
     z-index: 3;
+}
+
+/* The outline's colour, also a theme colour: in the stylesheet rather than as an attribute, where var() is not
+   reliable, and below the hover style's stroke above */
+.resourceDetail[data-type="hotspot"] .hotspot-svg .hotspot-stroke,
+.resourceDetail[data-type="hotspot"] .hotspot-svg .hotspot-svg-pulse {
+    stroke: var(--ft-hotspot-color, #0096ff);
 }
 
 .hotspot-svg .hotspot-stroke {

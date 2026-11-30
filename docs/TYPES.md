@@ -47,8 +47,8 @@ Every overlay type also takes these attributes; annotations do not use them.
 | `hoverStyle` | object |  |  | How the overlay changes on hover. Missing means it does not change. |
 | `hoverStyle.opacity` | number | 0–1 | `0.85` | Opacity while hovered. |
 | `hoverStyle.scale` | number |  | `1.05` | Scale while hovered. |
-| `hoverStyle.borderColor` | string |  |  | CSS border colour while hovered. Empty means none. |
-| `hoverStyle.backgroundColor` | string |  |  | CSS background colour while hovered. Empty means none. |
+| `hoverStyle.borderColor` | string |  |  | CSS border colour while hovered, or a theme colour (theme:accent, theme:background, theme:text), which changes with the theme. Empty means none. |
+| `hoverStyle.backgroundColor` | string |  |  | CSS background colour while hovered, or a theme colour (theme:accent, theme:background, theme:text), which changes with the theme. Empty means none. |
 | `zIndex` | integer | ≥ 0 |  | Stacking order among the hypervideo's overlays (0 = bottom). Missing means creation order. |
 | `animation` | object |  |  | Overlay animation. Transitions frame the time span: the overlay is fully present and clickable for exactly [start, end]. Missing phases have no animation. Replaces the legacy animationIn / animationOut / animationDuration attributes on the first edit in the Animation tab. See [Animation](#animation). |
 | `animationIn` | string | `fade`, `slideLeft`, `slideRight`, `slideUp`, `slideDown`, `zoom` |  | Legacy. Entrance of overlays saved before the Animation tab existed, mapped to animation.in when read. Ignored when animation is present. |
@@ -70,13 +70,13 @@ Overlay, annotation. Its src, if it has one, goes into `body.value`. Schema: [`a
 | `box` | object |  |  | On overlays: the shape the text is in, and its style. Pixels are pixels of the overlay stage taken as 800 px wide, so the shape scales with the player. Missing means plain text: no fill, no outline, no padding. |
 | `box.shape` | string | `rectangle`, `rounded`, `circle`, `speechBubble`, `cloud`, `arrow` |  | The shape. Circle, speech bubble, cloud and block arrow centre the text in them. Missing (cards made before shapes): rounded when radius is above 0, else rectangle. |
 | `box.direction` | string | `right`, `left`, `up`, `down`, `upRight`, `upLeft`, `downRight`, `downLeft`, `none` |  | speechBubble: where the tail points (default downLeft). cloud: where its two trailing circles go (default downLeft), none for a cloud without them. arrow: where the arrow points, right, left, up or down (default right); other directions come from rotating the overlay. |
-| `box.background` | string |  | `transparent` | CSS fill colour. Missing or "transparent" means no fill. |
-| `box.textColor` | string |  |  | CSS colour of the text and the title; colours set in the text win. Missing means the default text colour (black on overlays). |
-| `box.titleColor` | string |  |  | CSS colour of the title. Missing means the text colour. |
+| `box.background` | string |  | `transparent` | CSS fill colour. Missing or "transparent" means no fill. Or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, so it changes with the theme. Versions up to v1.5.1 do not know theme colours and draw one as no colour or a default. |
+| `box.textColor` | string |  |  | CSS colour of the text and the title; colours set in the text win. Missing means the default text colour (black on overlays). Or a theme colour (theme:accent, theme:background, theme:text; see background), which changes with the theme. |
+| `box.titleColor` | string |  |  | CSS colour of the title. Missing means the text colour. Or a theme colour (theme:accent, theme:background, theme:text; see background), which changes with the theme. |
 | `box.padding` | number | ≥ 0 |  | Space between the shape and the text, in pixels. |
 | `box.radius` | number | ≥ 0 |  | rounded and speechBubble: corner radius in pixels (default 12). Ignored by the other shapes. |
 | `box.borderWidth` | number | ≥ 0 | `0` | Outline width in pixels. 0 means no outline. |
-| `box.borderColor` | string |  | `#000000` | CSS outline colour. |
+| `box.borderColor` | string |  | `#000000` | CSS outline colour. Or a theme colour (theme:accent, theme:background, theme:text; see background), which changes with the theme. |
 | `box.shadow` | boolean |  | `false` | Draw a drop shadow. |
 | `autoSize` |  | `height` |  | On overlays: "height" makes the box as high as its content (title, text and shape). The editor sets the height whenever the content or the width changes; only the width is set by hand. When shown, the content is never clipped, even where other fonts make it longer. Missing means the box keeps the size it was given. |
 
@@ -135,13 +135,13 @@ Overlay. It has no src. Schema: [`attributes/hotspot.schema.json`](../schemas/at
 | Attribute | Type | Values | Default | Description |
 |-----------|------|--------|---------|-------------|
 | `shape` | string | `circle`, `rectangle`, `rounded`, `arrow`, `underline`, `freeform` | `circle` | The shape. |
-| `color` | string |  | `#0096ff` | CSS colour of the outline (of the line for arrow and underline), and of the pulse. |
+| `color` | string |  | `#0096ff` | CSS colour of the outline (of the line for arrow and underline), of the pulse and of the glow around the outline. Or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, so it changes with the theme. Versions up to v1.5.1 do not know theme colours and draw one as no colour or a default. New hotspots take theme:accent; a missing colour is #0096ff. |
 | `borderWidth` | number | 0–40 | `5` | Outline or line width in pixels. 0 means no outline. |
 | `borderRadius` | number | ≥ 0 | `10` | rounded only: corner radius in pixels. |
-| `backgroundColor` | string |  | `""` | CSS fill colour of the closed shapes (not drawn for arrow and underline). Empty means no fill. Where pulse is missing, a fill hides the pulse ring. |
+| `backgroundColor` | string |  | `""` | CSS fill colour of the closed shapes (not drawn for arrow and underline). Empty means no fill. Where pulse is missing, a fill hides the pulse ring. Or a theme colour (see color). |
 | `pulse` | boolean |  |  | Closed shapes: show the pulse ring, an expanding ring in the outline colour. Missing means on unless the hotspot has a fill (hotspots made before the switch). Arrow and underline never pulse. |
 | `text` | string |  | `""` | Label inside the hotspot, plain text. Not drawn for arrow and underline. |
-| `textColor` | string |  | `#ffffff` | CSS colour of the label. |
+| `textColor` | string |  | `#ffffff` | CSS colour of the label. Or a theme colour (see color). |
 | `direction` | string | `right`, `left`, `up`, `down`, `upRight`, `upLeft`, `downRight`, `downLeft` | `right` | arrow only: where the arrow points. |
 | `curve` | string | `straight`, `curved`, `swoop` | `straight` | arrow only: straight, curved (one bend) or swoop (S-like). |
 | `points` | array of objects |  |  | freeform only: the outline as points in 0–100 box coordinates. Smooth points let the outline curve through them, the others are corners. An outline that changes over time has points on the keyframes of the overlay's box motion as well (frametrail:keyframes); this is then the outline of the first keyframe, which a consumer shows that does not know them. |
@@ -163,8 +163,8 @@ Overlay. It has no src. Schema: [`attributes/cursor.schema.json`](../schemas/att
 | Attribute | Type | Values | Default | Description |
 |-----------|------|--------|---------|-------------|
 | `style` | string | `arrow`, `hand` | `arrow` | Pointer glyph. |
-| `color` | string |  | `#ffffff` | CSS fill colour of the pointer and its ripples. |
-| `outlineColor` | string |  | `#111111` | CSS outline colour of the pointer. |
+| `color` | string |  | `#ffffff` | CSS fill colour of the pointer and its ripples. Or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, so it changes with the theme. Versions up to v1.5.1 do not know theme colours and draw one as no colour or a default. |
+| `outlineColor` | string |  | `#111111` | CSS outline colour of the pointer. Or a theme colour (see color). |
 | `clicks` | array of numbers or string |  | `[]` | Click times in seconds from the overlay's start. A string of numbers separated by commas, semicolons or spaces is read as well. |
 
 ### `counter`
@@ -183,7 +183,7 @@ Overlay. It has no src. Schema: [`attributes/counter.schema.json`](../schemas/at
 | `style` | string | `count`, `roll` | `count` | count: the value counts up. roll: the digits roll like an odometer. |
 | `duration` | number | ≥ 0 | `1500` | Duration of the count in milliseconds, from the overlay's start. |
 | `ease` | string | an ease, see [Eases](#eases) |  | Easing of the count. Default power2Out. |
-| `color` | string |  | `#ffffff` | CSS text colour. |
+| `color` | string |  | `#ffffff` | CSS text colour. Or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, so it changes with the theme. Versions up to v1.5.1 do not know theme colours and draw one as no colour or a default. |
 | `weight` | number |  | `700` | CSS font weight. |
 | `align` | string | `left`, `center`, `right` | `center` | Horizontal alignment. |
 
@@ -198,8 +198,8 @@ Overlay. It has no src. Schema: [`attributes/chart.schema.json`](../schemas/attr
 | `chartType` | string | `bars`, `line`, `donut`, `ring` | `bars` | Kind of chart. |
 | `data` | string |  | `""` | One "Label: value" per line ("=" works too); a line with only a number has an empty label. The ring uses the first value as a percentage. Grouping separators and a decimal comma are understood. |
 | `unit` | string |  | `""` | Text after each value, e.g. "%". |
-| `color` | string |  | `#4cc3ff` | CSS colour of the bars, line or segments. |
-| `textColor` | string |  | `#ffffff` | CSS colour of labels and values. |
+| `color` | string |  | `#4cc3ff` | CSS colour of the bars, line or segments. Or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, so it changes with the theme. Versions up to v1.5.1 do not know theme colours and draw one as no colour or a default. |
+| `textColor` | string |  | `#ffffff` | CSS colour of labels and values. Or a theme colour (see color). |
 | `highlight` | integer | ≥ -1 | `-1` | Index of the item drawn highlighted. -1 means none. |
 | `showValues` | boolean |  | `true` | Show the values. |
 | `duration` | number | ≥ 0 | `1500` | Duration of the build-up in milliseconds, from the overlay's start. |
@@ -355,7 +355,7 @@ Overlay, annotation, library resource. Its src, if it has one, goes into `body.s
 | `tileStyle` | string | `osm-standard`, `light`, `dark`, `soft`, `sepia`, `humanitarian`, `opentopomap`, `carto-light`, `carto-dark`, `carto-voyager` | `osm-standard` | Map style: osm-standard (OpenStreetMap's own map); light, dark, soft (muted colours) and sepia (OpenStreetMap's map, recoloured); humanitarian (OpenStreetMap France's Humanitarian style); opentopomap (terrain, OpenTopoMap). The names describe the look, not the tile server behind it. Legacy: carto-light, carto-dark and carto-voyager (CARTO's tiles need an API key since September 2026) are shown as light, dark and soft, and kept as stored until the style is changed. A reader shows a value it does not know as osm-standard. |
 | `marker` | object |  |  | The marker. |
 | `marker.show` | boolean |  | `true` | Show a marker at the centre. |
-| `marker.color` | string |  | `#e74c3c` | CSS colour of the marker. |
+| `marker.color` | string |  | `theme:accent` | Colour of the marker: a CSS colour, drawn with a white edge and dot, or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, with the edge and dot in its partner (the background for the theme's colour and its text, the text for the background), so the marker changes with the theme. Missing means theme:accent (versions up to v1.5.1 draw a red marker, #e74c3c, and do not know theme colours). |
 | `controls` | object |  |  | Map interaction. |
 | `controls.dragging` | boolean |  | `true` | Allow panning. |
 | `controls.scrollWheelZoom` | boolean |  | `true` | Allow zooming with the scroll wheel. |
@@ -423,7 +423,7 @@ Each phase is an object:
 | `ease` | string | an ease, see [Eases](#eases) |  | Easing. Missing means the preset's own easing. |
 | `params` | object |  |  | Parameters some animation presets use. |
 | `params.distance` | number | 0–100 | `5` | Travel distance of slide, drop, shake, bounce, float and glow, in percent of the smaller side of the video stage. |
-| `params.color` | string |  |  | CSS colour of glow and marker. |
+| `params.color` | string |  |  | CSS colour of glow and marker, or a theme colour (theme:accent, theme:background, theme:text), which changes with the theme. |
 | `iterations` | integer | ≥ 0 | `0` | `emphasis` only: how often the loop plays. 0 fills the span. |
 | `mode` | string | `word`, `letter` |  | `text` only: reveal word by word or letter by letter. Missing means the preset's own mode, or word. |
 | `stagger` | number | ≥ 0 |  | `text` only: delay between words or letters in milliseconds. |

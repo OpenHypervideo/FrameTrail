@@ -730,8 +730,9 @@ FrameTrail.defineModule('ViewOverviewMap', function(FrameTrail){
         // around the image under 'contain'. Setting it on the stage alone is
         // invisible, because the <img> fills the stage 100% x 100%. It is also
         // set on the stage, for the no-image case and for images with alpha.
-        MapRoot.style.backgroundColor  = mapData.backgroundColor || '';
-        MapStage.style.backgroundColor = mapData.backgroundColor || '';
+        // A theme colour as its custom property, so it follows the theme
+        MapRoot.style.backgroundColor  = FrameTrailMarkup.cssColor(mapData.backgroundColor);
+        MapStage.style.backgroundColor = FrameTrailMarkup.cssColor(mapData.backgroundColor);
 
         if (BackgroundImage.getAttribute('src') === url) return;
 

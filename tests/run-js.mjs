@@ -3265,6 +3265,43 @@ describe('FrameTrailMarkup', () => {
         assert.equal(query, "url('https://example.org/a?b=1\\26 c=2\\26 #39;%29')");
     });
 
+    test('a theme colour is drawn with the theme\'s custom property, other colours as they are', () => {
+        assert.deepStrictEqual(Object.keys(Markup.THEME_COLORS), ['theme:accent', 'theme:background', 'theme:text']);
+        assert.equal(Markup.cssColor('theme:accent'), 'var(--accent-color)');
+        assert.equal(Markup.cssColor('theme:onAccent'), '', 'text on the theme\'s colour is in its background colour: no name of its own');
+        assert.equal(Markup.cssColor('theme:background'), 'var(--primary-bg-color)');
+        assert.equal(Markup.cssColor('theme:text'), 'var(--text-color)');
+        assert.equal(Markup.cssColor('#0096ff'), '#0096ff');
+        assert.equal(Markup.cssColor('rgba(0, 0, 0, .5)'), 'rgba(0, 0, 0, .5)');
+        assert.equal(Markup.cssColor('theme:primary'), '', 'a theme colour that does not exist');
+        assert.equal(Markup.cssColor('theme:toString'), '', 'not a property of every object');
+        assert.equal(Markup.cssColor(undefined), '');
+        assert.equal(Markup.cssColor(5), '');
+        assert.ok(Markup.isThemeColor('theme:text'));
+        assert.ok(!Markup.isThemeColor('theme:constructor'));
+        assert.ok(!Markup.isThemeColor('#ffffff'));
+        // The theme's colour and its text are read on its background, the background with its text
+        assert.equal(Markup.themePartner('theme:accent'), 'theme:background');
+        assert.equal(Markup.themePartner('theme:text'), 'theme:background');
+        assert.equal(Markup.themePartner('theme:background'), 'theme:text');
+        assert.equal(Markup.themePartner('#ffffff'), null);
+        // Every property they name is declared by the themes (variables.css)
+        const css = fs.readFileSync(path.join(ROOT, 'src', '_shared', 'styles', 'variables.css'), 'utf8');
+        for (const name of Object.keys(Markup.THEME_COLORS)) {
+            const property = Markup.cssColor(name).replace(/^var\((--[a-z-]+)\)$/, '$1');
+            assert.ok(new RegExp('\\s' + property + ':').test(css), property);
+        }
+    });
+
+    test('lint knows the theme colours FrameTrailMarkup draws', () => {
+        const item = (attributes) => ({ created: '2026-01-01T00:00:00.000Z', target: { selector: { value: 't=1,2' } },
+                                        body: { 'frametrail:type': 'hotspot', 'frametrail:attributes': attributes } });
+        for (const name of Object.keys(Markup.THEME_COLORS)) {
+            assert.deepStrictEqual(Lint.run({ overlays: [item({ color: name })] }, { rules: ['theme-color-unknown'] }).findings, [], name);
+        }
+        assert.equal(Lint.run({ overlays: [item({ color: 'theme:primary' })] }, { rules: ['theme-color-unknown'] }).findings.length, 1);
+    });
+
     test('formatted text is not active', () => {
         const html = '<h2 style="color: #fff; font-size: 20px">Title</h2><p class="a">Text with <strong>bold</strong>, <a href="https://example.org" target="_blank">a link</a>, <a href="page.html#x">another</a><br>and a picture <img src="x.png" alt="x">.</p><ul><li data-list="bullet">one</li></ul><table><tr><td>1</td></tr></table>';
         assert.deepStrictEqual(Markup.activeHTML(html), []);

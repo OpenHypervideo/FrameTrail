@@ -67,8 +67,9 @@ FrameTrail.defineType(
 
                     return {
                         style:        GLYPHS[a.style] ? a.style : 'arrow',
-                        color:        a.color || '#ffffff',
-                        outlineColor: a.outlineColor || '#111111',
+                        // As CSS: a theme colour is its custom property, so it follows the theme
+                        color:        FrameTrailMarkup.cssColor(a.color) || '#ffffff',
+                        outlineColor: FrameTrailMarkup.cssColor(a.outlineColor) || '#111111',
                         clicks:       clicks.map(function(c) { return parseFloat(c); }).filter(function(c) { return isFinite(c) && c >= 0; }).sort(function(x, y) { return x - y; })
                     };
 
@@ -106,8 +107,9 @@ FrameTrail.defineType(
 
                     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
                     path.setAttribute('d', glyph.path);
-                    path.setAttribute('fill', settings.color);
-                    path.setAttribute('stroke', settings.outlineColor);
+                    // Paint in style, not as attributes: var() is reliable only in CSS
+                    path.style.fill   = settings.color;
+                    path.style.stroke = settings.outlineColor;
                     path.setAttribute('stroke-width', '1.5');
                     path.setAttribute('stroke-linejoin', 'round');
                     svg.appendChild(path);
@@ -191,8 +193,8 @@ FrameTrail.defineType(
                                 { value: 'arrow', label: labels['SettingsCursorStyleArrow'] },
                                 { value: 'hand',  label: labels['SettingsCursorStyleHand'] }
                             ] },
-                            { key: 'color',        type: 'color', labelKey: 'SettingsCursorColor',   column: 4 },
-                            { key: 'outlineColor', type: 'color', labelKey: 'SettingsCursorOutline', column: 4 }
+                            { key: 'color',        type: 'color', labelKey: 'SettingsCursorColor',   column: 4, fallback: '#ffffff' },
+                            { key: 'outlineColor', type: 'color', labelKey: 'SettingsCursorOutline', column: 4, fallback: '#111111' }
                         ]
                     ]);
 

@@ -799,75 +799,6 @@ FrameTrail.defineType(
 
 
                 /**
-                 * I render a paint control (the fill or the outline of a shape): a switch that turns
-                 * the colour on or off, and the colour input. Off, the input keeps its colour (shown
-                 * faded), so switching on brings it back; choosing a colour while off switches on.
-                 *
-                 * The element has setPaint(on, color) to show a value without calling back (undo).
-                 *
-                 * @method renderColorSwitch
-                 * @param {Object} options { label, color, on, onInput(color), onChange(color or null) }:
-                 *        onInput while a colour is being chosen, onChange once a choice is made
-                 *        (null: switched off)
-                 * @return HTMLElement
-                 */
-                renderColorSwitch: function(options) {
-
-                    // The text is a label of its own, so it names the input to toggle it.
-                    var id      = 'colorSwitch-' + Math.random().toString(36).slice(2, 10),
-                        element = document.createElement('div');
-
-                    var colorValue = function(value) {
-                        return (/^#[0-9a-fA-F]{6}$/.test(value || '')) ? value : '#ffffff';
-                    };
-
-                    element.className = 'colorSwitch';
-                    element.innerHTML = '<div class="checkboxRow">'
-                        + '<label class="switch"><input type="checkbox" id="' + id + '" autocomplete="off"' + (options.on ? ' checked' : '') + '><span class="slider round"></span></label>'
-                        + '<label for="' + id + '">' + options.label + '</label>'
-                        + '</div>'
-                        + '<input type="color" value="' + colorValue(options.color) + '">';
-
-                    var toggle = element.querySelector('input[type="checkbox"]'),
-                        picker = element.querySelector('input[type="color"]');
-
-                    var show = function() {
-                        picker.style.opacity = toggle.checked ? '' : '0.4';
-                    };
-
-                    toggle.addEventListener('change', function() {
-                        show();
-                        options.onChange(toggle.checked ? picker.value : null);
-                    });
-
-                    picker.addEventListener('input', function() {
-                        if (!toggle.checked) {
-                            toggle.checked = true;
-                            show();
-                        }
-                        if (options.onInput) { options.onInput(picker.value); }
-                    });
-
-                    picker.addEventListener('change', function() {
-                        toggle.checked = true;
-                        show();
-                        options.onChange(picker.value);
-                    });
-
-                    element.setPaint = function(on, color) {
-                        toggle.checked = !!on;
-                        if (color) { picker.value = colorValue(color); }
-                        show();
-                    };
-
-                    show();
-
-                    return element;
-
-                },
-
-
-                /**
                  * When an {{#crossLink "Overlay/gotInFocus:method"}}Overlay got into Focus{{/crossLink}}, its properties and some additional controls to edit the overlay's attributes
                  * should be shown in the right window of the player.
                  *
@@ -972,7 +903,7 @@ FrameTrail.defineType(
                                                   : '')
                                             + '            <hr>'
                                             + '            <div class="layoutRow">'
-                                            + '                <div class="column-3">'
+                                            + '                <div class="column-4">'
                                             + '                    <div class="checkboxRow">'
                                             + '                        <label class="switch">'
                                             + '                            <input id="HoverStyle" class="hoverStyleCheckbox" type="checkbox" autocomplete="off" '+ (overlay.data.attributes.hoverStyle ? 'checked' : '') +'>'
@@ -981,21 +912,21 @@ FrameTrail.defineType(
                                             + '                        <label for="HoverStyle">'+ this.labels['SettingsHoverEffect'] +'</label>'
                                             + '                    </div>'
                                             + '                </div>'
-                                            + '                <div class="column-3 hoverStyleControl">'
+                                            + '                <div class="column-4 hoverStyleControl">'
                                             + '                    <label>'+ this.labels['SettingsOpacity'] +'</label>'
                                             + '                    <input type="range" class="hoverOpacityRange" min="0" max="1" step="0.01" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.opacity != null) ? overlay.data.attributes.hoverStyle.opacity : 0.85) +'">'
                                             + '                </div>'
-                                            + '                <div class="column-2 hoverStyleControl">'
+                                            + '                <div class="column-4 hoverStyleControl">'
                                             + '                    <label>'+ this.labels['SettingsHoverScale'] +'</label>'
                                             + '                    <input type="range" class="hoverScaleRange" min="0.8" max="1.5" step="0.05" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.scale != null) ? overlay.data.attributes.hoverStyle.scale : 1.05) +'">'
                                             + '                </div>'
-                                            + '                <div class="column-2 hoverStyleControl">'
+                                            + '            </div>'
+                                            + '            <div class="layoutRow">'
+                                            + '                <div class="column-4 hoverStyleControl hoverBorderColumn">'
                                             + '                    <label>'+ this.labels['SettingsHoverBorder'] +'</label>'
-                                            + '                    <input type="color" class="hoverBorderColor" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.borderColor) || '#ffffff') +'">'
                                             + '                </div>'
-                                            + '                <div class="column-2 hoverStyleControl">'
+                                            + '                <div class="column-4 hoverStyleControl hoverBackgroundColumn">'
                                             + '                    <label>'+ this.labels['SettingsHoverBackground'] +'</label>'
-                                            + '                    <input type="color" class="hoverBackgroundColor" value="'+ FrameTrailMarkup.escapeAttribute((overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle.backgroundColor) || '#000000') +'">'
                                             + '                </div>'
                                             + '            </div>'
                                             + '        </div>'
@@ -1362,6 +1293,35 @@ FrameTrail.defineType(
                     }
 
                     // --- Hover Effect Controls ---
+                    // Border and background while hovered: colour pickers, None for no border / background (empty)
+                    var hoverColorPicker = function(propertyName, labelKey, fallback) {
+                        var hoverBeforeChange = null,
+                            write = function(color) {
+                                if (!overlay.data.attributes.hoverStyle) { return false; }
+                                if (!hoverBeforeChange) { hoverBeforeChange = JSON.parse(JSON.stringify(overlay.data.attributes.hoverStyle)); }
+                                overlay.data.attributes.hoverStyle[propertyName] = color || '';
+                                overlay.updateHoverStyle();
+                                FrameTrail.module('HypervideoModel').newUnsavedChange('overlays');
+                                return true;
+                            };
+                        return FrameTrail.module('ColorPicker').create({
+                            value:    (overlay.data.attributes.hoverStyle && overlay.data.attributes.hoverStyle[propertyName]) || null,
+                            fallback: fallback,
+                            none:     true,
+                            label:    self.labels[labelKey],
+                            onInput:  write,
+                            onChange: function(color) {
+                                if (!write(color)) { return; }
+                                registerHoverUndo(hoverBeforeChange, overlay.data.attributes.hoverStyle);
+                                hoverBeforeChange = null;
+                            }
+                        });
+                    };
+                    var hoverBorderPicker     = hoverColorPicker('borderColor', 'SettingsHoverBorder', '#ffffff'),
+                        hoverBackgroundPicker = hoverColorPicker('backgroundColor', 'SettingsHoverBackground', '#000000');
+                    controlsContainer.querySelector('.hoverBorderColumn').appendChild(hoverBorderPicker);
+                    controlsContainer.querySelector('.hoverBackgroundColumn').appendChild(hoverBackgroundPicker);
+
                     var hoverControls = controlsContainer.querySelectorAll('.hoverStyleControl');
                     var setHoverControlsVisible = function(visible) {
                         hoverControls.forEach(function(c) { c.style.display = visible ? '' : 'none'; });
@@ -1422,6 +1382,8 @@ FrameTrail.defineType(
                             delete overlay.data.attributes.hoverStyle;
                         }
                         setHoverControlsVisible(this.checked);
+                        hoverBorderPicker.setValue(null);
+                        hoverBackgroundPicker.setValue(null);
                         overlay.updateHoverStyle();
                         FrameTrail.module('HypervideoModel').newUnsavedChange('overlays');
                         registerHoverUndo(oldHoverStyle, overlay.data.attributes.hoverStyle || null);
@@ -1453,8 +1415,6 @@ FrameTrail.defineType(
 
                     bindHoverControl('.hoverOpacityRange', 'opacity', parseFloat);
                     bindHoverControl('.hoverScaleRange', 'scale', parseFloat);
-                    bindHoverControl('.hoverBorderColor', 'borderColor', String);
-                    bindHoverControl('.hoverBackgroundColor', 'backgroundColor', String);
 
                     controlsContainer.querySelector('.deleteOverlay').addEventListener('click', function(){
 
@@ -2070,6 +2030,26 @@ FrameTrail.defineType(
                                     }).join('');
                                     wrap.appendChild(control);
                                     column.appendChild(wrap);
+                                } else if (field.type === 'color') {
+                                    // The colour picker; the value is #rrggbb or a theme colour
+                                    var colorField = FrameTrail.module('ColorPicker').create({
+                                        value:    value,
+                                        fallback: field.fallback,
+                                        label:    self.labels[field.labelKey],
+                                        onInput:  function(color) {
+                                            if (!before) { before = overlay.snapshotState(['attributes']); }
+                                            attrs[field.key] = color;
+                                            if (field.rerenderOnInput !== false) { rerender(false); }
+                                        },
+                                        onChange: function(color) {
+                                            if (!before) { before = overlay.snapshotState(['attributes']); }
+                                            attrs[field.key] = color;
+                                            rerender(true);
+                                            commit();
+                                        }
+                                    });
+                                    control = colorField.input;
+                                    column.appendChild(colorField);
                                 } else if (field.type === 'textarea') {
                                     control = document.createElement('textarea');
                                     control.rows = field.rows || 4;
@@ -2107,7 +2087,8 @@ FrameTrail.defineType(
                                 before = overlay.snapshotState(['attributes']);
                             });
 
-                            if (field.type === 'text' || field.type === 'textarea' || field.type === 'number' || field.type === 'color') {
+                            // A colour picker calls back itself (ColorPicker)
+                            if (field.type === 'text' || field.type === 'textarea' || field.type === 'number') {
                                 control.addEventListener('input', function() {
                                     var v = read();
                                     if (v === undefined) { return; }
@@ -2117,14 +2098,16 @@ FrameTrail.defineType(
                                 });
                             }
 
-                            control.addEventListener('change', function() {
-                                var v = read();
-                                if (v === undefined) { return; }
-                                if (!before) { before = overlay.snapshotState(['attributes']); }
-                                attrs[field.key] = v;
-                                rerender(true);
-                                commit();
-                            });
+                            if (field.type !== 'color') {
+                                control.addEventListener('change', function() {
+                                    var v = read();
+                                    if (v === undefined) { return; }
+                                    if (!before) { before = overlay.snapshotState(['attributes']); }
+                                    attrs[field.key] = v;
+                                    rerender(true);
+                                    commit();
+                                });
+                            }
 
                             rowElement.appendChild(column);
 

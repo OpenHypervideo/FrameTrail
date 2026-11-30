@@ -614,6 +614,44 @@
                     "message": "Its keyframes carry outlines (points), but it is an overlay of the type \"text\": only a freeform hotspot has an outline. The points are ignored."
                 }
             ]
+        },
+        {
+            "name": "theme colours: the four that exist are fine, any other theme: name is found",
+            "rules": ["theme-color-unknown"],
+            "patch": [
+                { "op": "add", "path": "/hypervideo/contents/3/body/frametrail:attributes/color", "value": "theme:accent" },
+                { "op": "add", "path": "/hypervideo/contents/3/body/frametrail:attributes/textColor", "value": "theme:primary" },
+                { "op": "add", "path": "/hypervideo/contents/3/body/frametrail:attributes/hoverStyle", "value": { "opacity": 1, "scale": 1.05, "borderColor": "theme:accent", "backgroundColor": "theme:shadow" } },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/body/frametrail:attributes",
+                    "value": { "text": "Key term", "box": { "shape": "rounded", "background": "theme:background", "textColor": "theme:text", "titleColor": "theme:Accent", "borderColor": "#ff0000" } }
+                }
+            ],
+            "findings": [
+                {
+                    "rule": "theme-color-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:03.000Z",
+                    "message": "Its colour textColor names the theme colour \"theme:primary\", which does not exist: there are theme:accent, theme:background and theme:text. The type's default is drawn instead."
+                },
+                {
+                    "rule": "theme-color-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:03.000Z",
+                    "message": "Its colour hoverStyle.backgroundColor names the theme colour \"theme:shadow\", which does not exist: there are theme:accent, theme:background and theme:text. The type's default is drawn instead."
+                },
+                {
+                    "rule": "theme-color-unknown",
+                    "severity": "warning",
+                    "kind": "annotations",
+                    "ref": "2026-10-02T09:00:00.000Z",
+                    "creator": "1",
+                    "message": "Its colour box.titleColor names the theme colour \"theme:Accent\", which does not exist: there are theme:accent, theme:background and theme:text. The type's default is drawn instead."
+                }
+            ]
         }
     ]
 }

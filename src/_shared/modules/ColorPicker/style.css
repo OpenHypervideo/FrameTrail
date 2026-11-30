@@ -1,0 +1,81 @@
+/* The colour picker (ColorPicker.create): one row of round swatches, as high as a field. The chip of the author's own
+   colour has a ring of the rainbow around it; then the theme's colours; then None, a crossed-out checkerboard. The chosen
+   one has a ring in the colour of the panel's input borders. The row wraps where its column is narrow, and has room around
+   it for that ring (a panel that scrolls cuts off what lies outside it).
+   The selectors name the elements: the edit panels' rules for buttons and inputs would win otherwise. */
+
+div.colorPicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 3px;
+    margin: 2px 0;
+}
+
+div.colorPicker > .colorPickerCustom,
+div.colorPicker > button.colorPickerSwatch {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    margin: 0;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+div.colorPicker > button.colorPickerSwatch {
+    border: 1px solid var(--secondary-fg-color);
+}
+
+/* The rainbow says "any colour"; the disc inside it is the colour */
+div.colorPicker > .colorPickerCustom {
+    padding: 3px;
+    background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30);
+}
+
+div.colorPicker > .colorPickerCustom::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background-color: var(--color-picker-custom, #ffffff);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+/* The system's picker opens from the chip itself: its input lies over it, unseen */
+div.colorPicker > .colorPickerCustom > input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+div.colorPicker > button.colorPickerNone {
+    background-color: #ffffff;
+    background-image:
+        linear-gradient(to top right, transparent calc(50% - 1px), #d93636 calc(50% - 1px), #d93636 calc(50% + 1px), transparent calc(50% + 1px)),
+        conic-gradient(#d4d4d4 90deg, #ffffff 90deg 180deg, #d4d4d4 180deg 270deg, #ffffff 270deg);
+    background-size: 100% 100%, 8px 8px;
+    background-position: center, center;
+}
+
+div.colorPicker > .colorPickerCustom.selected,
+div.colorPicker > button.colorPickerSwatch.selected {
+    outline: 2px solid var(--primary-bg-color);
+    outline-offset: 1px;
+}
+
+/* Reached by the keyboard */
+div.colorPicker > .colorPickerCustom:has(input:focus-visible),
+div.colorPicker > button.colorPickerSwatch:focus-visible {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary-bg-color) 25%, transparent);
+}

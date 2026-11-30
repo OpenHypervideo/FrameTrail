@@ -973,6 +973,161 @@
                 },
                 "frametrail:events": {}
             }
+        },
+        {
+            "name": "text in a shape in theme colours: fill, text, title and outline",
+            "schema": "content-item.schema.json",
+            "data": {
+                "@context": [
+                    "http://www.w3.org/ns/anno.jsonld",
+                    "https://frametrail.org/ns/context.jsonld"
+                ],
+                "creator": {
+                    "nickname": "demo",
+                    "type": "Person",
+                    "id": "1"
+                },
+                "created": "2026-11-30T09:00:00.000Z",
+                "type": "Annotation",
+                "frametrail:type": "Overlay",
+                "frametrail:tags": [],
+                "target": {
+                    "type": "Video",
+                    "source": "video.mp4",
+                    "selector": {
+                        "conformsTo": "http://www.w3.org/TR/media-frags/",
+                        "type": "FragmentSelector",
+                        "value": "t=4,12&xywh=percent:10,10,34,18"
+                    }
+                },
+                "body": {
+                    "type": "TextualBody",
+                    "format": "text/html",
+                    "frametrail:type": "text",
+                    "value": "",
+                    "frametrail:name": "Notification",
+                    "frametrail:attributes": {
+                        "title": "New",
+                        "text": "&lt;p&gt;Text&lt;/p&gt;",
+                        "box": { "shape": "rounded", "background": "theme:background", "textColor": "theme:text", "titleColor": "theme:accent", "borderWidth": 2, "borderColor": "theme:accent", "padding": 22, "radius": 16 },
+                        "autoSize": "height"
+                    }
+                },
+                "frametrail:events": {}
+            }
+        },
+        {
+            "name": "hotspot in theme colours: outline, fill and label",
+            "schema": "content-item.schema.json",
+            "data": {
+                "@context": [
+                    "http://www.w3.org/ns/anno.jsonld",
+                    "https://frametrail.org/ns/context.jsonld"
+                ],
+                "creator": {
+                    "nickname": "demo",
+                    "type": "Person",
+                    "id": "1"
+                },
+                "created": "2026-11-30T09:00:01.000Z",
+                "type": "Annotation",
+                "frametrail:type": "Overlay",
+                "frametrail:tags": [],
+                "target": {
+                    "type": "Video",
+                    "source": "video.mp4",
+                    "selector": {
+                        "conformsTo": "http://www.w3.org/TR/media-frags/",
+                        "type": "FragmentSelector",
+                        "value": "t=4,12&xywh=percent:40,40,20,30"
+                    }
+                },
+                "body": {
+                    "type": "TextualBody",
+                    "format": "text/html",
+                    "frametrail:type": "hotspot",
+                    "value": "",
+                    "frametrail:name": "Hotspot",
+                    "frametrail:attributes": { "shape": "circle", "color": "theme:accent", "backgroundColor": "theme:background", "text": "Look", "textColor": "theme:text", "borderWidth": 5 }
+                },
+                "frametrail:events": {}
+            }
+        },
+        {
+            "name": "chart in theme colours",
+            "schema": "content-item.schema.json",
+            "data": {
+                "@context": [
+                    "http://www.w3.org/ns/anno.jsonld",
+                    "https://frametrail.org/ns/context.jsonld"
+                ],
+                "creator": {
+                    "nickname": "demo",
+                    "type": "Person",
+                    "id": "1"
+                },
+                "created": "2026-11-30T09:00:02.000Z",
+                "type": "Annotation",
+                "frametrail:type": "Overlay",
+                "frametrail:tags": [],
+                "target": {
+                    "type": "Video",
+                    "source": "video.mp4",
+                    "selector": {
+                        "conformsTo": "http://www.w3.org/TR/media-frags/",
+                        "type": "FragmentSelector",
+                        "value": "t=4,12&xywh=percent:50,10,36,36"
+                    }
+                },
+                "body": {
+                    "type": "Dataset",
+                    "format": "application/x-frametrail-chart",
+                    "frametrail:type": "chart",
+                    "frametrail:name": "Bar Chart",
+                    "frametrail:attributes": { "chartType": "bars", "data": "2022: 40\n2023: 65", "color": "theme:accent", "textColor": "theme:background" }
+                },
+                "frametrail:events": {}
+            }
+        },
+        {
+            "name": "location whose marker is a theme colour",
+            "schema": "content-item.schema.json",
+            "data": {
+                "@context": [
+                    "http://www.w3.org/ns/anno.jsonld",
+                    "https://frametrail.org/ns/context.jsonld"
+                ],
+                "creator": {
+                    "nickname": "demo",
+                    "type": "Person",
+                    "id": "1"
+                },
+                "created": "2026-11-30T09:00:03.000Z",
+                "type": "Annotation",
+                "frametrail:type": "Overlay",
+                "frametrail:tags": [],
+                "target": {
+                    "type": "Video",
+                    "source": "video.mp4",
+                    "selector": {
+                        "conformsTo": "http://www.w3.org/TR/media-frags/",
+                        "type": "FragmentSelector",
+                        "value": "t=4,12&xywh=percent:10,50,30,30"
+                    }
+                },
+                "body": {
+                    "type": "Dataset",
+                    "format": "application/x-frametrail-location",
+                    "frametrail:type": "location",
+                    "frametrail:name": "Brandenburger Tor",
+                    "frametrail:attributes": {
+                        "lat": 52.5162699,
+                        "lon": 13.3777034,
+                        "marker": { "show": true, "color": "theme:background" }
+                    }
+                },
+                "frametrail:events": {}
+            }
         }
     ]
 }

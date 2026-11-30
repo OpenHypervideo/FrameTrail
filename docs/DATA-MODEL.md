@@ -221,6 +221,7 @@ Lint.checkFolder(files);   // a _data folder in the folder format → [{ path, m
 | `open-when-active-unused` | warning | a collection view that opens its area only while an annotation is active (`openWhenActive`) where that never happens or does nothing: in a hypervideo without annotations, or in the area for paired phones (`areaCompanion`) |
 | `keyframe-points-uneven` | error | a freeform hotspot whose keyframes carry outlines (`points`) that do not fit together: a keyframe without one, different numbers of points, or fewer than three. The outline then does not change over time |
 | `keyframe-points-unused` | warning | outlines (`points`) on the keyframes of an overlay that is not a freeform hotspot: they are ignored |
+| `theme-color-unknown` | warning | a colour of an item (its type's, its hover style's, an animation's) that names a theme colour which does not exist (`theme:` and another name than the three below): the type's default is drawn instead |
 
 `checkFolder()` looks at a whole folder for files that do not agree with each other, and for the files no schema describes: a `.json` file that is not JSON; a `.vtt` file the player cannot read as meant (no `WEBVTT` header, a cue timing it does not read, a cue that ends before it starts; `checkVTT(text)` checks one text); a hypervideo `hypervideos/_index.json` lists without its `hypervideo.json`, or one it does not list; a hypervideo without `annotations/_index.json`; an annotation file without its entry in that index, or an entry without its file; a `subtitles` entry without its `.vtt` file, or a `.vtt` file no entry names. A project file is checked through its folder, `FrameTrailHTMLFormat.readProject(html).files`.
 
@@ -418,6 +419,18 @@ The body's `frametrail:type` is the resource type. It decides how the item is re
 Location items are made in the editor, like text, HTML and quiz items, and carry no `frametrail:resourceId`; their place is chosen in their properties. The editor no longer makes location resources, except from a pasted OpenStreetMap link. A resources index may still hold location resources from earlier versions, and items made from them work as before.
 
 The text of `text` and `html` items (`attributes.text`) is stored HTML-escaped (`&lt;p&gt;…`) and unescaped before rendering.
+
+### Theme colours
+
+Every colour in the attributes of `text` (its `box`), `hotspot`, `chart`, `counter`, `cursor` and `location` (its `marker`), of an overlay's `hoverStyle` and of an animation's `params`, and the overview map's `backgroundColor`, is a CSS colour or one of three colours of the instance's theme (`config.json` → `theme`):
+
+| Value | The theme's | Read on |
+|-------|-------------|---------|
+| `theme:accent` | own colour | `theme:background` |
+| `theme:background` | ground; also the colour of text on its own colour | `theme:text` |
+| `theme:text` | body text | `theme:background` |
+
+A theme colour is drawn as the theme shown has it, so the item changes with the theme. Each has a partner the theme makes readable on it: a shape takes one of a pair for its fill and the other for its text, and a location's marker draws its edge and dot in the partner of its colour. The editor's tiles make shapes, speech bubbles, clouds, quotes, notifications and hotspots in theme colours; a colour picked by hand replaces one. A location's marker without a colour is `theme:accent`; the overview map without a `backgroundColor` has the theme's background. Versions up to v1.5.1 do not know theme colours: they draw one as no colour or as a default (black in a speech bubble, cloud or block arrow), and a location without a marker colour with a red marker. A `theme:` name other than these three draws the type's default (lint `theme-color-unknown`).
 
 Every overlay type also takes `opacity`, `hoverStyle`, `zIndex` and `animation` in its attributes; hotspots take an action (`action`, `actionTarget`, `actionTargetTime`), and so do a quiz's answers and its `onAnswered` (with the quiz's own actions `""` continue and `pause` beside them). They are listed in each attribute schema. [TYPES.md](TYPES.md) has every type's attributes with their values and defaults, and what each type is for.
 

@@ -27,15 +27,6 @@ FrameTrail.defineModule('OverviewMapSettingsDialog', function(FrameTrail){
 
     var labels = FrameTrail.module('Localization').labels;
 
-    // The same checkerboard the hotspot editor uses behind its colour swatch,
-    // so "no colour set" reads as transparent rather than as black.
-    var CHECKERBOARD = 'background-image:'
-                     + 'linear-gradient(45deg,#bbb 25%,transparent 25%),'
-                     + 'linear-gradient(-45deg,#bbb 25%,transparent 25%),'
-                     + 'linear-gradient(45deg,transparent 75%,#bbb 75%),'
-                     + 'linear-gradient(-45deg,transparent 75%,#bbb 75%);'
-                     + 'background-size:8px 8px;background-position:0 0,0 4px,4px -4px,-4px 0;background-color:#fff;';
-
     /**
      * A shortlist of map-pin glyphs from the icon font.
      *
@@ -246,13 +237,8 @@ FrameTrail.defineModule('OverviewMapSettingsDialog', function(FrameTrail){
                      + '                        </div>'
                      + '                    </div>'
                      + '                    <div class="message active">'+ labels['MessageOverviewMapPadding'] +'</div>'
-                     + '                    <label for="overviewMapBackgroundColor">'+ labels['SettingsOverviewMapBackgroundColor'] +'</label>'
-                     + '                    <div style="display:flex; align-items:center; gap:5px;">'
-                     + '                        <span class="overviewMapBgSwatchWrap" style="'+ CHECKERBOARD +' display:inline-flex; border-radius:3px; overflow:hidden; width: calc(100% - 50px);">'
-                     + '                            <input type="color" id="overviewMapBackgroundColor" class="overviewMapBackgroundColor" value="'+ FrameTrailMarkup.escapeAttribute(selectedBackgroundColor || '#000000') +'">'
-                     + '                        </span>'
-                     + '                        <button type="button" class="overviewMapBackgroundClear" title="'+ labels['GenericTransparent'] +'" style="'+ CHECKERBOARD +' width:26px; height:26px; padding:0; border:1px solid var(--primary-bg-color); border-radius:3px; cursor:pointer;"></button>'
-                     + '                    </div>'
+                     + '                    <label>'+ labels['SettingsOverviewMapBackgroundColor'] +'</label>'
+                     + '                    <div class="overviewMapBackgroundColor"></div>'
                      + '                </div>'
                      + '            </div>'
                      + '        </div>'
@@ -375,32 +361,17 @@ FrameTrail.defineModule('OverviewMapSettingsDialog', function(FrameTrail){
             syncPaddingMax();
         });
 
-        /* Background colour */
+        /* Background colour: a colour of the author's own or the theme's. Without one (empty) the map has the
+           theme's background, so that swatch stands for empty */
 
-        var colorInput = dialogContent.querySelector('.overviewMapBackgroundColor'),
-            colorClear = dialogContent.querySelector('.overviewMapBackgroundClear');
-
-        // The picker sits over a checkerboard; fading it when nothing is set
-        // lets the checkerboard show through, which reads as "no colour".
-        function syncColorSwatch() {
-            colorInput.style.opacity = selectedBackgroundColor ? '1' : '0.25';
-            if (selectedBackgroundColor) { colorInput.value = selectedBackgroundColor; }
-        }
-
-        syncColorSwatch();
-
-        colorInput.addEventListener('change', function() {
-            selectedBackgroundColor = this.value;
-            syncColorSwatch();
-        });
-
-        colorClear.addEventListener('click', function(evt) {
-            evt.preventDefault();
-            evt.stopPropagation();
-            if (!selectedBackgroundColor) return;
-            selectedBackgroundColor = '';
-            syncColorSwatch();
-        });
+        dialogContent.querySelector('.overviewMapBackgroundColor').appendChild(FrameTrail.module('ColorPicker').create({
+            value:    selectedBackgroundColor || 'theme:background',
+            fallback: '#000000',
+            label:    labels['SettingsOverviewMapBackgroundColor'],
+            onChange: function(color) {
+                selectedBackgroundColor = (color === 'theme:background') ? '' : color;
+            }
+        }));
 
         /* Pins */
 

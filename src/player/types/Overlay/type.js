@@ -1850,15 +1850,18 @@ FrameTrail.defineType(
                         el = this.overlayElement;
 
                     if (hoverStyle) {
+                        // Colours as CSS: a theme colour is its custom property, so it follows the theme
+                        var borderColor     = FrameTrailMarkup.cssColor(hoverStyle.borderColor),
+                            backgroundColor = FrameTrailMarkup.cssColor(hoverStyle.backgroundColor);
                         el.classList.add('hasHoverStyle');
                         el.style.setProperty('--overlay-hover-opacity', (hoverStyle.opacity != null) ? hoverStyle.opacity : 1);
                         el.style.setProperty('--overlay-hover-scale', (hoverStyle.scale != null) ? hoverStyle.scale : 1);
-                        el.style.setProperty('--overlay-hover-outline', hoverStyle.borderColor ? '2px solid ' + hoverStyle.borderColor : 'none');
-                        el.style.setProperty('--overlay-hover-bg', hoverStyle.backgroundColor || 'transparent');
+                        el.style.setProperty('--overlay-hover-outline', borderColor ? '2px solid ' + borderColor : 'none');
+                        el.style.setProperty('--overlay-hover-bg', backgroundColor || 'transparent');
                         // The bare colour, for a shape that draws the border itself (a freeform hotspot's stroke)
-                        el.classList.toggle('hasHoverBorder', !!hoverStyle.borderColor);
-                        if (hoverStyle.borderColor) {
-                            el.style.setProperty('--overlay-hover-border-color', hoverStyle.borderColor);
+                        el.classList.toggle('hasHoverBorder', !!borderColor);
+                        if (borderColor) {
+                            el.style.setProperty('--overlay-hover-border-color', borderColor);
                         } else {
                             el.style.removeProperty('--overlay-hover-border-color');
                         }

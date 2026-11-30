@@ -178,18 +178,20 @@ FrameTrail.defineType(
 
                     if (!shape) { return; }
 
-                    var padding   = (box.padding != null) ? box.padding : null,
-                        fill      = (box.background && box.background !== 'transparent') ? box.background : '',
+                    // Colours as CSS: a theme colour is its custom property, so it follows the theme
+                    var cssColor  = FrameTrailMarkup.cssColor,
+                        padding   = (box.padding != null) ? box.padding : null,
+                        fill      = (box.background && box.background !== 'transparent') ? cssColor(box.background) : '',
                         outline   = (box.borderWidth > 0) ? box.borderWidth : 0,
-                        lineColor = box.borderColor || '#000000',
+                        lineColor = cssColor(box.borderColor) || '#000000',
                         shadow    = '0 12px 32px rgba(0, 0, 0, 0.28)',
                         direction = this.shapeDirection(box);
 
                     contentElement.classList.add('textOverlayCard');
                     contentElement.dataset.shape = shape;
                     if (direction) { contentElement.dataset.direction = direction; }
-                    if (box.textColor) { style.color = box.textColor; }
-                    if (box.titleColor) { style.setProperty('--ft-text-title-color', box.titleColor); }
+                    if (box.textColor) { style.color = cssColor(box.textColor); }
+                    if (box.titleColor) { style.setProperty('--ft-text-title-color', cssColor(box.titleColor)); }
 
                     if (shape === 'rectangle' || shape === 'rounded' || shape === 'circle') {
                         style.background = fill || 'transparent';
@@ -218,8 +220,9 @@ FrameTrail.defineType(
                         contentElement.prepend(svg);
                     }
                     path = svg.firstChild;
-                    path.setAttribute('fill', fill || 'none');
-                    path.setAttribute('stroke', outline ? lineColor : 'none');
+                    // In style, not as attributes: var() is reliable only in CSS
+                    path.style.fill   = fill || 'none';
+                    path.style.stroke = outline ? lineColor : 'none';
                     path.setAttribute('stroke-width', outline);
                     path.setAttribute('stroke-linejoin', 'round');
                     svg.style.filter = box.shadow ? 'drop-shadow(' + shadow + ')' : '';
@@ -679,10 +682,6 @@ FrameTrail.defineType(
                         // The switches' texts are labels of their own, so they name their inputs to toggle them.
                         idPrefix  = 'textShape-' + Math.random().toString(36).slice(2, 10);
 
-                    var colorValue = function(value, fallback) {
-                        return (/^#[0-9a-fA-F]{6}$/.test(value || '')) ? value : fallback;
-                    };
-
                     var shapeLabels = {
                             rectangle: 'SettingsHotspotShapeRectangle', rounded: 'SettingsHotspotShapeRounded', circle: 'SettingsHotspotShapeCircle',
                             speechBubble: 'SettingsShapeSpeechBubble', cloud: 'SettingsShapeCloud', arrow: 'SettingsShapeBlockArrow'
@@ -730,8 +729,8 @@ FrameTrail.defineType(
                         + '    </div>'
                         + '</div>'
                         + '<div class="layoutRow">'
-                        + '    <div class="column-4 textFillColumn"></div>'
-                        + '    <div class="column-4 textOutlineColumn"></div>'
+                        + '    <div class="column-4 textFillColumn"><label>' + labels['SettingsShapeFill'] + '</label></div>'
+                        + '    <div class="column-4 textOutlineColumn"><label>' + labels['SettingsShapeOutline'] + '</label></div>'
                         + '    <div class="column-4">'
                         + '        <label>' + labels['SettingsShapeOutlineWidth'] + '</label>'
                         + '        <input type="number" class="textBoxField" data-key="borderWidth" min="0" max="40" step="1" value="' + FrameTrailMarkup.escapeAttribute(box.borderWidth > 0 ? box.borderWidth : 0) + '">'
@@ -766,13 +765,11 @@ FrameTrail.defineType(
                         + '    </div>'
                         + '</div>'
                         + '<div class="layoutRow">'
-                        + '    <div class="column-3">'
+                        + '    <div class="column-4 textTextColorColumn">'
                         + '        <label>' + labels['SettingsShapeTextColor'] + '</label>'
-                        + '        <input type="color" class="textBoxField" data-key="textColor" value="' + colorValue(box.textColor, '#000000') + '">'
                         + '    </div>'
-                        + '    <div class="column-3 textTitleColorColumn"' + (attrs.title ? '' : ' style="display: none;"') + '>'
+                        + '    <div class="column-4 textTitleColorColumn"' + (attrs.title ? '' : ' style="display: none;"') + '>'
                         + '        <label>' + labels['SettingsTextBoxTitleColor'] + '</label>'
-                        + '        <input type="color" class="textBoxField" data-key="titleColor" value="' + colorValue(box.titleColor, colorValue(box.textColor, '#000000')) + '">'
                         + '    </div>'
                         + '</div>'
                         + '<hr>';
@@ -834,9 +831,9 @@ FrameTrail.defineType(
                         return b;
                     };
 
-                    // Whether a #rrggbb colour is light (white text and the like)
+                    // Whether a colour is light (white text and the like): #rrggbb, or a theme colour as the theme shows it
                     var isLight = function(color) {
-                        var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color || '');
+                        var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(FrameTrail.module('ColorPicker').inputValue(color, ''));
                         return !!m && (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) > 160;
                     };
 
@@ -916,7 +913,7 @@ FrameTrail.defineType(
                             delete b.direction;
                         }
                         // A shape around text that draws nothing gets a fill, so the change shows:
-                        // white, behind light text the blue of the shape tiles
+                        // white, behind light text blue (it goes by the text's colour, not the theme's)
                         if (drawsNothing && b.shape !== 'rectangle') {
                             b.background = isLight(b.textColor) ? '#0096ff' : '#ffffff';
                         }
@@ -938,10 +935,12 @@ FrameTrail.defineType(
                         }
                         tidy();
                     };
-                    var fillControl = this.renderColorSwitch({
+                    // None: no fill
+                    var fillControl = FrameTrail.module('ColorPicker').create({
                         label:    labels['SettingsShapeFill'],
-                        color:    colorValue(box.background, '#ffffff'),
-                        on:       hasFill,
+                        value:    hasFill ? box.background : null,
+                        fallback: '#ffffff',
+                        none:     true,
                         onInput:  function(color) { begin(); setFill(color); show(); },
                         onChange: function(color) { begin(); setFill(color); show(); commit('SettingsShapeFill'); }
                     });
@@ -961,14 +960,36 @@ FrameTrail.defineType(
                         widthInput.value = (attrs.box && attrs.box.borderWidth > 0) ? attrs.box.borderWidth : 0;
                         tidy();
                     };
-                    var outlineControl = this.renderColorSwitch({
+                    // None: no outline (width 0; a colour brings the last width back)
+                    var outlineControl = FrameTrail.module('ColorPicker').create({
                         label:    labels['SettingsShapeOutline'],
-                        color:    colorValue(box.borderColor, '#000000'),
-                        on:       box.borderWidth > 0,
+                        value:    (box.borderWidth > 0) ? (box.borderColor || '#000000') : null,
+                        custom:   box.borderColor,
+                        fallback: '#000000',
+                        none:     true,
                         onInput:  function(color) { begin(); setOutline(color); show(); },
                         onChange: function(color) { begin(); setOutline(color); show(); commit('SettingsShapeOutline'); }
                     });
                     wrapper.querySelector('.textOutlineColumn').appendChild(outlineControl);
+
+                    // Text and title colour
+                    var colorField = function(key, fallback) {
+                        var write = function(color) {
+                            begin();
+                            ensureBox()[key] = color;
+                            tidy();
+                            show();
+                        };
+                        return FrameTrail.module('ColorPicker').create({
+                            value:    box[key],
+                            fallback: fallback,
+                            label:    labels[fieldLabels[key]],
+                            onInput:  write,
+                            onChange: function(color) { write(color); commit(fieldLabels[key]); }
+                        });
+                    };
+                    wrapper.querySelector('.textTextColorColumn').appendChild(colorField('textColor', '#000000'));
+                    wrapper.querySelector('.textTitleColorColumn').appendChild(colorField('titleColor', FrameTrail.module('ColorPicker').inputValue(box.textColor, '#000000')));
 
                     // Fields: outline width, corner radius, direction, padding, colours
                     wrapper.querySelectorAll('.textBoxField').forEach(function(field) {
@@ -990,7 +1011,7 @@ FrameTrail.defineType(
                                     lastWidth = value;
                                     if (!b.borderColor) { b.borderColor = '#000000'; }
                                 }
-                                outlineControl.setPaint(value > 0);
+                                outlineControl.setValue(value > 0 ? (b.borderColor || '#000000') : null);
                             }
                             tidy();
                             show();

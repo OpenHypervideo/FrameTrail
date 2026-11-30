@@ -236,7 +236,7 @@
                             "default": 5
                         },
                         "color": {
-                            "description": "CSS colour of glow and marker.",
+                            "description": "CSS colour of glow and marker, or a theme colour (theme:accent, theme:background, theme:text), which changes with the theme.",
                             "type": "string"
                         }
                     }
@@ -412,11 +412,11 @@
                     "default": 1.05
                 },
                 "borderColor": {
-                    "description": "CSS border colour while hovered. Empty means none.",
+                    "description": "CSS border colour while hovered, or a theme colour (theme:accent, theme:background, theme:text), which changes with the theme. Empty means none.",
                     "type": "string"
                 },
                 "backgroundColor": {
-                    "description": "CSS background colour while hovered. Empty means none.",
+                    "description": "CSS background colour while hovered, or a theme colour (theme:accent, theme:background, theme:text), which changes with the theme. Empty means none.",
                     "type": "string"
                 }
             }

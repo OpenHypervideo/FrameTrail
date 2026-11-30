@@ -135,16 +135,20 @@ FrameTrail.defineType(
                         lineShape = this.isLineShape(shape),
                         backgroundColor = attrs.backgroundColor || '',
                         outlineWidth = (attrs.borderWidth !== undefined) ? attrs.borderWidth : 5,
-                        // The hover tint is the outline's colour when it is written as #rrggbb, the default without one;
-                        // any other value (data from elsewhere can be anything) gets no tint
+                        // The hover tint is the outline's colour when it is written as #rrggbb or is a theme colour, the
+                        // default without one; any other value (data from elsewhere can be anything) gets no tint
                         color = (attrs.color == null || attrs.color === '') ? '#0096ff'
-                              : (typeof attrs.color === 'string' && /^#[0-9a-f]{6}$/i.test(attrs.color)) ? attrs.color : null;
+                              : (typeof attrs.color === 'string' && /^#[0-9a-f]{6}$/i.test(attrs.color)) ? attrs.color
+                              : FrameTrailMarkup.isThemeColor(attrs.color) ? attrs.color : null;
 
                     if (hasAction && outlineWidth > 0 && !backgroundColor && !lineShape && color) {
-                        var r = parseInt(color.slice(1, 3), 16),
-                            g = parseInt(color.slice(3, 5), 16),
-                            b = parseInt(color.slice(5, 7), 16),
-                            hoverColor = 'rgba(' + r + ', ' + g + ', ' + b + ', 0.3)';
+                        var hoverColor;
+                        if (FrameTrailMarkup.isThemeColor(color)) {
+                            hoverColor = 'color-mix(in srgb, ' + FrameTrailMarkup.cssColor(color) + ' 30%, transparent)';
+                        } else {
+                            hoverColor = 'rgba(' + parseInt(color.slice(1, 3), 16) + ', ' + parseInt(color.slice(3, 5), 16) + ', '
+                                       + parseInt(color.slice(5, 7), 16) + ', 0.3)';
+                        }
                         hotspotElement._enterFn = function() { this.style.backgroundColor = hoverColor; };
                         hotspotElement._leaveFn = function() { this.style.backgroundColor = 'transparent'; };
                         hotspotElement.addEventListener('mouseenter', hotspotElement._enterFn);
@@ -165,7 +169,8 @@ FrameTrail.defineType(
                     var self = this;
 
                     var attrs = this.resourceData.attributes || {};
-                    var color = attrs.color ? attrs.color : '#0096ff';
+                    // Colours as CSS: a theme colour is its custom property, so it follows the theme
+                    var color = FrameTrailMarkup.cssColor(attrs.color) || '#0096ff';
                     var linkUrl = attrs.linkUrl ? attrs.linkUrl : '';
                     var borderWidth = (attrs.borderWidth !== undefined) ? attrs.borderWidth : 5;
                     var shape = attrs.shape ? attrs.shape : 'circle';
@@ -173,8 +178,8 @@ FrameTrail.defineType(
                     // Lines (arrow, underline) have no area: no fill, no label
                     var lineShape = this.isLineShape(shape);
                     var text = (attrs.text && !lineShape) ? attrs.text : '';
-                    var textColor = attrs.textColor ? attrs.textColor : '#ffffff';
-                    var backgroundColor = (attrs.backgroundColor && !lineShape) ? attrs.backgroundColor : '';
+                    var textColor = FrameTrailMarkup.cssColor(attrs.textColor) || '#ffffff';
+                    var backgroundColor = (attrs.backgroundColor && !lineShape) ? FrameTrailMarkup.cssColor(attrs.backgroundColor) : '';
 
                     // Calculate border-radius value based on shape (0% to 50%)
                     var borderRadiusValue;
@@ -220,6 +225,8 @@ FrameTrail.defineType(
                                         +  '    </div>'
                                         +  '</div>';
                     var resourceDetail = _rdw.firstElementChild;
+                    // The outline's colour for the stylesheet: the SVG stroke and pulse, the glow
+                    resourceDetail.style.setProperty('--ft-hotspot-color', color);
 
                     var hotspotElement = resourceDetail.querySelector('.hotspot-element'),
                         labelElement   = resourceDetail.querySelector('.hotspot-label'),
@@ -304,7 +311,6 @@ FrameTrail.defineType(
 
                     var SVG_NS  = 'http://www.w3.org/2000/svg',
                         shape   = attrs.shape || 'circle',
-                        color   = attrs.color || '#0096ff',
                         strokeWidth = (attrs.borderWidth !== undefined) ? attrs.borderWidth : 5,
                         wrapper = resourceDetail.querySelector('.hotspot-square-wrapper'),
                         link    = resourceDetail.querySelector('.hotspot-element');
@@ -316,8 +322,8 @@ FrameTrail.defineType(
                     var stroke = document.createElementNS(SVG_NS, 'path');
                     stroke.setAttribute('class', 'hotspot-stroke');
                     stroke.setAttribute('pathLength', '1');
+                    // Its colour is the stylesheet's, from --ft-hotspot-color (renderContent)
                     stroke.setAttribute('fill', 'none');
-                    stroke.setAttribute('stroke', color);
                     stroke.setAttribute('stroke-linecap', 'round');
                     stroke.setAttribute('stroke-linejoin', 'round');
                     svg.appendChild(stroke);
@@ -337,7 +343,6 @@ FrameTrail.defineType(
 
                         pulse.setAttribute('class', 'hotspot-svg-pulse');
                         pulse.setAttribute('fill', 'none');
-                        pulse.setAttribute('stroke', color);
                         pulse.setAttribute('stroke-linecap', 'round');
                         pulse.setAttribute('stroke-linejoin', 'round');
                         if (!this.hasPulse(attrs)) {
@@ -996,10 +1001,6 @@ FrameTrail.defineType(
                         var value = attrs().borderWidth;
                         return (value !== undefined) ? value : 5;
                     };
-                    var colorOf = function(value, fallback) {
-                        return (/^#[0-9a-fA-F]{6}$/.test(value || '')) ? value : fallback;
-                    };
-
                     var shapes = ['circle', 'rectangle', 'rounded', 'arrow', 'underline', 'freeform'],
                         shapeLabels = {
                             circle: 'SettingsHotspotShapeCircle', rectangle: 'SettingsHotspotShapeRectangle',
@@ -1050,8 +1051,8 @@ FrameTrail.defineType(
                         + '    </div>'
                         + '</div>'
                         + '<div class="layoutRow">'
-                        + '    <div class="column-4 hotspotFillColumn"></div>'
-                        + '    <div class="column-4 hotspotOutlineColumn"></div>'
+                        + '    <div class="column-4 hotspotFillColumn"><label>' + labels['SettingsShapeFill'] + '</label></div>'
+                        + '    <div class="column-4 hotspotOutlineColumn"><label class="hotspotOutlineLabel">' + labels['SettingsShapeOutline'] + '</label></div>'
                         + '    <div class="column-4">'
                         + '        <label>' + labels['SettingsShapeOutlineWidth'] + '</label>'
                         + '        <input type="number" class="hotspotPropBorderWidth" min="0" max="40" step="1">'
@@ -1072,9 +1073,8 @@ FrameTrail.defineType(
                         + '            <label>' + labels['SettingsHotspotText'] + '</label>'
                         + '            <input type="text" class="hotspotPropText">'
                         + '        </div>'
-                        + '        <div class="column-4">'
+                        + '        <div class="column-4 hotspotTextColorColumn">'
                         + '            <label>' + labels['SettingsShapeTextColor'] + '</label>'
-                        + '            <input type="color" class="hotspotPropTextColor">'
                         + '        </div>'
                         + '    </div>'
                         + '</div>';
@@ -1088,7 +1088,14 @@ FrameTrail.defineType(
                         widthInput      = q('.hotspotPropBorderWidth'),
                         pulseInput      = q('.hotspotPropPulse'),
                         textInput       = q('.hotspotPropText'),
-                        textColorInput  = q('.hotspotPropTextColor'),
+                        // The label's colour
+                        textColorField  = FrameTrail.module('ColorPicker').create({
+                            value:    attrs().textColor,
+                            fallback: '#ffffff',
+                            label:    labels['SettingsShapeTextColor'],
+                            onInput:  function(color) { begin(); attrs().textColor = color; preview(); },
+                            onChange: function(color) { begin(); attrs().textColor = color; preview(); commit('SettingsShapeTextColor'); }
+                        }),
                         lastWidth       = (width() > 0) ? width() : 5;
 
                     // --- Undo: a change starts with begin() (the state before it) and ends with commit() ---
@@ -1161,7 +1168,7 @@ FrameTrail.defineType(
                     var preview = function() {
                         var a     = attrs(),
                             line  = self.isLineShape(a.shape),
-                            color = a.color || '#0096ff',
+                            color = FrameTrailMarkup.cssColor(a.color) || '#0096ff',
                             roots = isOverlay ? [overlayOrAnnotation.overlayElement] : (overlayOrAnnotation.contentViewDetailElements || []);
                         roots.forEach(function(root) {
                             var link  = root.querySelector('.hotspot-element'),
@@ -1169,16 +1176,15 @@ FrameTrail.defineType(
                                 label = root.querySelector('.hotspot-label');
                             if (link) {
                                 link.style.borderColor = color;
-                                link.style.backgroundColor = (!line && a.backgroundColor) || 'transparent';
+                                link.style.backgroundColor = (!line && a.backgroundColor && FrameTrailMarkup.cssColor(a.backgroundColor)) || 'transparent';
+                                var detail = link.closest('.resourceDetail');
+                                if (detail) { detail.style.setProperty('--ft-hotspot-color', color); }
                                 self.syncHotspotHover(link, a, overlayOrAnnotation.data.events);
                             }
                             if (pulse) { pulse.style.borderColor = color; }
-                            root.querySelectorAll('.hotspot-stroke, .hotspot-svg-pulse').forEach(function(path) {
-                                path.setAttribute('stroke', color);
-                            });
                             if (label) {
                                 label.textContent = line ? '' : (a.text || '');
-                                label.style.color = a.textColor || '#ffffff';
+                                label.style.color = FrameTrailMarkup.cssColor(a.textColor) || '#ffffff';
                             }
                         });
                     };
@@ -1194,11 +1200,14 @@ FrameTrail.defineType(
 
                     // --- Outline (line) and fill ---
 
-                    var outlineControl = this.renderColorSwitch({
-                        label:   labels['SettingsShapeOutline'],
-                        color:   colorOf(attrs().color, '#0096ff'),
-                        on:      width() > 0,
-                        onInput: function(color) {
+                    // None: no outline or line (width 0; a colour brings the last width back)
+                    var outlineControl = FrameTrail.module('ColorPicker').create({
+                        label:    labels['SettingsShapeOutline'],
+                        value:    (width() > 0) ? (attrs().color || '#0096ff') : null,
+                        custom:   attrs().color,
+                        fallback: '#0096ff',
+                        none:     true,
+                        onInput:  function(color) {
                             begin();
                             attrs().color = color;
                             if (width() > 0) {
@@ -1225,11 +1234,14 @@ FrameTrail.defineType(
                     });
                     q('.hotspotOutlineColumn').appendChild(outlineControl);
 
-                    var fillControl = this.renderColorSwitch({
-                        label:   labels['SettingsShapeFill'],
-                        color:   colorOf(attrs().backgroundColor, colorOf(attrs().color, '#0096ff')),
-                        on:      !!attrs().backgroundColor,
-                        onInput: function(color) {
+                    // None: no fill. The chip starts as the outline's colour
+                    var fillControl = FrameTrail.module('ColorPicker').create({
+                        label:    labels['SettingsShapeFill'],
+                        value:    attrs().backgroundColor || null,
+                        custom:   attrs().backgroundColor || attrs().color,
+                        fallback: '#0096ff',
+                        none:     true,
+                        onInput:  function(color) {
                             begin();
                             keepPulse();
                             attrs().backgroundColor = color;
@@ -1253,7 +1265,7 @@ FrameTrail.defineType(
                         begin();
                         attrs().borderWidth = value;
                         if (value > 0) { lastWidth = value; }
-                        outlineControl.setPaint(value > 0);
+                        outlineControl.setValue(value > 0 ? (attrs().color || '#0096ff') : null);
                         rerender();
                         commit('SettingsShapeOutlineWidth');
                     });
@@ -1271,7 +1283,8 @@ FrameTrail.defineType(
                         q('.hotspotFillColumn').style.display   = line ? 'none' : '';
                         q('.hotspotPulseRow').style.display     = line ? 'none' : '';
                         q('.hotspotLabelSection').style.display = line ? 'none' : '';
-                        outlineControl.querySelector('label:not(.switch)').textContent = labels[line ? 'SettingsShapeLine' : 'SettingsShapeOutline'];
+                        q('.hotspotOutlineLabel').textContent = labels[line ? 'SettingsShapeLine' : 'SettingsShapeOutline'];
+                        outlineControl.setAttribute('aria-label', labels[line ? 'SettingsShapeLine' : 'SettingsShapeOutline']);
                     };
 
                     var syncInputs = function() {
@@ -1281,11 +1294,11 @@ FrameTrail.defineType(
                         directionSelect.value = a.direction || 'right';
                         curveSelect.value     = a.curve || 'straight';
                         widthInput.value      = width();
-                        outlineControl.setPaint(width() > 0, colorOf(a.color, '#0096ff'));
-                        fillControl.setPaint(!!a.backgroundColor, a.backgroundColor);
+                        outlineControl.setValue(width() > 0 ? (a.color || '#0096ff') : null);
+                        fillControl.setValue(a.backgroundColor || null);
                         pulseInput.checked    = self.hasPulse(a);
                         textInput.value       = a.text || '';
-                        textColorInput.value  = colorOf(a.textColor, '#ffffff');
+                        textColorField.setValue(a.textColor);
                         syncRows();
                     };
 
@@ -1345,14 +1358,7 @@ FrameTrail.defineType(
                         commit('SettingsHotspotText');
                     });
 
-                    textColorInput.addEventListener('input', function() {
-                        begin();
-                        attrs().textColor = this.value;
-                        preview();
-                    });
-                    textColorInput.addEventListener('change', function() {
-                        commit('SettingsShapeTextColor');
-                    });
+                    q('.hotspotTextColorColumn').appendChild(textColorField);
 
                     syncInputs();
 

@@ -37,7 +37,12 @@ FrameTrail.defineType(
             var element = document.createElementNS(SVG_NS, name);
             for (var key in attributes) {
                 if (attributes[key] !== undefined && attributes[key] !== null) {
-                    element.setAttribute(key, attributes[key]);
+                    // Paint in style, not as attributes: a theme colour is a var(), reliable only in CSS
+                    if (key === 'fill' || key === 'stroke') {
+                        element.style.setProperty(key, attributes[key]);
+                    } else {
+                        element.setAttribute(key, attributes[key]);
+                    }
                 }
             }
             return element;
@@ -116,8 +121,9 @@ FrameTrail.defineType(
                         chartType:  (['bars', 'line', 'donut', 'ring'].indexOf(a.chartType) >= 0) ? a.chartType : 'bars',
                         items:      this.parseData(a.data),
                         unit:       a.unit || '',
-                        color:      a.color || '#4cc3ff',
-                        textColor:  a.textColor || '#ffffff',
+                        // As CSS: a theme colour is its custom property, so it follows the theme
+                        color:      FrameTrailMarkup.cssColor(a.color) || '#4cc3ff',
+                        textColor:  FrameTrailMarkup.cssColor(a.textColor) || '#ffffff',
                         highlight:  isNaN(highlight) ? -1 : highlight,
                         showValues: a.showValues !== false,
                         duration:   Math.max(0, parseFloat(a.duration) || 1500)
@@ -486,8 +492,8 @@ FrameTrail.defineType(
                             { key: 'data', type: 'textarea', labelKey: 'SettingsChartData', column: 12, rows: 5, hintKey: 'MessageChartData' }
                         ],
                         [
-                            { key: 'color',     type: 'color',  labelKey: 'SettingsChartColor',     column: 4 },
-                            { key: 'textColor', type: 'color',  labelKey: 'SettingsChartTextColor', column: 4 },
+                            { key: 'color',     type: 'color',  labelKey: 'SettingsChartColor',     column: 4, fallback: '#4cc3ff' },
+                            { key: 'textColor', type: 'color',  labelKey: 'SettingsChartTextColor', column: 4, fallback: '#ffffff' },
                             { key: 'highlight', type: 'select', labelKey: 'SettingsChartHighlight', column: 4, numeric: true, options: highlightOptions }
                         ],
                         [

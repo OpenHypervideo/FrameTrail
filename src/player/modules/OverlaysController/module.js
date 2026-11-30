@@ -552,10 +552,11 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
             return escapeHelper.innerHTML;
         };
 
-        // A text in a shape: blue with white text unless extra says otherwise; text, if
-        // any, at the size of the Quote and Notification tiles
+        // A text in a shape: in the theme's colour with text in the theme's background colour (as on
+        // its buttons) unless extra says otherwise (theme colours follow the theme); text, if any, at the
+        // size of the Quote and Notification tiles
         var shape = function(name, extra, text, autoSize) {
-            var box = { "shape": name, "background": "#0096ff", "textColor": "#ffffff", "padding": 16 };
+            var box = { "shape": name, "background": "theme:accent", "textColor": "theme:background", "padding": 16 };
             for (var key in extra) { box[key] = extra[key]; }
             var attributes = {
                 "text": text ? escapeHtml('<p><span style="font-size: 22px;">' + text + '</span></p>') : "",
@@ -567,9 +568,10 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
 
         var locationType = FrameTrail.type('ResourceLocation').prototype;
 
+        // Hotspots draw in the theme's colour
         var hotspotVariant = function(shape, extra) {
             var attributes = {
-                "color": "#ffd23f", "linkUrl": "", "borderWidth": 6, "shape": shape, "borderRadius": 10,
+                "color": "theme:accent", "linkUrl": "", "borderWidth": 6, "shape": shape, "borderRadius": 10,
                 "animation": { "in": { "preset": "draw" }, "out": { "preset": "fadeOut" } }
             };
             for (var key in extra) { attributes[key] = extra[key]; }
@@ -579,7 +581,7 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
         return [
             {
                 id: 'hotspot', type: 'hotspot', icon: 'icon-link', label: 'Hotspot / Link',
-                attributes: { "color": "#0096ff", "linkUrl": "", "borderWidth": 5, "shape": "circle", "borderRadius": 10 },
+                attributes: { "color": "theme:accent", "linkUrl": "", "borderWidth": 5, "shape": "circle", "borderRadius": 10 },
                 size: [20, 30]
             },
             {
@@ -621,19 +623,19 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
             },
             {
                 id: 'speechBubble', type: 'text', icon: 'icon-comment', label: labels['SettingsShapeSpeechBubble'],
-                attributes: shape('speechBubble', { "direction": "downLeft", "radius": 20, "background": "#ffffff", "textColor": "#14161a", "shadow": true },
+                attributes: shape('speechBubble', { "direction": "downLeft", "radius": 20, "background": "theme:background", "textColor": "theme:text", "shadow": true },
                     labels['CustomOverlaySpeechBubbleText'], "height"),
                 size: [26, 16]
             },
             {
                 id: 'cloud', type: 'text', icon: 'icon-cloud', label: labels['SettingsShapeCloud'],
-                attributes: shape('cloud', { "direction": "downLeft", "background": "#ffffff", "textColor": "#14161a", "shadow": true },
+                attributes: shape('cloud', { "direction": "downLeft", "background": "theme:background", "textColor": "theme:text", "shadow": true },
                     labels['CustomOverlayCloudText'], "height"),
                 size: [28, 24]
             },
             {
                 id: 'blockArrow', type: 'text', icon: 'icon-right-big', label: labels['SettingsShapeBlockArrow'],
-                attributes: shape('arrow', { "direction": "right", "background": "#ffd23f", "textColor": "#14161a" },
+                attributes: shape('arrow', { "direction": "right" },
                     labels['CustomOverlayBlockArrowText']),
                 size: [24, 16]
             },
@@ -700,9 +702,9 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
                 attributes: {
                     "text": escapeHtml(
                           '<p><span style="font-size: 30px;">“' + labels['CustomOverlayQuoteText'] + '”</span></p>'
-                        + '<p><span style="color: rgb(96, 102, 112); font-size: 18px;">— ' + labels['CustomOverlayQuoteAuthor'] + '</span></p>'
+                        + '<p><span style="font-size: 18px;">— ' + labels['CustomOverlayQuoteAuthor'] + '</span></p>'
                     ),
-                    "box": { "shape": "rounded", "background": "#f4f2ee", "padding": 32, "radius": 6, "borderWidth": 0 },
+                    "box": { "shape": "rounded", "background": "theme:background", "textColor": "theme:text", "padding": 32, "radius": 6, "borderWidth": 0 },
                     "animation": { "in": { "preset": "fadeIn", "duration": 600 }, "out": { "preset": "fadeOut" } },
                     "autoSize": "height"
                 },
@@ -712,8 +714,8 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
                 id: 'notification', type: 'text', icon: 'icon-bell', label: labels['CustomOverlayNotification'],
                 attributes: {
                     "title": labels['CustomOverlayNotificationTitle'],
-                    "text": escapeHtml('<p><span style="color: rgb(214, 218, 224); font-size: 20px;">' + labels['CustomOverlayNotificationText'] + '</span></p>'),
-                    "box": { "shape": "rounded", "background": "#1f2329", "titleColor": "#ffffff", "padding": 22, "radius": 16, "shadow": true },
+                    "text": escapeHtml('<p><span style="font-size: 20px;">' + labels['CustomOverlayNotificationText'] + '</span></p>'),
+                    "box": { "shape": "rounded", "background": "theme:background", "textColor": "theme:text", "titleColor": "theme:accent", "padding": 22, "radius": 16, "shadow": true },
                     "animation": { "in": { "preset": "slideFromTop", "duration": 600, "ease": "springQuick" }, "out": { "preset": "slideToTop" } },
                     "autoSize": "height"
                 },

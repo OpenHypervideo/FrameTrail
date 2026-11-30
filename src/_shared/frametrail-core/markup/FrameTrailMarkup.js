@@ -212,6 +212,60 @@
 
 
     /* ------------------------------------------------------------------ */
+    /*  Theme colours                                                     */
+    /* ------------------------------------------------------------------ */
+
+    // A colour of the instance's theme, as a colour field of an item can name it instead of a CSS colour: drawn with
+    // the theme's custom property, so it changes with the theme. Each has a partner the theme makes it readable on: the
+    // theme's own colour and its body text are read on its background (text on the theme's own colour is in the
+    // background colour, --on-accent-color is --primary-bg-color in every theme), the background with the text.
+    var THEME_COLORS = {
+        'theme:accent':     { css: 'var(--accent-color)',     partner: 'theme:background' },
+        'theme:background': { css: 'var(--primary-bg-color)', partner: 'theme:text' },
+        'theme:text':       { css: 'var(--text-color)',       partner: 'theme:background' }
+    };
+
+    /**
+     * I tell whether a stored colour is a colour of the theme (theme:accent, theme:background, theme:text).
+     *
+     * @method isThemeColor
+     * @param {*} value
+     * @return {Boolean}
+     */
+    function isThemeColor(value) {
+        return typeof value === 'string' && Object.prototype.hasOwnProperty.call(THEME_COLORS, value);
+    }
+
+    /**
+     * I return the theme colour a theme colour is read on (the background for accent and text, the text for the background), or null for
+     * anything else.
+     *
+     * @method themePartner
+     * @param {*} value
+     * @return {String|null}
+     */
+    function themePartner(value) {
+        return isThemeColor(value) ? THEME_COLORS[value].partner : null;
+    }
+
+    /**
+     * I write a stored colour as a CSS value: a theme colour as its custom property, a name of the theme I do not
+     * know as nothing (''), any other value as it is (what goes into a style property is set through the DOM, which
+     * drops what is no colour).
+     *
+     * @method cssColor
+     * @param {*} value
+     * @return {String}
+     */
+    function cssColor(value) {
+        if (typeof value !== 'string') { return ''; }
+        if (isThemeColor(value)) { return THEME_COLORS[value].css; }
+        if (/^theme:/.test(value)) { return ''; }
+        return value;
+    }
+
+
+    /* ------------------------------------------------------------------ */
     /*  Reading HTML                                                      */
     /* ------------------------------------------------------------------ */
 
@@ -587,6 +641,11 @@
         LINK_SCHEMES:    LINK_SCHEMES,
         isScriptURL:     isScriptURL,
         cssURL:          cssURL,
+
+        THEME_COLORS:    THEME_COLORS,
+        isThemeColor:    isThemeColor,
+        themePartner:    themePartner,
+        cssColor:        cssColor,
 
         tokens:          tokens,
         parseAttributes: parseAttributes,

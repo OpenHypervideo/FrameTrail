@@ -243,16 +243,27 @@ FrameTrail.defineType(
 
 
                 /**
-                 * Creates a custom colored marker icon using inline SVG
+                 * Creates the marker icon as inline SVG. Without a colour (or with a theme colour I do not know) it is the
+                 * theme's own colour. A theme colour gets the edge and dot of its partner, which the theme makes readable on it,
+                 * so the pin stands out on light and dark map styles alike; any other colour a white edge and dot.
                  * @method createMarkerIcon
-                 * @param {String} color - Hex color code
+                 * @param {String} [color] - a CSS colour or a theme colour (theme:accent …)
                  * @return {L.DivIcon}
                  */
                 createMarkerIcon: function(color) {
+                    if (!FrameTrailMarkup.cssColor(color)) { color = 'theme:accent'; }
+                    // A theme colour is a constant of FrameTrailMarkup, so it can be written into a style attribute;
+                    // a colour from data stays an attribute value, where it cannot add CSS declarations
+                    var themed = FrameTrailMarkup.isThemeColor(color),
+                        edge   = themed ? FrameTrailMarkup.cssColor(FrameTrailMarkup.themePartner(color)) : '#fff',
+                        paint  = themed
+                            ? ' style="fill: ' + FrameTrailMarkup.cssColor(color) + '; stroke: ' + edge + '"'
+                            : ' fill="' + FrameTrailMarkup.escapeAttribute(color) + '" stroke="#fff"',
+                        dot    = themed ? ' style="fill: ' + edge + '"' : ' fill="#fff"';
                     var markerHtml =
                         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 36" width="24" height="36">' +
-                            '<path fill="' + FrameTrailMarkup.escapeAttribute(color) + '" stroke="#fff" stroke-width="1.5" d="M12 0C5.4 0 0 5.4 0 12c0 7.2 12 24 12 24s12-16.8 12-24c0-6.6-5.4-12-12-12z"/>' +
-                            '<circle fill="#fff" cx="12" cy="12" r="5"/>' +
+                            '<path' + paint + ' stroke-width="1.5" d="M12 0C5.4 0 0 5.4 0 12c0 7.2 12 24 12 24s12-16.8 12-24c0-6.6-5.4-12-12-12z"/>' +
+                            '<circle' + dot + ' cx="12" cy="12" r="5"/>' +
                         '</svg>';
 
                     return L.divIcon({
@@ -323,7 +334,7 @@ FrameTrail.defineType(
                     }
 
                     if (hasPosition && marker.show !== false) {
-                        map._ftMarker = L.marker([lat, lon], { icon: this.createMarkerIcon(marker.color || '#e74c3c') }).addTo(map);
+                        map._ftMarker = L.marker([lat, lon], { icon: this.createMarkerIcon(marker.color) }).addTo(map);
                     }
 
                     // The bounding box when no zoom is stored (a building's would fill the map with it)
@@ -551,9 +562,8 @@ FrameTrail.defineType(
                         + '    <div class="column-8">' + switchRow('locationPropZoomControl', 'SettingsLocationShowZoomControls') + '</div>'
                         + '</div>'
                         + '<div class="layoutRow">'
-                        + '    <div class="column-4">'
+                        + '    <div class="column-4 locationMarkerColorColumn">'
                         + '        <label>' + labels['SettingsLocationMarkerColor'] + '</label>'
-                        + '        <input type="color" class="locationPropMarkerColor">'
                         + '    </div>'
                         + '</div>'
                         + '<div class="layoutRow">'
@@ -569,7 +579,7 @@ FrameTrail.defineType(
                         mapElement      = q('.locationEditorMap'),
                         tileStyleSelect = q('.locationPropTileStyle'),
                         markerShowInput = q('.locationPropMarkerShow'),
-                        markerColor     = q('.locationPropMarkerColor'),
+                        markerColor     = null,   // the colour field, below
                         zoomControl     = q('.locationPropZoomControl'),
                         draggingInput   = q('.locationPropDragging'),
                         wheelZoomInput  = q('.locationPropScrollWheelZoom');
@@ -665,7 +675,7 @@ FrameTrail.defineType(
                             controls = a.controls || {};
                         tileStyleSelect.value   = self.resolveTileStyle(a.tileStyle);
                         markerShowInput.checked = marker.show !== false;
-                        markerColor.value       = /^#[0-9a-fA-F]{6}$/.test(marker.color || '') ? marker.color : '#e74c3c';
+                        markerColor.setValue(marker.color || 'theme:accent');   // without a colour, the theme's
                         zoomControl.checked     = controls.zoomControl !== false;
                         draggingInput.checked   = controls.dragging !== false;
                         wheelZoomInput.checked  = controls.scrollWheelZoom !== false;
@@ -897,15 +907,20 @@ FrameTrail.defineType(
                     });
 
                     // While a colour is chosen only the item's maps follow; the step is taken on change
-                    markerColor.addEventListener('input', function() {
-                        begin();
-                        part('marker').color = this.value;
-                        rerender();
+                    markerColor = FrameTrail.module('ColorPicker').create({
+                        value:    (attrs().marker || {}).color || 'theme:accent',
+                        fallback: '#e74c3c',
+                        label:    labels['SettingsLocationMarkerColor'],
+                        onInput:  function(color) {
+                            begin();
+                            part('marker').color = color;
+                            rerender();
+                        },
+                        onChange: function(color) {
+                            change('SettingsLocationMarkerColor', function() { part('marker').color = color; });
+                        }
                     });
-                    markerColor.addEventListener('change', function() {
-                        var value = this.value;
-                        change('SettingsLocationMarkerColor', function() { part('marker').color = value; });
-                    });
+                    q('.locationMarkerColorColumn').appendChild(markerColor);
 
                     zoomControl.addEventListener('change', function() {
                         var value = this.checked;

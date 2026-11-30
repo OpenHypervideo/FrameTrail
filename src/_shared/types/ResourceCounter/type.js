@@ -62,7 +62,7 @@ FrameTrail.defineType(
                         duration: Math.max(0, num(a.duration, 1500)),
                         ease:     a.ease || 'power2Out',
                         style:    (a.style === 'roll') ? 'roll' : 'count',
-                        color:    a.color || '#ffffff',
+                        color:    FrameTrailMarkup.cssColor(a.color) || '#ffffff',   // a theme colour as its custom property
                         weight:   num(a.weight, 700),
                         align:    (['left', 'center', 'right'].indexOf(a.align) >= 0) ? a.align : 'center'
                     };
@@ -303,7 +303,7 @@ FrameTrail.defineType(
                             { key: 'ease',     type: 'select', labelKey: 'SettingsAnimationEase', column: 4, options: easeOptions }
                         ],
                         [
-                            { key: 'color',  type: 'color',  labelKey: 'SettingsCounterColor', column: 4 },
+                            { key: 'color',  type: 'color',  labelKey: 'SettingsCounterColor', column: 4, fallback: '#ffffff' },
                             { key: 'weight', type: 'select', labelKey: 'SettingsCounterWeight', column: 4, numeric: true, options: [
                                 { value: 400, label: '400' }, { value: 600, label: '600' }, { value: 700, label: '700' }, { value: 800, label: '800' }
                             ] },

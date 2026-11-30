@@ -225,7 +225,7 @@ FrameTrail.defineModule('OverlayAnimator', function(FrameTrail){
             distance = (params.distance != null && isFinite(params.distance)) ? params.distance : DEFAULT_DISTANCE;
         layer.style.setProperty('--ft-anim-dist', 'calc(var(--ft-stage-min, 400px) * ' + (distance / 100) + ')');
         if (params.color) {
-            layer.style.setProperty('--ft-anim-color', params.color);
+            layer.style.setProperty('--ft-anim-color', FrameTrailMarkup.cssColor(params.color));   // a theme colour as its custom property
         }
 
         // Window edges: hidden before the window opens, hidden after it closes.

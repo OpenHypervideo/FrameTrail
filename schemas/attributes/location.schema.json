@@ -43,9 +43,9 @@
                     "default": true
                 },
                 "color": {
-                    "description": "CSS colour of the marker.",
+                    "description": "Colour of the marker: a CSS colour, drawn with a white edge and dot, or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, with the edge and dot in its partner (the background for the theme's colour and its text, the text for the background), so the marker changes with the theme. Missing means theme:accent (versions up to v1.5.1 draw a red marker, #e74c3c, and do not know theme colours).",
                     "type": "string",
-                    "default": "#e74c3c"
+                    "default": "theme:accent"
                 }
             }
         },

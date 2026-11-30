@@ -239,9 +239,8 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
               + '    </div>'
               : '')
           + (uses.color
-              ? '    <div class="column-4">'
+              ? '    <div class="column-4 animationColorColumn">'
               + '        <label>' + labels['SettingsAnimationColor'] + '</label>'
-              + '        <input type="color" class="animationColorInput" value="' + escapeAttr(params.color || '#ffe14d') + '">'
               + '    </div>'
               : '')
           + '</div>'
@@ -266,11 +265,15 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
                 if (!isNaN(value)) { setParam('distance', value); }
             });
         }
-        var colorInput = row.querySelector('.animationColorInput');
-        if (colorInput) {
-            colorInput.addEventListener('change', function() {
-                setParam('color', this.value);
-            });
+        // The colour picker: a colour of the author's own or the theme's
+        var colorColumn = row.querySelector('.animationColorColumn');
+        if (colorColumn) {
+            colorColumn.appendChild(FrameTrail.module('ColorPicker').create({
+                value:    params.color || '#ffe14d',
+                fallback: '#ffe14d',
+                label:    labels['SettingsAnimationColor'],
+                onChange: function(color) { setParam('color', color); }
+            }));
         }
 
         return row;

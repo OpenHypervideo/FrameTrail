@@ -12,7 +12,7 @@
             "default": "circle"
         },
         "color": {
-            "description": "CSS colour of the outline (of the line for arrow and underline), and of the pulse.",
+            "description": "CSS colour of the outline (of the line for arrow and underline), of the pulse and of the glow around the outline. Or a theme colour: theme:accent (the theme's own colour), theme:background (the theme's ground, which is also the colour of text on its own colour) or theme:text (its body text), drawn as the instance's theme has it, so it changes with the theme. Versions up to v1.5.1 do not know theme colours and draw one as no colour or a default. New hotspots take theme:accent; a missing colour is #0096ff.",
             "type": "string",
             "default": "#0096ff"
         },
@@ -30,7 +30,7 @@
             "default": 10
         },
         "backgroundColor": {
-            "description": "CSS fill colour of the closed shapes (not drawn for arrow and underline). Empty means no fill. Where pulse is missing, a fill hides the pulse ring.",
+            "description": "CSS fill colour of the closed shapes (not drawn for arrow and underline). Empty means no fill. Where pulse is missing, a fill hides the pulse ring. Or a theme colour (see color).",
             "type": "string",
             "default": ""
         },
@@ -44,7 +44,7 @@
             "default": ""
         },
         "textColor": {
-            "description": "CSS colour of the label.",
+            "description": "CSS colour of the label. Or a theme colour (see color).",
             "type": "string",
             "default": "#ffffff"
         },

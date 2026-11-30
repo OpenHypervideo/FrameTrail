@@ -33,6 +33,7 @@ FrameTrail.defineModule('Interface', function(FrameTrail){
     FrameTrail.initModule('ManageUsersDialog');
     FrameTrail.initModule('ManageTagsDialog');
     FrameTrail.initModule('TagPicker');
+    FrameTrail.initModule('ColorPicker');
 
 
     FrameTrail.initModule('Titlebar');

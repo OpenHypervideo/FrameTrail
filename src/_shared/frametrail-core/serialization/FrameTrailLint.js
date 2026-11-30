@@ -129,8 +129,27 @@
             "id": "keyframe-points-unused",
             "severity": "warning",
             "description": "Keyframes carry outlines (points in frametrail:keyframes) on an overlay that is not a freeform hotspot. Only a freeform hotspot has an outline; the points are kept and ignored."
+        },
+        {
+            "id": "theme-color-unknown",
+            "severity": "warning",
+            "description": "A colour of an item (its type's colours, the hover style's, an animation's) names a theme colour that does not exist: a value starting with theme: other than theme:accent, theme:background and theme:text. Nothing is drawn with it: the type's default is used (a location's marker takes the theme's colour)."
         }
     ];
+
+    // The theme colours a colour field can name (FrameTrailMarkup.THEME_COLORS), and the colour fields of each type and
+    // of every overlay, as paths in its attributes
+    var THEME_COLOR_NAMES = ['theme:accent', 'theme:background', 'theme:text'],
+        COMMON_COLOR_FIELDS = ['hoverStyle.borderColor', 'hoverStyle.backgroundColor',
+                               'animation.in.params.color', 'animation.emphasis.params.color', 'animation.out.params.color', 'animation.text.params.color'],
+        COLOR_FIELDS = {
+            text:     ['box.background', 'box.textColor', 'box.titleColor', 'box.borderColor'],
+            hotspot:  ['color', 'backgroundColor', 'textColor'],
+            chart:    ['color', 'textColor'],
+            counter:  ['color'],
+            cursor:   ['color', 'outlineColor'],
+            location: ['marker.color']
+        };
 
     /**
      * What run() gives back, as a JSON Schema in the subset of schemas/:
@@ -771,6 +790,22 @@
                     report(about('overlays', overlay), 'The outlines on its keyframes have ' + counts[0] + ' point' + (counts[0] === 1 ? '' : 's') + '; an outline needs at least three.' + shown);
                 }
 
+            });
+
+        },
+
+        'theme-color-unknown': function(data, report) {
+
+            data.items.forEach(function(entry) {
+                var body       = bodyOf(entry.item),
+                    attributes = attributesOf(body);
+                (COLOR_FIELDS[body['frametrail:type']] || []).concat(COMMON_COLOR_FIELDS).forEach(function(path) {
+                    var value = path.split('.').reduce(function(object, key) { return isObject(object) ? object[key] : undefined; }, attributes);
+                    if (typeof value === 'string' && /^theme:/.test(value) && THEME_COLOR_NAMES.indexOf(value) < 0) {
+                        report(entry.where, 'Its colour ' + path + ' names the theme colour "' + value + '", which does not exist: there are '
+                            + 'theme:accent, theme:background and theme:text. The type\'s default is drawn instead.');
+                    }
+                });
             });
 
         },

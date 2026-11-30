@@ -1388,8 +1388,8 @@
                         "shape": "speechBubble",
                         "direction": "downLeft",
                         "radius": 18,
-                        "background": "#ffffff",
-                        "textColor": "#14161a",
+                        "background": "theme:background",
+                        "textColor": "theme:text",
                         "padding": 16,
                         "shadow": true
                     },

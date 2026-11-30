@@ -34,7 +34,7 @@
                     "type": "string"
                 },
                 "backgroundColor": {
-                    "description": "CSS colour around and behind the image.",
+                    "description": "CSS colour around and behind the image, or a theme colour (theme:accent, theme:background, theme:text), which changes with the theme. Missing or empty means the theme's background.",
                     "type": "string"
                 },
                 "fit": {
