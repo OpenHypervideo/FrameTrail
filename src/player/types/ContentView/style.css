@@ -567,6 +567,20 @@
     overflow: hidden;
 }
 
+/* Every circle has a thin edge, the content's colour at 30 % on the rim of its picture, so that it stands out from the
+   ground whatever its picture shows (a white one in a light theme, a dark one in a dark theme): an inset shadow of the
+   picture, which leaves the item's border (active), outline (open) and box-shadow (the theme's glow) to their states.
+   In the small views, the ring and the copy a preview grows out of; in a narrow player's rows on the round picture. The
+   active circle has its ring instead (a second line inside it would double it). */
+.layoutArea[data-view-style="circle"] .collectionElement .resourceThumb,
+.resourceThumb.resourcePreviewPoster.roundThumb {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-fg-color) 30%, transparent);
+}
+
+.layoutArea[data-view-style="circle"] .collectionElement.active .resourceThumb {
+    box-shadow: none;
+}
+
 .layoutArea[data-view-style="circle"] .collectionElement .resourceThumb[style*="--thumb-bg"]:not(.noPicture) .resourceOverlay {
     display: none;
 }
@@ -620,6 +634,11 @@
     .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb {
         padding-left: calc(var(--ft-round-row-inset) + var(--ft-small-row-picture) + 10px);
         border-radius: 0;
+        box-shadow: none;
+    }
+
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb::before {
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-fg-color) 30%, transparent);
     }
 
     .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb::before,
