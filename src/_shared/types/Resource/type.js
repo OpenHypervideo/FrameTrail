@@ -458,18 +458,22 @@ FrameTrail.defineType(
                     function originRect() {
                         if (!elementOrigin.isConnected) { return null; }
                         var rect = elementOrigin.getBoundingClientRect(),
+                            left = rect.left,
+                            top = rect.top,
                             width = rect.width,
                             height = rect.height;
                         if (isListView) {
-                            // Only the visible ::before thumbnail area
+                            // Only the visible ::before thumbnail area (inset in the round rows of a narrow player)
                             var beforeCs = window.getComputedStyle(elementOrigin, '::before'),
                                 beforeW = parseFloat(beforeCs.width),
                                 beforeH = parseFloat(beforeCs.height);
                             if (beforeW && beforeW < width) { width = beforeW; }
                             if (beforeH && beforeH < height) { height = beforeH; }
+                            left += parseFloat(beforeCs.left) || 0;
+                            top += parseFloat(beforeCs.top) || 0;
                         }
                         if (!(width > 0) || !(height > 0)) { return null; }
-                        return { left: rect.left, top: rect.top, width: width, height: height };
+                        return { left: left, top: top, width: width, height: height };
                     }
 
                     /**

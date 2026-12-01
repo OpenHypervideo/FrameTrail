@@ -599,25 +599,34 @@
     border-radius: 50%;
 }
 
-/* (in a narrow player's rows the round picture is as wide as a rectangle's, 46px, and the row as high as it with its
-   border, 48px instead of 34px) */
+/* (in a narrow player's rows the round picture is as wide as a rectangle's, 46px, with air around it in the row
+   (--ft-round-row-inset), which is as high as both with its border, 58px instead of 34px. The rectangle's picture is the
+   row's left end; a circle there touched the row's edges) */
 @container ft-root (max-width: 768px) {
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] {
+        --ft-round-row-inset: 5px;
+    }
+
     .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement {
         float: left;
         left: 4px;
         width: calc(100% - 8px);
-        height: calc(var(--ft-small-row-picture) + 2px);
+        height: calc(var(--ft-small-row-picture) + 2 * var(--ft-round-row-inset) + 2px);
         aspect-ratio: auto;
         margin: 0 0 4px 0;
         border-radius: 0;
     }
 
     .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb {
+        padding-left: calc(var(--ft-round-row-inset) + var(--ft-small-row-picture) + 10px);
         border-radius: 0;
     }
 
     .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb::before,
     .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb .resourceOverlay {
+        left: var(--ft-round-row-inset);
+        top: var(--ft-round-row-inset);
+        height: var(--ft-small-row-picture);
         border-radius: 50%;
     }
 }
