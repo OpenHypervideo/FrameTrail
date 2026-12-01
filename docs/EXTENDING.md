@@ -171,7 +171,7 @@ Create `src/_shared/types/ResourceMyType/style.css`:
 
 ### 3. Register in HTML Files
 
-Add the CSS and JS to `src/index.html` and `src/resources.html`:
+Add the CSS and JS to `src/index.html`, `src/companion.html` (the page a paired phone opens) and `src/resources.html`:
 
 ```html
 <!-- In the CSS section (after other type styles) -->
@@ -306,7 +306,7 @@ FrameTrail.defineModule('MyCustomModule', function(FrameTrail) {
 
 1. **Create files**: `src/player/modules/MyCustomModule/module.js` and optionally `style.css`
 
-2. **Register in HTML**: Add `<script>` and `<link>` tags to `src/index.html`
+2. **Register in HTML**: Add `<script>` and `<link>` tags to `src/index.html` and `src/companion.html`
 
 3. **Add to build script**: Add to `JS_FILES` and `CSS_FILES` in `scripts/build.sh`
 
@@ -998,7 +998,7 @@ Several changes that belong together are registered as one step with `registerGr
 When adding a new resource type or module to FrameTrail itself, make sure to:
 
 1. Create `type.js` (or `module.js`) and `style.css` in the appropriate directory under `src/`
-2. Add `<script>` and `<link>` tags to `src/index.html` (and `src/resources.html` if applicable)
+2. Add `<script>` and `<link>` tags to `src/index.html` and `src/companion.html` (and `src/resources.html` if applicable)
 3. Add entries to `scripts/build.sh` in `JS_FILES` and `CSS_FILES` arrays (in correct order)
 4. Add localization strings to all locale files in `src/_shared/modules/Localization/locale/` (`en.js`, `de.js`, `fr.js`), in alphabetical key order
 5. If you change what is stored in `_data/` (a new resource type, a new attribute, a new key), update `schemas/` and [docs/DATA-MODEL.md](DATA-MODEL.md), add test fixtures for it, run `node scripts/bundle-schemas.mjs` (the player's copy of the schemas and [docs/TYPES.md](TYPES.md)) and `node tests/run-js.mjs`

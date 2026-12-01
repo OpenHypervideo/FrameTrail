@@ -49,10 +49,11 @@ Note: Some features (file uploads, user management) require the PHP backend.
 ```
 FrameTrail/
 ├── src/                            # All source code (runnable as-is)
-│   ├── index.html                  # Player/editor entry point (~60 script/link tags)
+│   ├── index.html                  # Player/editor entry point
 │   ├── resources.html              # Standalone resource manager
 │   ├── setup.html                  # First-run setup wizard
-│   ├── _lib/                       # Vendored third-party libraries (11 packages)
+│   ├── companion.html              # The page a paired phone opens (strict CSP, no inline script)
+│   ├── _lib/                       # Vendored libraries (see THIRD-PARTY-NOTICES.md)
 │   │   ├── tabsjs/                # FTTabs (custom vanilla-JS tab widget)
 │   │   ├── collisiondetection/    # Overlay collision detection
 │   │   ├── interactjs/            # Drag/drop and resize (overlay editing)
@@ -63,13 +64,16 @@ FrameTrail/
 │   │   ├── codemirror6/           # CodeMirror 6 (JS/CSS/HTML + linting)
 │   │   ├── hlsjs/                 # HLS.js (adaptive streaming)
 │   │   ├── quill/                 # Quill (rich text editing)
-│   │   └── parsers/               # VTT subtitle parser
+│   │   ├── parsers/               # VTT subtitle parser
+│   │   └── qrcodegen/             # QR codes (pairing phones)
 │   ├── _shared/
 │   │   ├── frametrail-core/       # Core framework (module system, state, types)
 │   │   │   ├── frametrail-core.js # defineModule, defineType, init, changeState
-│   │   │   ├── serialization/     # FrameTrailSerializer (stored JSON ⇄ model), FrameTrailKeyframes, FrameTrailHTMLFormat (portable HTML), FrameTrailLint (checks beyond the schemas)
+│   │   │   ├── serialization/     # FrameTrailSerializer (stored JSON ⇄ model), FrameTrailKeyframes, FrameTrailHTMLFormat (portable HTML), FrameTrailLint (checks beyond the schemas), FrameTrailWebVTT, FrameTrailImport
 │   │   │   ├── schema/            # FrameTrailSchema (validator for the JSON Schemas), FrameTrailSchemas (generated copy)
-│   │   │   └── storage/           # StorageAdapter, StorageAdapterServer/Local/Download
+│   │   │   ├── markup/            # FrameTrailMarkup (data into markup: escaping, safe URLs)
+│   │   │   ├── pairing/, layout/, quiz/, transition/  # Pure rules of pairing, the ring and area opening, quizzes, transitions
+│   │   │   └── storage/           # StorageAdapter, StorageAdapterServer/Local/HTMLFile/Download/Static
 │   │   ├── modules/               # Shared modules
 │   │   │   ├── Database/          # Data loading and persistence
 │   │   │   ├── Localization/      # i18n (en, de, fr)
@@ -77,8 +81,8 @@ FrameTrail/
 │   │   │   ├── RouteNavigation/   # URL parsing, environment detection
 │   │   │   ├── StorageManager/    # Storage mode selection
 │   │   │   ├── UserManagement/    # Login, registration
-│   │   │   └── ...                # 12 modules total
-│   │   ├── types/                 # Resource type definitions (22 types)
+│   │   │   └── ...                # (all of them: docs/ARCHITECTURE.md, Module Inventory)
+│   │   ├── types/                 # Resource type definitions (26 types and the base Resource)
 │   │   │   ├── Resource/          # Base type (abstract)
 │   │   │   ├── ResourceVideo/     # HTML5 video
 │   │   │   ├── ResourceYoutube/   # YouTube embed
@@ -86,15 +90,17 @@ FrameTrail/
 │   │   ├── styles/                # Global CSS (variables, generic, webfont)
 │   │   └── fonts/                 # Webfonts (FrameTrail icons + Titillium Web)
 │   ├── player/
-│   │   ├── modules/               # Player-specific modules (18 modules)
+│   │   ├── modules/               # Player-specific modules
 │   │   │   ├── PlayerLauncher/    # Bootstrap and initialization
 │   │   │   ├── HypervideoModel/   # Current hypervideo data
 │   │   │   ├── HypervideoController/ # Playback control
 │   │   │   ├── Interface/         # Main UI layout
 │   │   │   └── ...
-│   │   └── types/                 # Annotation, Overlay, Hypervideo, Subtitle, etc.
+│   │   └── types/                 # Annotation, Overlay, Hypervideo, Chapter, Subtitle, CodeSnippet, ContentView
 │   ├── resourcemanager/
 │   │   └── modules/ResourceManagerLauncher/
+│   ├── companion/
+│   │   └── modules/CompanionLauncher/   # The phone's side of pairing
 │   └── _server/                   # PHP backend
 │       ├── ajaxServer.php         # Central AJAX dispatcher
 │       ├── config.php             # Server configuration
@@ -103,10 +109,13 @@ FrameTrail/
 │       ├── hypervideos.php        # Hypervideo CRUD
 │       └── ...
 ├── schemas/                       # JSON Schemas for the files in _data/ and for bundles
-├── tests/                         # Tests and fixtures (node tests/run-js.mjs)
+├── tests/                         # Tests and fixtures (node tests/run-js.mjs, node tests/run-php.mjs)
+├── examples/                      # Example pages and the example extension
 ├── scripts/
 │   ├── build.sh                   # Production build (concat + minify)
-│   └── bundle-schemas.mjs         # Writes the player's copy of schemas/ and docs/TYPES.md (run after changing a schema)
+│   ├── bundle-schemas.mjs         # Writes the player's copy of schemas/ and docs/TYPES.md (run after changing a schema)
+│   ├── publish-schemas.mjs        # Copies the schemas into the website repository
+│   └── pairing-broker.mjs, pairing-lan.mjs  # Stub pairing broker; phone trials on the local network
 ├── .github/workflows/
 │   ├── build.yml                  # CI: tests and build verification on push/PR
 │   └── release.yml                # CD: build + package on version tags
@@ -127,7 +136,7 @@ FrameTrail uses a custom module system — no ES6 modules, no bundler. All code 
 - **Modules** (`FrameTrail.defineModule`) — Encapsulate business logic and UI. Private state in closures, public interface returned.
 - **Types** (`FrameTrail.defineType`) — Define data structures with inheritance (e.g., `ResourceYoutube` extends `Resource`).
 - **State** (`FrameTrail.changeState` / `getState`) — Centralized reactive state. Modules declare `onChange` handlers that fire automatically.
-- **Storage modes** — `server` (PHP/AJAX), `local` (File System Access API), `needsFolder` (waiting for folder selection), `download` (in-memory + Export), `static` (CDN read + in-memory writes).
+- **Storage modes** — `server` (PHP/AJAX), `local` (File System Access API on a folder), `file` (a project file: one HTML page, saved in place), `needsFolder` (waiting for a folder or file), `download` (in-memory + Export), `static` (CDN read + in-memory writes).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture documentation.
 
@@ -148,7 +157,7 @@ Code that does not belong in FrameTrail itself is better written as an extension
 1. Create your module directory in `src/_shared/modules/` (shared) or `src/player/modules/` (player-specific)
 2. Create `module.js` following the `FrameTrail.defineModule` pattern (see `src/_shared/frametrail-core/_templateModule.js`)
 3. Create `style.css` if the module has UI
-4. Add `<script>` and `<link>` tags to `src/index.html` (and `src/resources.html` if shared)
+4. Add `<script>` and `<link>` tags to `src/index.html` and `src/companion.html` (and `src/resources.html` if shared)
 5. Add the files to `scripts/build.sh` in the `JS_FILES` and `CSS_FILES` arrays
 6. Initialize your module in the appropriate launcher
 
@@ -164,7 +173,7 @@ See [docs/EXTENDING.md](docs/EXTENDING.md) for the complete guide.
 ### Keeping Build Script in Sync
 
 When you add new JS or CSS files, you must add them to both:
-1. The `<script>`/`<link>` tags in `src/index.html` (and `src/resources.html` if applicable)
+1. The `<script>`/`<link>` tags in `src/index.html` and `src/companion.html` (and `src/resources.html` if applicable)
 2. The `JS_FILES` / `CSS_FILES` arrays in `scripts/build.sh`
 
 Order matters — libraries before core, core before modules, parent types before children.
@@ -188,7 +197,7 @@ Output goes to `build/` (git-ignored). The build is verified automatically by CI
 ### Build Verification
 
 Every push to `main` or `develop` and every PR triggers the [build workflow](.github/workflows/build.yml):
-- Runs the tests (`node tests/run-js.mjs`, see [Testing](#testing))
+- Runs the tests (`node tests/run-js.mjs` and `node tests/run-php.mjs`, see [Testing](#testing))
 - Checks out code, installs terser + csso
 - Runs `scripts/build.sh`
 - Verifies all expected output files exist
@@ -206,7 +215,7 @@ git tag v2.0.0
 git push origin v2.0.0
 ```
 
-The [release workflow](.github/workflows/release.yml) automatically builds, packages a zip, and creates a GitHub Release with the zip attached. Release notes are auto-generated from merged PRs.
+The [release workflow](.github/workflows/release.yml) automatically builds, packages a zip, creates a GitHub Release with the zip attached and publishes the build to npm. Release notes are auto-generated from merged PRs.
 
 ## Branching Model
 
@@ -249,6 +258,7 @@ Run the automated tests before you open a pull request (Node 20 or later, nothin
 
 ```bash
 node tests/run-js.mjs
+node tests/run-php.mjs    # the server's contract, with PHP's built-in server; skipped without php
 ```
 
 They check the JSON Schemas, the data fixtures in `tests/fixtures/`, the serializer and the lint rules; CI runs them on every push and pull request. When you change what is stored in `_data/`, add fixtures for it: the `all-types` data set holds an item of every type, `tests/fixtures/cases/` holds legacy shapes and invalid documents, `tests/fixtures/lint/` what the lint rules find. After changing the data in a page in `examples/`, run `node tests/extract-examples.mjs`; after changing a schema, `node scripts/bundle-schemas.mjs` (it also writes [docs/TYPES.md](docs/TYPES.md)). [tests/README.md](tests/README.md) has the details.

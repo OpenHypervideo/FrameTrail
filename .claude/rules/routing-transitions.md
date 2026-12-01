@@ -1,0 +1,39 @@
+---
+paths:
+  - "src/_shared/modules/RouteNavigation/**"
+  - "src/player/modules/{HypervideoTransition,HypervideoModel}/**"
+  - "src/_shared/frametrail-core/transition/**"
+---
+
+# Routing and Transitions
+
+Summary: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#transitions-between-hypervideos) and [#url-routing](../../docs/ARCHITECTURE.md#url-routing).
+
+## Routing and View State
+
+The hash fragment records **which view is on screen**, not just which hypervideo is loaded:
+
+- `#hypervideo=<id>` — the video view. `&t=<seconds>` seeks.
+- `#overview` — the overview. Outranks the `startID` init option, so a host that names a start hypervideo can still link to its own overview.
+
+`RouteNavigation.navigateToView('overview' | 'video')` is the single entry point for user-driven view switching: it writes the hash via `history.pushState` and then changes the `viewMode` state. Going back to the overview **keeps the hypervideo loaded** — only the URL and the visible view change, so the titlebar switches straight back into it at its playhead.
+
+`routeHasChanged()` listens on both `popstate` (history traversal) and `hashchange` (a fragment written by something else, e.g. the `jumpToHypervideo` action). `pushState`/`replaceState` fire neither, so the module's own writes cannot re-enter it.
+
+`RouteNavigation.navigateToHypervideo(id, { time, source })` is what the `jumpToHypervideo` action calls (`Resource.executeOverlayAction(attributes, source)`): it writes `location.hash` as a link would, so the route change asks about unsaved changes and can run a transition, and keeps the element that started the jump for that one route change. `applyRoute()` reads the address again (a transition calls it between its phases).
+
+## Hypervideo Transitions and Autoplay
+
+What the viewer sees while one hypervideo is left for another, and whether the next one plays. User docs: [docs/EXTENDING.md](../../docs/EXTENDING.md#slots) (the slot), [docs/DATA-MODEL.md](../../docs/DATA-MODEL.md#configjson); the extension that proves the slot is Field Trip's wind (`FrameTrail-Examples/field-trip/extensions/wind/`).
+
+- **Setting:** `config.json` → `hypervideoTransition` (Administration → Advanced Settings): missing or `none` (nothing changes: the switch as before, with the start screen when it takes a while), the built-in looks `fade`, `wipe`, `iris`, or the name of a loaded extension with `slots.transition`. One of `PLAYBACK_CONFIG_KEYS` (travels with a project), read at every jump (no reload). A name that is neither is no transition; the select keeps it listed as not installed.
+- **When:** only a jump from inside a hypervideo, that is a change to another hypervideo through `RouteNavigation.routeHasChanged()` (the `jumpToHypervideo` action of hotspots and quiz answers, event code that writes the hash, Back / Forward) while `viewMode` is `video`, not editing, nothing unsaved, not on a phone, the page visible. `ViewOverview.openHypervideo`, new hypervideo, fork, `refreshFromServer` and the settings' reloads switch as before. With `prefers-reduced-motion` every transition is a 150 ms fade and no extension is called.
+- **Rules** (`FrameTrailTransition`, pure, dual-wrapped, tested in `tests/run-js.mjs`): states `idle`, `leave`, `covered`, `wait`, `arrived`, `enter`; `route(state, { other, overview, eligible })` → `{ state, held, action }`, `next(state, event)`, `resolveLook(setting, extensionNames, reducedMotion)`, `lookOf()`, `covers` / `holds` / `leaving`, `autoplays()`, `LOOKS` (keyframes of `AnimationLibrary/presets.css`: the test checks they exist), `CAPS`.
+- **Phases** (`HypervideoTransition`, `src/player/modules/HypervideoTransition/`, initialised by `PlayerLauncher` unless companion): *leave* (the cover comes in; the hypervideo on screen plays on but counts as left, so `HypervideoController.reportEnded()` reports nothing), *wait* (`updateHypervideo()` runs under the cover, which is why its start screen stays hidden when `switching(id)` answers true; the built-in looks show `.workingSpinner` after 1 s), *enter* (the cover goes out, 350 ms after the arrival: the view is laid out once more 300 ms after it).
+- **The address waits:** while a phase runs, `takes(id)` / `stays(overview)` answer true and `routeHasChanged()` applies nothing; at the end of leave, on arrival and at the end of enter the module calls `applyRoute()`. So a second jump while the first loads is taken up on arrival under the same cover, and `updateHypervideo()` never runs twice at once (it would build two `.viewVideo`). The one exception: during leave, an address that names the open hypervideo again (Back) or the overview takes the jump back at once. This also settles the two calls a hash write causes (`popstate` and `hashchange`).
+- **No timers:** `updateHypervideo()` clears every timer on the page. A phase ends with the cover's animation (`getAnimations()` → `finished`; `finish()` when the page gets hidden) or the extension's promise, guarded by a run counter; the caps (leave and enter 10 s: go on; wait 30 s: the cover goes, the start screen shows, `InterfaceModal.progress.reveal()`) and the spinner delay are checked on animation frames.
+- **Ends early** (`stop()`: the extension's `cancel(ctx)`, `ctx.signal`, cover away, a kept play forgotten): `failed()` from every failure `InterfaceModal` shows (`showErrorMessage()`, `startupFailed()`, `showVideoError()`: one hook for every failure, also those that never call back) and from a cancelled login under `alwaysForceLogin`; `abort()` from `viewMode` leaving `video`, edit mode, the unsaved-changes question, and a `updateHypervideo()` that did not come through the router.
+- **Playback is held:** `HypervideoController.play()` asks `holdPlay()` (after `QuizController.playRequested()`, which can start the jump itself): in wait, arrived and enter the play is kept and carried out when the cover is gone, so a hypervideo's `onReady` play and Autoplay never run under the cover; `pause()` takes it back (`forgetPlay()`). YouTube's "playing" state and Vimeo's `play` event pause again while `holding`. An extension's `enter(ctx)` can call `ctx.release()` to let the hypervideo start under what is left of its picture. Without a cover nothing is held.
+- **Autoplay:** `hypervideo.json` → `config.autoplay` (hypervideo settings → Advanced Options; optional, written once switched on; `hv_config_autoplay`, which `initModel` sets explicitly because its loop only sets the keys a hypervideo has). `updateHypervideo(id, restartEditMode, update, arrival)`: `arrival` is true from the router's switch and from `ViewOverview.openHypervideo` only, and `HypervideoTransition.arrived(id, cameHere)` plays when `FrameTrailTransition.autoplays()` says so: the viewer came here inside the page, not editing. Never on a fresh page (`PlayerLauncher` does not call `arrived`), never for reloads, new hypervideos and forks, and not when the overview returns to the hypervideo that is already loaded. A play the browser refuses (`NotAllowedError`) shows `.videoStartOverlay` again, which a switch had hidden.
+- **Cover:** `.hypervideoTransitionCover`, a child of the target (not of `.viewVideo`, which a switch removes), z-index 150 (above the title bar, below the loading screen and dialogs), `pointer-events` only while `.active`; `data-kind` `builtin` (black, animated itself) or `extension` (transparent, with one `.hypervideoTransitionStage[data-extension]` per extension as its `ctx.cover`, kept between transitions).
+- **Extension slot:** `ctx = { from, to, time, source, cover, muted, signal, release }`; `leave` / `enter` may return a promise; `available()` false = a plain switch; every call in `try` / `catch`. A new built-in look is an entry in `FrameTrailTransition.LOOKS`, an option in `HypervideoTransition.looks()`, a label in the three locale files and its name in the `config.schema.json` description (tested).

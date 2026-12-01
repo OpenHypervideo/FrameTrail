@@ -527,8 +527,8 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
     }
 
     /**
-     * I open a jquery UI dialog, which allows the user to upload a new resource.
-     * Three tabs: Paste URL, Upload Files, Add Map.
+     * I open a dialog, which allows the user to add a new resource.
+     * Tabs: Paste URL, Upload Files, Search Images (Upload Files only, for a hypervideo's video).
      *
      * @method uploadResource
      * @param {Function} successCallback

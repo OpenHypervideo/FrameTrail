@@ -389,11 +389,12 @@ bash scripts/build.sh v2.0.0
 ### What the Build Script Does
 
 1. **Concatenates CSS** — All CSS files from `src/` in load order → `build/frametrail.css`
-2. **Inlines fonts** — Embeds woff2 font files as base64 data URIs in the CSS (4 fonts, ~170K base64 total)
-3. **Concatenates JS** — All JS files from `src/` in load order → `build/frametrail.js`
+2. **Concatenates JS** — All JS files from `src/` in load order → `build/frametrail.js`, with the version injected
+3. **Inlines fonts** — Embeds woff2 font files as base64 data URIs in the CSS
 4. **Minifies** — terser for JS, csso for CSS → `build/frametrail.min.js` + `build/frametrail.min.css`
-5. **Generates HTML** — Clean entry points that load only the two bundles (instead of ~60 individual files)
-6. **Copies static files** — `_server/`, `.htaccess`, `favico.png`, `LICENSE.md`
+5. **Generates HTML** — Clean entry points that load only the two bundles (`index.html`, `resources.html`, `companion.html`), and `setup.html` with its stylesheets replaced by the bundle
+6. **Copies static files** — `_server/` (with `_server/extensions/` emptied but for its README), `.htaccess`, `.user.ini`, `favico.png`, `LICENSE.md`, `THIRD-PARTY-NOTICES.md`
+7. **Writes** the release `README.md` and the npm `package.json` (published by CI, not by the script)
 
 ### Build Output
 
@@ -431,11 +432,12 @@ For development, always work in `src/`. Only run the build when preparing a prod
 
 Every push to `main` or `develop` and every pull request triggers the build workflow (`.github/workflows/build.yml`):
 
-1. Checks out the code on Ubuntu
-2. Installs Node.js 20 + terser + csso-cli
-3. Runs `scripts/build.sh`
-4. Verifies all expected output files exist
-5. Uploads the build as a downloadable artifact (7-day retention)
+1. Runs the tests (`node tests/run-js.mjs`, `node tests/run-php.mjs`)
+2. Checks out the code on Ubuntu
+3. Installs Node.js 20 + terser + csso-cli
+4. Runs `scripts/build.sh`
+5. Verifies all expected output files exist
+6. Uploads the build as a downloadable artifact (7-day retention)
 
 The artifact is downloadable from the **Actions** tab on GitHub — useful for quick testing without a full release.
 

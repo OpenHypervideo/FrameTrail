@@ -71,7 +71,7 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 
         // Can read/write global state
         var editMode = FrameTrail.getState('editMode');
-        FrameTrail.changeState('editMode', true);
+        FrameTrail.changeState('editMode', 'overlays');
     }
 
     // Return public interface
@@ -108,10 +108,16 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `StorageManager` | Selects and initializes the appropriate storage adapter; exposes `canSave()` / `canSaveToServer()` |
 | `RouteNavigation` | URL parsing, hash parameters, environment detection |
 | `UserManagement` | Login, registration, user settings, and guest editing (name-only, no account required) |
-| `Localization` | Multi-language string management (en, de) |
+| `Localization` | Multi-language string management (en, de, fr) |
 | `ResourceManager` | Resource CRUD operations |
 | `ViewResources` | Resource gallery/grid view |
 | `TagModel` | Tag definitions and filtering |
+| `TagPicker` | The tag field of the annotation panel and the content-view filter: chips, a popover list, creating tags |
+| `ManageTagsDialog` | Manage Tags: tag definitions edited in place, with their usage |
+| `ManageUsersDialog` | User administration for admins |
+| `Collaboration` | Locks per scope (hypervideo, library, settings) and notices of changes made elsewhere: on a server through `collabSync`, in a local folder or project file by comparing file versions |
+| `ColorPicker` | Every colour input of the editor: one row of swatches with the author's own colour, the theme's colours and None |
+| `Tooltip` | One top-layer tooltip for every element with a `data-tooltip-*` attribute |
 | `HypervideoPicker` | Hypervideo selection dialog |
 | `HypervideoFormBuilder` | Hypervideo creation/edit forms |
 | `UserTraces` | User activity tracking |
@@ -130,9 +136,14 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `OverlayAnimator` | Runs overlay animations (CSS, video-synced): transitions, emphasis, text reveals, content animations, box motion and the outline that changes with it (a freeform hotspot's) |
 | `OverlayAnimationEditor` | Animation tab of the overlay properties panel, keyframe easing menu |
 | `SubtitlesController` | Captions on the video and the CC button's languages (native text tracks where the player cannot go fullscreen itself) |
+| `ChaptersController` | The "chapters" edit mode: adding, deleting, retiming and naming chapters |
 | `TranscriptsEditor` | The "transcripts" edit mode: the cues of a language as a list and as blocks on the transcript timeline (moved and resized there), editing, uploading (WebVTT, SubRip), deleting (asking what becomes of the Transcript views showing it), generating through an extension's `transcriber` |
 | `CodeSnippetsController` | Code snippet execution at timestamps (snippets have no editor), the hypervideo's deprecated CSS |
 | `InteractionController` | Drag/drop, resize for editing |
+| `TextInlineEditor` | Typing a text overlay's text on the video (Quill), with its toolbar |
+| `FreeformShapeEditor` | Drawing and editing a freeform hotspot's outline on the video |
+| `PauseController` | Pauses the video where an item says so (`frametrail:pause`) and hands quizzes to `QuizController` |
+| `QuizController` | Quiz sessions (asking, votes of the player and the phones, the decision and what follows) and quiz results |
 | `TimelineController` | Timeline UI and scrubbing |
 | `Interface` | Main UI coordinator |
 | `InterfaceModal` | The start screen and its progress line, failures (start screen, card on the video), notices, the editor's status messages |
@@ -140,6 +151,8 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `Titlebar` | Top bar with controls |
 | `ViewVideo` | Video player view |
 | `ViewOverview` | Hypervideo selection grid |
+| `ViewOverviewMap` | The overview as pins on a background image, and editing them |
+| `OverviewMapSettingsDialog` | The map's background, fit, colour, pins and card shape |
 | `ViewLayout` | Content view layout areas |
 | `HypervideoSettingsDialog` | Hypervideo configuration |
 | `AdminSettingsDialog` | Admin settings panel |
@@ -148,6 +161,10 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `ImportDialog` | Imports a page, a bundle or a zip as new hypervideos, through the active storage |
 | `ExportDialog` | Export: what to export (this hypervideo or the whole project, the resource library, annotation authors) and where (a local folder, a download) |
 | `Extensions` | Loads extensions and places their slots (side panel, title bar button, edit mode) |
+| `HypervideoTransition` | The cover and phases of a transition between hypervideos, and autoplay on arrival |
+| `PairingHost` | The desktop's side of pairing phones: the room, the phones, the bundle and the playback state they follow |
+| `PairingDialog` | Pair phones: QR code, link, the connected phones and their control switches |
+| `SignInWall` | What a private instance under external authentication shows before sign-in |
 
 #### Resource Manager Module (`src/resourcemanager/modules/`)
 
@@ -217,7 +234,7 @@ Writes go through the controllers, which act in any edit mode: `OverlaysControll
 
 Each write keeps an undo command; a single write registers it, a transaction collects them and registers one group (`UndoManager.registerGroup()`), or runs their undo in reverse when it fails.
 
-While an async transaction is open the state `editBusy` is `{ description }`: `EditAPI` refuses every write that does not go through it, `UndoManager` refuses undo and redo (and reports `canUndo`/`canRedo` false, which disables the sidebar's buttons), `Interface` sets `.editBusy` on `.mainContainer` (the editing regions — video container, edit panel, timelines, layout editor — then take no pointer input, see `ViewVideo/style.css`) and takes the focus from a field being edited, the freeform shape editor ignores its keys, the hypervideo settings dialog does not open for the loaded hypervideo, and `Sidebar` shows a notice ("Automated editing in progress") with a Stop button in its collaboration notice. `EditAPI.stop(true)` (Stop, `HypervideoModel.leaveEditMode()`, any change of `editMode` to `false`) takes the changes back; `stop(false)` (`HypervideoModel.updateHypervideo()`) leaves them to the hypervideo being replaced. Subtitles and settings are save categories of their own (`subtitles`, `config`): `HypervideoModel.save()` writes `hypervideo.json` with the pending subtitle files (`Database.saveHypervideo(…, { subtitles })`: uploads in the `hypervideoChange` request on the server, files through the adapter elsewhere).
+While an async transaction is open the state `editBusy` is `{ description }`: `EditAPI` refuses every write that does not go through it, `UndoManager` refuses undo and redo (and reports `canUndo`/`canRedo` false, which disables the sidebar's buttons), `Interface` sets `.editBusy` on `.mainContainer` (the editing regions — video container, edit panel, timelines, layout editor — then take no pointer input, see `ViewVideo/style.css`) and takes the focus from a field being edited, the freeform shape editor ignores its keys, the hypervideo settings dialog does not open for the loaded hypervideo, and `Sidebar` shows a notice ("Automated editing in progress") with a Stop button in its collaboration notice. `EditAPI.stop(true)` (Stop, `HypervideoModel.confirmUnsaved()` before its prompt — leaving edit mode and every switch —, any change of `editMode` to `false`) takes the changes back; `stop(false)` (`HypervideoModel.updateHypervideo()`) leaves them to the hypervideo being replaced. Subtitles and settings are save categories of their own (`subtitles`, `config`): `HypervideoModel.save()` writes `hypervideo.json` with the pending subtitle files (`Database.saveHypervideo(…, { subtitles })`: uploads in the `hypervideoChange` request on the server, files through the adapter elsewhere).
 
 ### Export and Import
 
@@ -281,11 +298,15 @@ Resource (abstract base)
 ├── ResourceMastodon
 ├── ResourceCodepen
 ├── ResourceFigma
-└── ResourceUrlPreview
+├── ResourceUrlPreview
+├── ResourceCursor
+├── ResourceCounter
+└── ResourceChart
 
 Overlay          (video overlay with position + time range)
 Annotation       (sidebar annotation with time range)
 Hypervideo       (hypervideo data wrapper)
+Chapter          (a chapter of a hypervideo)
 Subtitle         (VTT subtitle cue)
 CodeSnippet      (timed JavaScript execution)
 ContentView      (layout area content)
@@ -309,7 +330,7 @@ var editMode = FrameTrail.getState('editMode');
 var allState = FrameTrail.getState(); // Returns full state object
 
 // Update state (triggers onChange handlers in all modules)
-FrameTrail.changeState('editMode', true);
+FrameTrail.changeState('editMode', 'overlays');
 ```
 
 ### Core State Properties
@@ -317,8 +338,8 @@ FrameTrail.changeState('editMode', true);
 | Property | Type | Description |
 |----------|------|-------------|
 | `target` | String/Element | CSS selector or DOM element for mount point |
-| `editMode` | Boolean/String | `false`, `'overlays'`, `'annotations'`, etc. |
-| `viewMode` | String | `'video'`, `'overview'`, `'resources'` |
+| `editMode` | Boolean/String | `false`, or the edit mode: `'preview'`, `'overlays'`, `'annotations'`, `'layout'`, `'chapters'`, `'transcripts'`, or an extension's name |
+| `viewMode` | String | `'video'`, `'overview'` |
 | `storageMode` | String | `'server'`, `'local'`, `'file'`, `'needsFolder'`, `'download'`, `'static'` |
 | `loggedIn` | Boolean | User authentication status |
 | `username` | String | Current user's name |
@@ -327,7 +348,8 @@ FrameTrail.changeState('editMode', true);
 | `viewSize` | Array | `[width, height]` of viewport |
 | `unsavedChanges` | Boolean | Dirty flag for editing |
 | `editBusy` | Object/Boolean | `{ description }` while an async transaction of the edit API is open (editing by hand waits), otherwise `false` |
-| `slidePosition` | String | `'left'`, `'middle'`, `'right'` |
+| `slidePosition` | String | `'middle'`, `'bottom'`, `'top'`: the details slid open or not |
+| `muted` | Boolean | The sound is off. A state, not a property of `HypervideoController` (made again for every hypervideo), so it outlives a change of hypervideo |
 | `videoElement` | String/Element | Selector or ref to an existing `<video>` to adopt (shorthand API) |
 | `videoSource` | String | Video URL to use when creating a new `<video>` (shorthand API) |
 | `annotations` | String/Array | URL string or array of W3C annotation URLs / inline objects (shorthand API) |
@@ -472,6 +494,9 @@ index.html#hypervideo=abc123&t=30.5
 |-----------|-------------|
 | `hypervideo` | Hypervideo ID to load |
 | `t` | Start time in seconds |
+| `overview` | Show the overview (`#overview`); outranks the `startID` init option |
+
+The hash records which view is on screen. `RouteNavigation.navigateToView('overview' | 'video')` writes it with `history.pushState` and changes `viewMode`; going back to the overview keeps the hypervideo loaded. `routeHasChanged()` listens on `popstate` and `hashchange`; `pushState` and `replaceState` fire neither, so the module's own writes do not come back to it. The `jumpToHypervideo` action calls `navigateToHypervideo(id, { time, source })`, which writes `location.hash` as a link would (so the unsaved-changes question and a transition apply).
 
 ## CSS Architecture
 

@@ -15,7 +15,8 @@ pids
 *.pid
 *.seed
 .idea/
-.claude/
+.claude/*
+!.claude/rules/
 
 # Video files
 *.m4v
