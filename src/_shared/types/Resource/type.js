@@ -553,7 +553,8 @@ FrameTrail.defineType(
                     var fromContentArea = !!(elementOrigin && elementOrigin.closest && elementOrigin.closest('.contentViewContainer, .contentViewDetailsContainer'));
 
                     var previewDialogCtrl = Dialog({
-                        title:     (self.resourceData.type == 'text' || self.resourceData.type == 'html') ? '' : self.resourceData.name,
+                        // No title where the content names itself: a text, HTML, and a sparse card (its own heading)
+                        title:     (self.resourceData.type == 'text' || self.resourceData.type == 'html' || (contentEl && contentEl.querySelector && contentEl.querySelector('.resourceCard.sparse'))) ? '' : self.resourceData.name,
                         content:   previewContent,
                         inheritTheme: elementOrigin,
                         classes:   'resourcePreviewFrame' + (fromContentArea ? ' fromContentArea' : ''),
@@ -2129,6 +2130,147 @@ FrameTrail.defineType(
                     form.appendChild(document.createElement('hr'));
 
                     return form;
+
+                },
+
+                /**
+                 * I return an http(s) address as a card shows it: host without "www.", then path, query and
+                 * fragment, decoded where they can be ("/" alone left out). Null for anything that is not an
+                 * http(s) address (linkURL decides what may be a link).
+                 *
+                 * @method addressOf
+                 * @param {String} url
+                 * @return {Object|null} { href (for the link), full (the whole address, a title), host, path }
+                 */
+                addressOf: function(url) {
+
+                    var href = FrameTrailMarkup.linkURL(url),
+                        address = null;
+                    try { address = href ? new URL(href, window.location.href) : null; } catch (e) { address = null; }
+                    if (!address || !/^https?:$/.test(address.protocol)) { return null; }
+
+                    var path = address.pathname + address.search + address.hash;
+                    if (path === '/') { path = ''; }
+                    try { path = decodeURI(path); } catch (e) { /* shown as it is */ }
+
+                    return { href: href, full: address.href, host: address.hostname.replace(/^www\./, ''), path: path };
+
+                },
+
+                /**
+                 * I build the sparse form of a card (URL preview, Wikipedia article, webpage that cannot be
+                 * embedded): for a card with little to show, no picture and less than 300 characters of text.
+                 * It is one block in the middle of its place (Resource/style.css, "A card with little to
+                 * show"): the site, the title, the text and the address the card stands for. A card with more
+                 * to show keeps its usual form: I then answer null and the type renders that. Everything in
+                 * opts is data: text goes in as text, the address through linkURL, the icon through mediaURL;
+                 * only html must have been made safe by the caller.
+                 *
+                 * @method renderSparseCard
+                 * @param {Object} opts
+                 *   image     the card's picture: a card with one is never sparse
+                 *   icon      class of the glyph before the site, when there is no siteIcon
+                 *   siteIcon  URL of the site's icon (a picture data URL)
+                 *   site      the site's name (missing: the address's host)
+                 *   title     (missing: the host)
+                 *   subtitle  optional, below the title
+                 *   text      plain text, or
+                 *   html      HTML made safe by the caller
+                 *   url       the address the card stands for, shown below the text
+                 *   license   optional name of the text's license, shown after the address
+                 *   dir, lang of title, subtitle and text
+                 * @return {HTMLElement|null} .resourceCard.sparse, or null
+                 */
+                renderSparseCard: function(opts) {
+
+                    opts = opts || {};
+
+                    if (opts.image) { return null; }
+
+                    var make = function(tag, className, text) {
+                        var element = document.createElement(tag);
+                        if (className) { element.className = className; }
+                        if (text) { element.textContent = text; }
+                        return element;
+                    };
+
+                    var setLanguage = function(element) {
+                        if (opts.dir) { element.setAttribute('dir', opts.dir); }
+                        if (opts.lang) { element.setAttribute('lang', opts.lang); }
+                        return element;
+                    };
+
+                    // The text, and whether there is little of it
+                    var content = null;
+                    if (opts.html || opts.text) {
+                        content = setLanguage(make('div', 'sparseCardText'));
+                        if (opts.html) {
+                            content.innerHTML = opts.html;
+                        } else {
+                            content.appendChild(make('p', '', opts.text));
+                        }
+                        if (content.textContent.trim().length >= 300) { return null; }
+                    }
+
+                    var address = this.addressOf(opts.url),
+                        host = address ? address.host : '';
+
+                    var card = make('div', 'resourceCard sparse'),
+                        body = make('div', 'sparseCardBody'),
+                        head = make('div', 'sparseCardHead');
+
+                    // Site, title, subtitle
+                    var site = make('div', 'sparseCardSite'),
+                        siteIcon = opts.siteIcon ? FrameTrailMarkup.mediaURL(opts.siteIcon) : '';
+                    if (siteIcon) {
+                        var iconImg = make('img', 'sparseCardSiteIcon');
+                        iconImg.alt = '';
+                        iconImg.addEventListener('error', function() { iconImg.remove(); });
+                        iconImg.src = siteIcon;
+                        site.appendChild(iconImg);
+                    } else if (opts.icon) {
+                        var glyph = make('span', 'sparseCardSiteGlyph');
+                        glyph.appendChild(make('span', FrameTrailMarkup.classTokens(opts.icon)));
+                        site.appendChild(glyph);
+                    }
+                    site.appendChild(make('span', 'sparseCardSiteName', opts.site || host));
+                    head.appendChild(site);
+
+                    var title = setLanguage(make('div', 'sparseCardTitle', opts.title || host));
+                    title.setAttribute('role', 'heading');
+                    title.setAttribute('aria-level', '3');
+                    head.appendChild(title);
+
+                    if (opts.subtitle) {
+                        head.appendChild(setLanguage(make('div', 'sparseCardSubtitle', opts.subtitle)));
+                    }
+                    body.appendChild(head);
+
+                    if (content) { body.appendChild(content); }
+
+                    // The address: host, then path, query and fragment, cut with an ellipsis; the whole of it
+                    // as the link's title. A license (Wikipedia's text) follows it: "<address> (CC-BY-SA)".
+                    if (address) {
+                        var anchor = make('a', 'sparseCardLink');
+                        anchor.href = address.href;
+                        anchor.target = '_blank';
+                        anchor.rel = 'noopener';
+                        anchor.title = address.full;
+                        anchor.appendChild(make('span', 'sparseCardHost', address.host));
+                        if (address.path) { anchor.appendChild(make('span', 'sparseCardPath', address.path)); }
+                        anchor.appendChild(make('span', 'sparseCardLinkIcon icon-link-ext'));
+                        if (opts.license) {
+                            var source = make('div', 'sparseCardSource');
+                            source.appendChild(anchor);
+                            source.appendChild(make('span', 'sparseCardLicense', '(' + opts.license + ')'));
+                            body.appendChild(source);
+                        } else {
+                            body.appendChild(anchor);
+                        }
+                    }
+
+                    card.appendChild(body);
+                    return card;
 
                 },
 

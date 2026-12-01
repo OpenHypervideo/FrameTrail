@@ -55,7 +55,21 @@ FrameTrail.defineType(
                     var resourceContent = document.createElement('div');
                     resourceContent.className = 'resourceContent';
 
-                    if (this.resourceData.attributes.embed && this.resourceData.attributes.embed == 'forbidden') {
+                    // A page that cannot be embedded and has little to show (no picture, a short description): the
+                    // sparse card, one block in the middle of its place
+                    var sparseCard = (this.resourceData.attributes.embed == 'forbidden') ? this.renderSparseCard({
+                        image: this.resourceData.thumb,
+                        icon:  'icon-window',
+                        title: this.resourceData.name,
+                        text:  (typeof this.resourceData.attributes.description === 'string') ? this.resourceData.attributes.description : '',
+                        url:   iFrameSource
+                    }) : null;
+
+                    if (sparseCard) {
+
+                        resourceContent.appendChild(sparseCard);
+
+                    } else if (this.resourceData.attributes.embed && this.resourceData.attributes.embed == 'forbidden') {
 
                         var thumbSource = '';
                         if (this.resourceData.thumb) {

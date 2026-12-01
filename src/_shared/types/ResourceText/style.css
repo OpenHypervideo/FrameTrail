@@ -21,6 +21,21 @@
     color: var(--accent-color);
 }
 
+/* A short text (.shortText, ResourceText.renderContent(): few words, no picture) where it is read is one block in
+   the middle of its place, as a card with little to show is (Resource/style.css): title and text in one column as
+   wide as their longest line, with lines short enough to read (38em of the text, not of the larger title); where
+   it is higher than the place it scrolls from its first line (safe). It used to stand in the top left corner of
+   a mostly empty place. A longer text stays as it was, from the top, so texts shown side by side line up. The
+   author's alignment and sizes inside it stay. Not on the video, where the author placed it, and not in a shape,
+   which lays out its text itself. */
+:is(.layoutArea, .layoutAreaDetails, .resourcePreviewDialog) .resourceDetail[data-type="text"] .resourceContent.shortText:not(.textOverlayCard) {
+    display: grid;
+    grid-template-columns: fit-content(min(100%, 38em));
+    justify-content: center;
+    align-content: safe center;
+    padding: clamp(10px, 4cqi, 32px);
+}
+
 .resourceDetail[data-type="text"] .resourceContent.textOverlayCard a,
 .overlayElement .resourceDetail[data-type="text"] a {
     color: inherit;

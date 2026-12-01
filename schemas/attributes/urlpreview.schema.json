@@ -19,8 +19,17 @@
             "type": "string"
         },
         "description": {
-            "description": "Description shown on the card. HTML.",
+            "description": "The page's description, shown on the card. Plain text.",
             "type": "string"
+        },
+        "siteName": {
+            "description": "Name of the site the page belongs to (its og:site_name), shown above the title. Plain text, at most 100 characters. Written when the URL preview is added through a server. Missing: the card shows the address's host.",
+            "type": "string"
+        },
+        "icon": {
+            "description": "The site's icon as a PNG data URL of at most 64 × 64 pixels and 16 KB, shown before the site's name. Written when the URL preview is added through a server, which fetches it once; stored with the item, so showing it asks the site for nothing. Missing: the type's icon.",
+            "type": "string",
+            "pattern": "^data:image/png;base64,[A-Za-z0-9+/]+=*$"
         },
         "embed": {
             "description": "Legacy. Written by older versions when the resource was added. Not read.",

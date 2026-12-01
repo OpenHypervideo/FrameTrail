@@ -164,6 +164,11 @@ function startRemote() {
         '/data.json':      send('application/ld+json; charset=utf-8', JSON.stringify({ hello: 'wörld' })),
         '/redirect-json':  redirect('/data.json'),
         '/page.html':      send('text/html; charset=iso-8859-1', Buffer.from('<!DOCTYPE html><html><head><title>A page</title><meta property="og:title" content="A page"></head><body><p>Grüße</p><svg><circle r="1"/></svg></body></html>', 'latin1')),
+        // A site with a name and an icon (its apple-touch-icon is missing, so the next one is taken), and one
+        // whose icon is a script
+        '/site.html':      send('text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Cells | Example Site</title><meta property="og:site_name" content="Example <b>Site</b>"><meta name="description" content="About cells."><link rel="apple-touch-icon" href="/missing-touch.png"><link rel="shortcut icon" href="/icon.png" sizes="32x32"></head><body></body></html>'),
+        '/icon.png':       send('image/png', Buffer.from(ICON_PNG, 'base64')),
+        '/no-icon.html':   send('text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Plain</title><meta name="application-name" content="Plain App"><link rel="icon" href="/script.js"></head><body></body></html>'),
         '/subs.vtt':       send('application/octet-stream', '\ufeffWEBVTT\n\n00:00.000 --> 00:01.000\nHi\n'),
         '/script.js':      send('application/javascript', 'alert(1)'),
         '/untyped-binary': send(null, Buffer.from([0x00, 0x01, 0x02, 0xff, 0xfe, 0x00])),
@@ -316,6 +321,8 @@ class Client {
 
 // A 1×1 PNG, for uploads.
 const PIXEL_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+// A site's icon: 32 × 32 pixels
+const ICON_PNG = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAPUlEQVRIx2PUqLBhoCVgYqAxGLVg1ALKAQsuiUtN+0gySK/OaTQORi0YtWDUglELhq4FjKPtolELRi1gAABx1wT5Xh2O2wAAAABJRU5ErkJggg==';
 
 const hypervideoFile = (folder) => path.join(folder.dir, 'hypervideos', '1', 'hypervideo.json');
 const annotationIndexFile = (folder) => path.join(folder.dir, 'hypervideos', '1', 'annotations', '_index.json');
@@ -874,6 +881,29 @@ return array("actions" => array("fttestTouch" => "ftTestTouch"), "routes" => arr
         assert.equal(String(info.code), '0', JSON.stringify(info));
         assert.equal(info.urlInfo.title, 'A page');
         assert.equal(String((await a.post({ a: 'fileGetUrlInfo', url: remote + '/to-metadata' })).code), '1', 'not through a redirect to a private address');
+
+        // The site's name and icon: the name as text, the icon fetched once and given as a small PNG data URL
+        const site = await a.post({ a: 'fileGetUrlInfo', url: remote + '/site.html' });
+        assert.equal(String(site.code), '0', JSON.stringify(site));
+        assert.equal(site.urlInfo.siteName, 'Example Site', 'og:site_name as text');
+        assert.match(site.urlInfo.icon, /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/, 'the icon as a data URL');
+        assert.ok(hits['/missing-touch.png'] >= 1 && hits['/icon.png'] >= 1, 'the next icon after one that is missing');
+        const plain = await a.post({ a: 'fileGetUrlInfo', url: remote + '/no-icon.html' });
+        assert.equal(plain.urlInfo.siteName, 'Plain App', 'application-name where there is no og:site_name');
+        assert.equal(plain.urlInfo.icon, null, 'a script is no icon');
+
+        // Added as a URL preview, what the client sends back is checked again
+        const resources = () => readJSON(path.join(folder.dir, 'resources', '_index.json')).resources,
+              addPreview = (attributes) => a.post({ a: 'fileUpload', type: 'url', name: 'Cells', description: '',
+                  attributes: JSON.stringify({ src: remote + '/site.html', type: 'urlpreview', attributes }) });
+        const added = await addPreview({ description: 'About cells.', siteName: ' Example <i>Site</i> ', icon: site.urlInfo.icon });
+        assert.equal(String(added.code), '0', JSON.stringify(added));
+        const stored = resources()[String(added.response.resId)].attributes;
+        assert.equal(stored.siteName, 'Example Site');
+        assert.equal(stored.icon, site.urlInfo.icon);
+        const forged = await addPreview({ siteName: ['Example'], icon: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' });
+        assert.equal(String(forged.code), '0', JSON.stringify(forged));
+        assert.deepStrictEqual(resources()[String(forged.response.resId)].attributes, {}, 'neither a name that is no text nor an icon that is no PNG');
     });
 
     test('addresses that are not the public internet, by every spelling', () => {

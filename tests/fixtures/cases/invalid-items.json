@@ -1709,6 +1709,52 @@
             ]
         },
         {
+            "name": "url preview icon that is a link to the site",
+            "schema": "content-item.schema.json",
+            "data": {
+                "@context": [
+                    "http://www.w3.org/ns/anno.jsonld",
+                    "https://frametrail.org/ns/context.jsonld"
+                ],
+                "creator": {
+                    "nickname": "demo",
+                    "type": "Person",
+                    "id": "1"
+                },
+                "created": "2026-10-07T09:30:00.137Z",
+                "type": "Annotation",
+                "frametrail:type": "Overlay",
+                "frametrail:tags": [],
+                "target": {
+                    "type": "Video",
+                    "source": "video.mp4",
+                    "selector": {
+                        "conformsTo": "http://www.w3.org/TR/media-frags/",
+                        "type": "FragmentSelector",
+                        "value": "t=4,12&xywh=percent:10,20,30,15"
+                    }
+                },
+                "body": {
+                    "type": "Text",
+                    "frametrail:type": "urlpreview",
+                    "format": "text/html",
+                    "source": "https://www.example.org/",
+                    "frametrail:name": "A page",
+                    "frametrail:attributes": {
+                        "siteName": "Example",
+                        "icon": "https://www.example.org/favicon.ico"
+                    }
+                },
+                "frametrail:events": {}
+            },
+            "errors": [
+                {
+                    "path": "/body/frametrail:attributes/icon",
+                    "message": "must match the pattern ^data:image/png;base64,[A-Za-z0-9+/]+=*$"
+                }
+            ]
+        },
+        {
             "name": "code snippet with a time range",
             "schema": "content-item.schema.json",
             "data": {

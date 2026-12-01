@@ -666,6 +666,18 @@ function fileUpload($type, $name, $description="", $attributes, $files, $lat, $l
             // Decoded as objects: as an array, {} would be written as [].
             $urlObj = json_decode($attributes);
             $newResource["attributes"] = (isset($urlObj->attributes) && is_object($urlObj->attributes)) ? $urlObj->attributes : new stdClass();
+            // A URL preview's site name and icon come from fileGetUrlInfo through the client: checked again, so
+            // only text and a small PNG data URL are stored
+            if ($urlAttr["type"] === 'urlpreview') {
+                $urlAttributes = $newResource["attributes"];
+                if (property_exists($urlAttributes, 'siteName')) {
+                    $siteName = ftCleanSiteName($urlAttributes->siteName);
+                    if ($siteName === null) { unset($urlAttributes->siteName); } else { $urlAttributes->siteName = $siteName; }
+                }
+                if (property_exists($urlAttributes, 'icon') && ftValidSiteIcon($urlAttributes->icon) === null) {
+                    unset($urlAttributes->icon);
+                }
+            }
             // For webpage/urlpreview/wikipedia: download and cache thumbnail locally
             if (in_array($urlAttr["type"], ['webpage', 'urlpreview', 'wikipedia'])
                 && !empty($urlAttr["thumb"])
@@ -1267,8 +1279,232 @@ function fileGetUrlInfo($url) {
         $return["urlInfo"]["title"] = $page ? $page->title : null;
         $return["urlInfo"]["image"] = $page ? ftResolveUrl($siteInfo["url"], $page->image) : null;
         $return["urlInfo"]["description"] = $page ? $page->description : null;
+        $return["urlInfo"]["siteName"] = $page ? ftCleanSiteName(isset($page->site_name) ? $page->site_name : $page->applicationName()) : null;
+        $return["urlInfo"]["icon"] = $page ? ftSiteIcon($siteInfo["url"], $page->icons()) : null;
         return $return;
     }
+}
+
+
+/**
+ * A site's name as a card shows it: text (no tags, one line), at most 100
+ * characters; null for anything else.
+ *
+ * @param mixed $value
+ * @return string|null
+ */
+function ftCleanSiteName($value) {
+
+    if (!is_string($value)) {
+        return null;
+    }
+    $name = trim(preg_replace('/\s+/u', ' ', strip_tags(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'))));
+    if ($name === '') {
+        return null;
+    }
+    return function_exists('mb_substr') ? mb_substr($name, 0, 100, 'UTF-8') : substr($name, 0, 100);
+
+}
+
+
+/**
+ * A site's icon as a PNG data URL of at most 64 × 64 pixels, made from the
+ * icons a page names (the largest apple-touch-icon first, then the largest
+ * icon), else from /favicon.ico. Stored with the resource, so a card never
+ * asks the site for it: viewers make no request to the site. Null when no
+ * icon could be read (SVG icons are not drawn).
+ *
+ * @param string $pageUrl  the page's URL after redirects
+ * @param array  $icons    OpenGraph::icons()
+ * @return string|null
+ */
+function ftSiteIcon($pageUrl, $icons) {
+
+    if (!extension_loaded('gd') || !is_string($pageUrl)) {
+        return null;
+    }
+
+    $candidates = array();
+    foreach ((array)$icons as $index => $icon) {
+        if ($icon['type'] === 'image/svg+xml' || preg_match('/\.svg(\?|#|$)/i', $icon['href']) || $icon['sizes'] === 'any') {
+            continue;
+        }
+        $url = ftResolveUrl($pageUrl, $icon['href']);
+        if ($url === null) {
+            continue;
+        }
+        $size = 0;
+        if (preg_match_all('/(\d+)x(\d+)/', $icon['sizes'], $sizes)) {
+            $size = max(array_map('intval', $sizes[1]));
+        }
+        // apple-touch-icons are 180px when they say nothing; plain icons are taken as 16px
+        if ($size === 0) {
+            $size = ($icon['rel'] === 'apple-touch-icon') ? 180 : 16;
+        }
+        $candidates[] = array('url' => $url, 'size' => $size, 'order' => $index);
+    }
+    // The smallest at least 64px wide, else the largest; in doubt the page's order
+    usort($candidates, function($a, $b) {
+        $aFits = $a['size'] >= 64;
+        $bFits = $b['size'] >= 64;
+        if ($aFits !== $bFits) return $aFits ? -1 : 1;
+        if ($a['size'] !== $b['size']) return $aFits ? $a['size'] - $b['size'] : $b['size'] - $a['size'];
+        return $a['order'] - $b['order'];
+    });
+
+    $urls = array_map(function($candidate) { return $candidate['url']; }, array_slice($candidates, 0, 2));
+    $favicon = ftResolveUrl($pageUrl, '/favicon.ico');
+    if ($favicon !== null && !in_array($favicon, $urls, true)) {
+        $urls[] = $favicon;
+    }
+
+    foreach ($urls as $url) {
+        $fetched = ftFetchPublic($url, array("timeout" => 5, "maxBytes" => 256 * 1024, "accept" => "image/*"));
+        if ($fetched["error"] !== null || $fetched["status"] !== 200 || !is_string($fetched["body"])) {
+            continue;
+        }
+        $dataURL = ftSiteIconFromBytes($fetched["body"]);
+        if ($dataURL !== null) {
+            return $dataURL;
+        }
+    }
+
+    return null;
+
+}
+
+
+/**
+ * An icon's bytes (PNG, JPEG, GIF, WebP, BMP or ICO) as a PNG data URL of at
+ * most 64 × 64 pixels, keeping its transparency; null when it cannot be read,
+ * is smaller than 16 pixels or comes out larger than 16 KB.
+ *
+ * @param string $bytes
+ * @return string|null
+ */
+function ftSiteIconFromBytes($bytes) {
+
+    $image = null;
+    if (substr($bytes, 0, 4) === "\x00\x00\x01\x00") {
+        $image = ftIcoImage($bytes);
+    } else {
+        $image = @imagecreatefromstring($bytes);
+    }
+    if (!$image) {
+        return null;
+    }
+
+    $width  = imagesx($image);
+    $height = imagesy($image);
+    if ($width < 16 || $height < 16) {
+        imagedestroy($image);
+        return null;
+    }
+
+    $scale  = min(1, 64 / max($width, $height));
+    $outW   = max(1, (int)round($width * $scale));
+    $outH   = max(1, (int)round($height * $scale));
+    $out    = imagecreatetruecolor($outW, $outH);
+    imagealphablending($out, false);
+    imagesavealpha($out, true);
+    imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
+    imagecopyresampled($out, $image, 0, 0, 0, 0, $outW, $outH, $width, $height);
+    imagedestroy($image);
+
+    ob_start();
+    imagepng($out, null, 9);
+    $png = ob_get_clean();
+    imagedestroy($out);
+
+    if (!is_string($png) || $png === '' || strlen($png) > 16384) {
+        return null;
+    }
+    return 'data:image/png;base64,' . base64_encode($png);
+
+}
+
+
+/**
+ * The largest picture of an ICO file: an embedded PNG, or a 32-bit bitmap
+ * (the kinds favicons are made of today). Null for anything else.
+ *
+ * @param string $bytes
+ * @return resource|GdImage|null
+ */
+function ftIcoImage($bytes) {
+
+    $length = strlen($bytes);
+    if ($length < 6) return null;
+    $count = unpack('v', substr($bytes, 4, 2))[1];
+    if ($count < 1 || $count > 64 || $length < 6 + 16 * $count) return null;
+
+    $best = null;
+    for ($i = 0; $i < $count; $i++) {
+        $entry = unpack('Cwidth/Cheight/Ccolors/Creserved/vplanes/vbpp/Vsize/Voffset', substr($bytes, 6 + 16 * $i, 16));
+        $size  = ($entry['width'] === 0) ? 256 : $entry['width'];
+        if ($entry['offset'] + $entry['size'] > $length || $entry['size'] < 40) continue;
+        if ($best === null || $size > $best['px']) {
+            $best = array('px' => $size, 'offset' => $entry['offset'], 'size' => $entry['size']);
+        }
+    }
+    if ($best === null) return null;
+
+    $data = substr($bytes, $best['offset'], $best['size']);
+
+    if (substr($data, 0, 8) === "\x89PNG\r\n\x1a\n") {
+        $image = @imagecreatefromstring($data);
+        return $image ? $image : null;
+    }
+
+    // A bitmap: its header, then the pixels bottom up (the height counts the mask below them too)
+    $header = unpack('VheaderSize/lwidth/lheight/vplanes/vbpp/Vcompression', substr($data, 0, 20));
+    $width  = $header['width'];
+    $height = intdiv(abs($header['height']), 2);
+    if ($header['bpp'] !== 32 || $header['compression'] !== 0 || $width < 1 || $width > 256 || $height < 1 || $height > 256) {
+        return null;
+    }
+    $pixels = $header['headerSize'];
+    if (strlen($data) < $pixels + $width * $height * 4) return null;
+
+    $image = imagecreatetruecolor($width, $height);
+    imagealphablending($image, false);
+    imagesavealpha($image, true);
+    for ($y = 0; $y < $height; $y++) {
+        $row = $pixels + ($height - 1 - $y) * $width * 4;
+        for ($x = 0; $x < $width; $x++) {
+            $p = $row + $x * 4;
+            $alpha = 127 - (ord($data[$p + 3]) >> 1);
+            imagesetpixel($image, $x, $y, imagecolorallocatealpha($image, ord($data[$p + 2]), ord($data[$p + 1]), ord($data[$p]), $alpha));
+        }
+    }
+    return $image;
+
+}
+
+
+/**
+ * A site icon as stored with a URL preview: a PNG data URL of at most 64 ×
+ * 64 pixels and 16 KB that is a picture. What a client sends back is checked
+ * again; null for anything else.
+ *
+ * @param mixed $value
+ * @return string|null
+ */
+function ftValidSiteIcon($value) {
+
+    if (!is_string($value) || strlen($value) > 22000 || !preg_match('#^data:image/png;base64,([A-Za-z0-9+/]+=*)$#', $value, $match)) {
+        return null;
+    }
+    $bytes = base64_decode($match[1], true);
+    if ($bytes === false || strlen($bytes) > 16384) {
+        return null;
+    }
+    $info = @getimagesizefromstring($bytes);
+    if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] < 1 || $info[1] < 1 || $info[0] > 64 || $info[1] > 64) {
+        return null;
+    }
+    return $value;
+
 }
 
 

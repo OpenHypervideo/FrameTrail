@@ -655,6 +655,27 @@ body > .resourceThumb .resourceTitle {
     padding: 5px 0 0 0;
     margin-top: 8px;
     border-top: 1px solid var(--secondary-fg-color);
+    opacity: 0.8;
+}
+
+/* A footer with a license (Wikipedia: "<address> (CC-BY-SA)") is one line: the address is cut with an ellipsis,
+   the license is always shown */
+.resourceDetail .resourceContent .resourceCard .resourceCardFooter:has(> .resourceCardLicense) {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3em;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.resourceDetail .resourceContent .resourceCard .resourceCardFooter > a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.resourceDetail .resourceContent .resourceCard .resourceCardFooter > .resourceCardLicense {
+    flex: none;
 }
 
 .resourceDetail .resourceContent .resourceCard .resourceCardFooter a {
@@ -783,6 +804,168 @@ body > .resourceThumb .resourceTitle {
     padding: 8px 0 4px 0;
     overflow-y: visible;
     min-height: unset;
+}
+
+
+/* A card with little to show (Resource.renderSparseCard(): no picture and a short text) is one block in the
+   middle of its place, as wide as its longest line (lines short enough to read, 38em), where it used to stand in
+   the top left corner of a mostly empty place: the site (its icon, or the type's glyph, and its name), the title,
+   the text and the address the card stands for. Where it is higher than the place its auto margins are 0 and it
+   scrolls from its first line. Sizes follow the place, never the length of the text, all in em of the player's
+   size (a size custom CSS gives the player carries over): the air and the title grow where the place is wide. */
+
+.resourceDetail .resourceContent:has(> .resourceCard.sparse) {
+    padding: 0;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse {
+    container: ft-card / inline-size;
+    box-sizing: border-box;
+    padding: clamp(10px, 4cqi, 32px);
+}
+
+/* (never wider than the card: a long address on its one line would make the block as wide as itself) */
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardBody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: min(100%, 38em);
+    margin: auto;
+}
+
+/* The first line, kept clear of the buttons in the corner of the detail (.resourceButtons) where the block is as
+   wide as the place: a max-width, which (unlike a padding) does not make the block wider */
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSite {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: calc(100% - 60px);
+    margin-bottom: 6px;
+    font-size: 0.85em;
+    line-height: 1.3;
+    color: color-mix(in srgb, var(--primary-fg-color) 75%, transparent);
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSiteIcon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    border-radius: 3px;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSiteGlyph {
+    flex: none;
+    line-height: 1;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSiteGlyph [class^="icon-"]::before,
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSiteGlyph [class*=" icon-"]::before {
+    margin: 0;
+    font-size: 15px;
+    color: inherit;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSiteName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardTitle {
+    font-size: 1.25em;
+    line-height: 1.25;
+    word-break: break-word;
+    hyphens: auto;
+    color: var(--accent-color);
+}
+
+@container ft-card (min-width: 600px) {
+    .resourceDetail .resourceContent .resourceCard.sparse .sparseCardTitle {
+        font-size: 1.6em;
+    }
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSubtitle {
+    margin-top: 4px;
+    color: color-mix(in srgb, var(--primary-fg-color) 75%, transparent);
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardText {
+    line-height: 1.5;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardText > :first-child {
+    margin-top: 0;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardText > :last-child {
+    margin-bottom: 0;
+}
+
+/* The address, on one line: the host, then the path, cut with an ellipsis */
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardLink {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 0.9em;
+    line-height: 1.4;
+    white-space: nowrap;
+    text-decoration: none;
+    color: var(--accent-color);
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardHost {
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardPath {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: color-mix(in srgb, var(--primary-fg-color) 65%, transparent);
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardLink:hover :is(.sparseCardHost, .sparseCardPath) {
+    text-decoration: underline;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardLinkIcon {
+    flex: none;
+    margin-inline-start: 5px;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardLinkIcon::before {
+    margin: 0;
+}
+
+/* The address with the license of the text after it (Wikipedia: "<address> (CC-BY-SA)"); the address gives way */
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSource {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSource .sparseCardLink {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.resourceDetail .resourceContent .resourceCard.sparse .sparseCardLicense {
+    flex: none;
+    font-size: 0.9em;
+    line-height: 1.4;
+    color: color-mix(in srgb, var(--primary-fg-color) 65%, transparent);
 }
 
 /* ===================================================== */

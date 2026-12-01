@@ -1,5 +1,5 @@
 {
-    "resources-increment": 19,
+    "resources-increment": 20,
     "resources": {
         "1": {
             "name": "Fixture lecture",
@@ -253,6 +253,21 @@
                 "description": "A post on Bluesky.",
                 "embed": "allowed",
                 "html": "<blockquote class=\"bluesky-embed\"><p lang=\"en\">Hello from Bluesky.</p></blockquote>"
+            },
+            "thumb": null
+        },
+        "20": {
+            "name": "Cells at a glance",
+            "creator": "demo",
+            "creatorId": "1",
+            "created": 1791280200,
+            "description": null,
+            "src": "https://www.example.org/biology/cells?lang=en",
+            "type": "urlpreview",
+            "attributes": {
+                "description": "What a cell is, what it is made of, and how it divides.",
+                "siteName": "Example Biology",
+                "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAGklEQVQoz2OUizrBQApgYiARjGoY1TB0NAAABSIBYDcM1vQAAAAASUVORK5CYII="
             },
             "thumb": null
         }

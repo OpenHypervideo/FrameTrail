@@ -400,7 +400,9 @@ Overlay, annotation, library resource. Its src, if it has one, goes into `body.s
 | `originalType` | string | `bluesky`, `xtwitter`, `tiktok`, `slideshare`, `reddit`, `flickr` |  | The platform the URL belongs to. Set, html is rendered with the platform's embed script. |
 | `html` | string |  |  | Embed HTML from the platform's oEmbed answer. |
 | `photoUrl` | string |  |  | flickr only: URL of the photo. |
-| `description` | string |  |  | Description shown on the card. HTML. |
+| `description` | string |  |  | The page's description, shown on the card. Plain text. |
+| `siteName` | string |  |  | Name of the site the page belongs to (its og:site_name), shown above the title. Plain text, at most 100 characters. Written when the URL preview is added through a server. Missing: the card shows the address's host. |
+| `icon` | string |  |  | The site's icon as a PNG data URL of at most 64 × 64 pixels and 16 KB, shown before the site's name. Written when the URL preview is added through a server, which fetches it once; stored with the item, so showing it asks the site for nothing. Missing: the type's icon. |
 | `embed` | string | `allowed`, `forbidden` |  | Legacy. Written by older versions when the resource was added. Not read. |
 
 ## Animation

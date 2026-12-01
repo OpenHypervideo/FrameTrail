@@ -95,6 +95,33 @@ FrameTrail.defineType(
                     }
                     var description = data.attributes.description || '';
 
+                    // An article with little to show (no picture, a short extract): the sparse card, one block in
+                    // the middle of its place
+                    var languageName = FrameTrail.module('Localization').languageName(lang),
+                        sparseCard = this.renderSparseCard({
+                            image:    thumbSrc,
+                            icon:     'icon-wikipedia-w',
+                            site:     'Wikipedia' + (languageName ? ' · ' + languageName : ''),
+                            title:    data.name,
+                            subtitle: (typeof description === 'string') ? description : '',
+                            html:     extractHtml,
+                            url:      articleUrl,
+                            license:  'CC-BY-SA',
+                            dir:      (dir === 'rtl') ? 'rtl' : 'ltr',
+                            lang:     lang
+                        });
+                    if (sparseCard) {
+                        var sparseDetail = document.createElement('div');
+                        sparseDetail.className = 'resourceDetail resourceWikipediaCard';
+                        sparseDetail.dataset.type = data.type;
+                        var sparseContent = document.createElement('div');
+                        sparseContent.className = 'resourceContent';
+                        sparseContent.appendChild(sparseCard);
+                        sparseDetail.appendChild(sparseContent);
+                        sparseDetail.appendChild(this.buildResourceOptions({ openInNewTabUrl: articleUrl }));
+                        return sparseDetail;
+                    }
+
                     var card = document.createElement('div');
                     card.className = 'resourceCard';
 
@@ -115,6 +142,26 @@ FrameTrail.defineType(
                         + '</div>';
 
                     card.innerHTML = cardHtml;
+
+                    // Wikipedia's text is under CC BY-SA: the article's address and the license, "<address> (CC-BY-SA)",
+                    // on one line, where the address gives way (Resource/style.css)
+                    var address = this.addressOf(articleUrl);
+                    if (address) {
+                        var footer = document.createElement('div'),
+                            source = document.createElement('a'),
+                            license = document.createElement('span');
+                        footer.className = 'resourceCardFooter';
+                        source.href = address.href;
+                        source.target = '_blank';
+                        source.rel = 'noopener';
+                        source.title = address.full;
+                        source.textContent = address.host + address.path;
+                        license.className = 'resourceCardLicense';
+                        license.textContent = '(CC-BY-SA)';
+                        footer.appendChild(source);
+                        footer.appendChild(license);
+                        card.appendChild(footer);
+                    }
 
                     var resourceDetail = document.createElement('div');
                     resourceDetail.className = 'resourceDetail resourceWikipediaCard';

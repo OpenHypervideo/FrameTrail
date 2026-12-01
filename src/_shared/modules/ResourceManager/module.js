@@ -1784,7 +1784,13 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                             });
                         }
 
-                        renderResourcePreviewElement(uriValue, resourceObj, data.urlInfo.title || resourceObj.name, data.urlInfo.image, data.urlInfo.description, data.embed);
+                        // The site's name and icon (a URL preview's card shows them); the title without the
+                        // site's name at its end, which the card shows above it
+                        var site = {
+                            siteName: (typeof data.urlInfo.siteName === 'string') ? data.urlInfo.siteName : '',
+                            icon:     (typeof data.urlInfo.icon === 'string') ? data.urlInfo.icon : ''
+                        };
+                        renderResourcePreviewElement(uriValue, resourceObj, withoutSiteName(data.urlInfo.title, site.siteName) || resourceObj.name, data.urlInfo.image, data.urlInfo.description, data.embed, site);
                     } else {
                         // The site refused the server (often 403) or could not be read:
                         // the preview without what the page would have told
@@ -1828,7 +1834,23 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
      * @param {String} embed (optional)
      * @return
      */
-    function renderResourcePreviewElement(uriValue, resourceObj, resourceTitle, resourceThumb, resourceDescription, embed) {
+    /**
+     * I return a page's title without the site's name at its end ("Title | Site",
+     * "Title - Site", "Title — Site", "Title · Site", "Title: Site"); the title as
+     * it is when it is nothing else.
+     * @method withoutSiteName
+     * @param {String} title
+     * @param {String} siteName
+     * @return {String}
+     */
+    function withoutSiteName(title, siteName) {
+        if (!title || !siteName) { return title || ''; }
+        var name = siteName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+            stripped = title.replace(new RegExp('\\s*[|\\-\u2013\u2014\u00b7:]\\s*' + name + '\\s*$', 'i'), '').trim();
+        return stripped || title;
+    }
+
+    function renderResourcePreviewElement(uriValue, resourceObj, resourceTitle, resourceThumb, resourceDescription, embed, site) {
         if (!currentUploadDialog) return;
         currentUploadDialog.querySelector('.resourceInput[name="thumbnail"]').value = resourceThumb || '';
         currentUploadDialog.querySelector('.resourceInput[name="embed"]').value = embed || '';
@@ -1879,7 +1901,11 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
             _descInput.name = 'urlpreviewAttributes';
             currentUploadDialog.querySelector('#resourceInputTabURL').appendChild(_descInput);
         }
-        _descInput.value = resourceDescription ? JSON.stringify({ description: resourceDescription }) : '';
+        var _urlpreviewAttributes = {};
+        if (resourceDescription) { _urlpreviewAttributes.description = resourceDescription; }
+        if (site && site.siteName) { _urlpreviewAttributes.siteName = site.siteName; }
+        if (site && site.icon) { _urlpreviewAttributes.icon = site.icon; }
+        _descInput.value = Object.keys(_urlpreviewAttributes).length ? JSON.stringify(_urlpreviewAttributes) : '';
 
         var _corsEl = currentUploadDialog.querySelector('#resourceInputTabURL .corsWarning');
         var _confirmBtn = currentUploadDialogCtrl && currentUploadDialogCtrl.widget().querySelector('.newResourceConfirm');

@@ -1,8 +1,12 @@
 .resourceDetail[data-type="wikipedia"] {
-    padding: 10px;
     box-sizing: border-box;
     background: var(--primary-bg-color);
     color: var(--primary-fg-color);
+}
+
+/* (A sparse card has its own air, Resource/style.css) */
+.resourceDetail[data-type="wikipedia"]:not(:has(.resourceCard.sparse)) {
+    padding: 10px;
 }
 
 .overlayElement .resourceDetail[data-type="wikipedia"] .resourceButtons {

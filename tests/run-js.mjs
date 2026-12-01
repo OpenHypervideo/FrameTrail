@@ -1405,7 +1405,7 @@ describe('FrameTrailSerializer: folders for export', () => {
         index['hypervideo-increment'] = 2;
         index.hypervideos['2'] = './2';
         index.overviewMap = { background: 'map.svg', fit: 'contain', markers: { 1: { x: 0.2, y: 0.3, size: 5 }, 2: { x: 0.6, y: 0.4, size: 5 } } };
-        files['resources/_index.json'].resources['20'] = Object.assign(clone(files['resources/_index.json'].resources['2']), {
+        files['resources/_index.json'].resources['90'] = Object.assign(clone(files['resources/_index.json'].resources['2']), {
             name: 'Unused', src: '1_1790001000_unused.png', thumb: '1_1790001000_thumb_unused.png'
         });
         return files;
@@ -1484,22 +1484,22 @@ describe('FrameTrailSerializer: folders for export', () => {
         assert.ok(uses('1').some((use) => use.type === 'Overlay' && use.hypervideoId === '1'));
         assert.ok(uses('1').some((use) => use.type === 'annotationsfile' && use.hypervideoId === '2' && use.annotationfilesId === '1'));
         assert.deepStrictEqual(Serializer.resourceUses(files, 1, resources['1']), uses('1'), 'a number is the same id');
-        assert.deepStrictEqual(uses('20'), [], 'a resource nobody uses');
+        assert.deepStrictEqual(uses('90'), [], 'a resource nobody uses');
 
         // The map background and poster frames name the file.
-        files['hypervideos/_index.json'].overviewMap.background = resources['20'].src;
-        assert.deepStrictEqual(uses('20'), [{ type: 'overviewMap' }]);
+        files['hypervideos/_index.json'].overviewMap.background = resources['90'].src;
+        assert.deepStrictEqual(uses('90'), [{ type: 'overviewMap' }]);
         delete files['hypervideos/_index.json'].overviewMap;
-        files['config.json'].overviewMap = { background: resources['20'].src, markers: [] };
-        assert.deepStrictEqual(uses('20'), [{ type: 'overviewMap' }], 'the legacy map in config.json');
+        files['config.json'].overviewMap = { background: resources['90'].src, markers: [] };
+        assert.deepStrictEqual(uses('90'), [{ type: 'overviewMap' }], 'the legacy map in config.json');
         delete files['config.json'].overviewMap;
-        files['hypervideos/2/hypervideo.json'].meta.posterFrame = resources['20'].src;
-        assert.deepStrictEqual(uses('20'), [{ type: 'posterFrame', hypervideoId: '2' }]);
-        assert.deepStrictEqual(Serializer.resourceUses(files, '20'), [], 'without the entry its file is not known');
+        files['hypervideos/2/hypervideo.json'].meta.posterFrame = resources['90'].src;
+        assert.deepStrictEqual(uses('90'), [{ type: 'posterFrame', hypervideoId: '2' }]);
+        assert.deepStrictEqual(Serializer.resourceUses(files, '90'), [], 'without the entry its file is not known');
 
         // Files as text, as a folder map may hold them.
         files['hypervideos/2/hypervideo.json'] = JSON.stringify(files['hypervideos/2/hypervideo.json']);
-        assert.deepStrictEqual(uses('20'), [{ type: 'posterFrame', hypervideoId: '2' }]);
+        assert.deepStrictEqual(uses('90'), [{ type: 'posterFrame', hypervideoId: '2' }]);
     });
 
     test('localAuthors: account annotations become their authors\' guest annotations', () => {

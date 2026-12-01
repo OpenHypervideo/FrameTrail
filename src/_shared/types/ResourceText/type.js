@@ -93,6 +93,13 @@ FrameTrail.defineType(
                     bodyElement.innerHTML = unescapedString;
                     resourceContent.appendChild(bodyElement);
 
+                    // A text with little in it (few words, no picture or embed) is shown as one block in the
+                    // middle of where it is read (style.css), as a card with little to show is
+                    var amount = ((title || '') + ' ' + bodyElement.textContent).trim().length;
+                    if (amount < 300 && !bodyElement.querySelector('img, iframe, video, audio, object, embed')) {
+                        resourceContent.classList.add('shortText');
+                    }
+
                     this.applyShapeStyle(resourceContent, self.resourceData.attributes.box);
 
                     resourceDetail.appendChild(resourceContent);

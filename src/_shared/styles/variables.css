@@ -1250,7 +1250,7 @@ body > .contentViewPreview,
 
 /* Style properties: besides its colours a theme may set how the player's interface is drawn. All of them are optional, and no rule here or in the base block declares them, so a theme that sets none looks as it did.
 
-     --label-font, --label-transform, --label-letter-spacing: font, letter case and spacing of labels (title and the start screen's title, tabs, chapter and item titles, quiz questions, speakers, the headers of the control bar's menus)
+     --label-font, --label-transform, --label-letter-spacing: font, letter case and spacing of labels (title and the start screen's title, tabs, chapter and item titles, quiz questions, the site line of sparse cards, speakers, the headers of the control bar's menus)
      --glow: box-shadow of what is active or played
      --icon-glow: text-shadow of the controls' icons
      --frame-color: the thin frame of list items, quiz answers, hypervideo cards, layout areas and the control bar's menus
@@ -1266,6 +1266,7 @@ body > .contentViewPreview,
     .layoutArea .collectionElement .resourceTitle,
     .hypervideoThumb .hypervideoTitle,
     .resourceDetail[data-type="quiz"] .resourceQuizQuestion,
+    .resourceDetail .resourceCard .sparseCardSite,
     .transcriptContainer .transcriptSpeaker,
     .playerContainer .controls .controlMenu .controlMenuHeader,
     .themeItem .themeName

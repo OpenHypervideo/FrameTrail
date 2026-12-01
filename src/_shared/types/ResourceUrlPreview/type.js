@@ -113,6 +113,25 @@ FrameTrail.defineType(
                         return container;
                     }
 
+                    // A page with little to show (no picture, a short description): the sparse card, one block in
+                    // the middle of its place, with the site's name and icon where they were stored
+                    var sparseCard = this.renderSparseCard({
+                        image:    data.thumb,
+                        icon:     _platformIconClass(attrs.originalType),
+                        siteIcon: (typeof attrs.icon === 'string') ? attrs.icon : '',
+                        site:     (typeof attrs.siteName === 'string') ? attrs.siteName.trim() : '',
+                        title:    data.name,
+                        text:     (typeof attrs.description === 'string') ? attrs.description : '',
+                        url:      src
+                    });
+                    if (sparseCard) {
+                        if (attrs.originalType) { sparseCard.dataset.originalType = attrs.originalType; }
+                        resourceContent.appendChild(sparseCard);
+                        container.appendChild(resourceContent);
+                        container.appendChild(this.buildResourceOptions({ openInNewTabUrl: src }));
+                        return container;
+                    }
+
                     // Generic card fallback
                     var domain = '';
                     try { domain = new URL(src).hostname.replace(/^www\./, ''); } catch(e) { domain = src; }

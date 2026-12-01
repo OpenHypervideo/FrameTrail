@@ -38,6 +38,13 @@ class OpenGraph implements Iterator
    */
     private $_values = array();
   /**
+   * FrameTrail: the page's icons (<link rel="icon">, rel="apple-touch-icon"),
+   * each { href, rel, sizes, type } as written, and its
+   * <meta name="application-name">
+   */
+    private $_icons = array();
+    private $_applicationName = null;
+  /**
    * Fetches a URI and parses it for Open Graph data, returns
    * false on error.
    *
@@ -143,6 +150,10 @@ class OpenGraph implements Iterator
             if ($tag->hasAttribute('name') && $tag->getAttribute('name') === 'description') {
                 $nonOgDescription = $tag->getAttribute('content');
             }
+            // FrameTrail: the site's name, where it has no og:site_name
+            if ($tag->hasAttribute('name') && strtolower($tag->getAttribute('name')) === 'application-name' && $page->_applicationName === null) {
+                $page->_applicationName = $tag->getAttribute('content');
+            }
             
         }
         //Based on modifications at https://github.com/bashofmann/opengraph/blob/master/src/OpenGraph/OpenGraph.php
@@ -197,9 +208,45 @@ class OpenGraph implements Iterator
             }
         }
         */
+        // FrameTrail: the icons the page names (rel is a list of words: "shortcut icon")
+        foreach ($doc->getElementsByTagName('link') as $link) {
+            $rel = ' ' . strtolower(preg_replace('/\s+/', ' ', $link->getAttribute('rel'))) . ' ';
+            $href = trim($link->getAttribute('href'));
+            if ($href === '') { continue; }
+            foreach (array('apple-touch-icon', 'apple-touch-icon-precomposed', 'icon') as $kind) {
+                if (strpos($rel, ' ' . $kind . ' ') !== false) {
+                    $page->_icons[] = array(
+                        'href'  => $href,
+                        'rel'   => ($kind === 'icon') ? 'icon' : 'apple-touch-icon',
+                        'sizes' => strtolower($link->getAttribute('sizes')),
+                        'type'  => strtolower($link->getAttribute('type'))
+                    );
+                    break;
+                }
+            }
+        }
+
         if (empty($page->_values)) { return false; }
 
         return $page;
+    }
+
+  /**
+   * FrameTrail: the icons the page names, in the order of the page.
+   *
+   * @return Array of { href, rel ("icon" | "apple-touch-icon"), sizes, type }
+   */
+    public function icons() {
+        return $this->_icons;
+    }
+
+  /**
+   * FrameTrail: the content of <meta name="application-name">, or null.
+   *
+   * @return String|null
+   */
+    public function applicationName() {
+        return $this->_applicationName;
     }
   /**
    * Helper method to access attributes directly

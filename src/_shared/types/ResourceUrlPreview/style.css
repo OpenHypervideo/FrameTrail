@@ -4,7 +4,8 @@
     display: flex;
 }
 
-.resourceDetail[data-type="urlpreview"] .resourceContent {
+/* (A sparse card has its own air, Resource/style.css) */
+.resourceDetail[data-type="urlpreview"] .resourceContent:not(:has(> .resourceCard.sparse)) {
     box-sizing: border-box;
     padding: 10px;
 }
