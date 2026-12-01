@@ -149,6 +149,11 @@ window.Dialog = function(opts) {
             var val = _cs.getPropertyValue(v).trim();
             if (val) dlg.style.setProperty(v, val);
         });
+        // and its font: the player's where the dialog is opened from the player,
+        // FrameTrail's where it is opened from the editing interface (dialog.css)
+        dlg.classList.add('inheritsTheme');
+        if (_cs.fontFamily) dlg.style.setProperty('--dialog-font-family', _cs.fontFamily);
+        if (_cs.fontWeight) dlg.style.setProperty('--dialog-font-weight', _cs.fontWeight);
     }
 
     // ── Button rendering ───────────────────────────────────────────────────

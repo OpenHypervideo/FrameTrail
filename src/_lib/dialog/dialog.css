@@ -23,6 +23,29 @@
     max-height: 90vh;
 }
 
+/* ── Typography ──────────────────────────────────────────────────────── */
+/* A dialog that copies the colours of where it was opened (inheritTheme: the preview, Share, Pair phones) copies its
+   font too (dialog.js): the player's when opened from the player, FrameTrail's when opened from the editing
+   interface. Every other dialog, and a drag clone, keeps FrameTrail's font whatever custom CSS gives .ft-dialog
+   (generic.css, "The editing interface keeps this typography"). The size is the base block's. */
+.ft-dialog.inheritsTheme {
+    font-family: var(--dialog-font-family, TitilliumWeb,"Helvetica Neue",Helvetica,Arial,sans-serif);
+    font-weight: var(--dialog-font-weight, 400);
+}
+
+.ft-dialog:not(.inheritsTheme),
+body > .ft-drag-clone {
+    font-family: TitilliumWeb,"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-weight: 400;
+}
+
+/* The buttons and fields of such a dialog's own interface take its font too, also where custom CSS names buttons and
+   fields in general (their size and weight stay as the rules say); the content of a preview is content, with its own
+   rules. The buttons and fields of the other dialogs: generic.css. */
+html body .ft-dialog.inheritsTheme :is(.ft-dialog-titlebar, .ft-dialog-buttonpane, .playerDialog > .ft-dialog-content) :is(button, input[type="submit"], input[type="button"], .button, input[type="text"], input[type="password"], textarea, input[type="number"], input[type="time"], input[type="email"]) {
+    font-family: var(--dialog-font-family, TitilliumWeb,"Helvetica Neue",Helvetica,Arial,sans-serif);
+}
+
 /* display:flex only when open — must not override the UA's display:none on closed dialogs */
 .ft-dialog[open] {
     display: flex;

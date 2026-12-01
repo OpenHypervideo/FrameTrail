@@ -747,6 +747,21 @@ In your own CSS, inside the content areas (content views, their details, the res
 
 The theme is a setting of the instance (`config.json` → `theme`); hypervideos have no theme of their own. To offer the new theme in Administration → Color Theme, add its id to `THEMES` in `AdminSettingsDialog`, and to `THEMES` in `setup.html` for the setup wizard. Its card is drawn from the theme's colours: a small picture of the player, with the title, the start button and the progress line in the theme's own colour, the ground around the video, a panel in its tint, and in it a card with an active frame, a heading and a button in the accent and lines of body text. A theme defined in the global `custom.css` instead can be chosen by setting `theme` in `config.json`.
 
+### Fonts
+
+Give the player a font of its own on `.frametrail-body` (load it with `@font-face` in `custom.css`):
+
+```css
+.frametrail-body {
+    font-family: 'Open Sans', Helvetica, Arial, sans-serif;
+    font-weight: 300;
+}
+```
+
+It reaches what a theme's colours reach: the title bar outside editing, the player's areas and controls, the overview, Preview, the video and its overlays in every edit mode, and the dialogs opened from the player (a resource preview, Share, Pair phones), which take the font of the element they were opened from. The editing interface keeps FrameTrail's own font, also where it is on screen together with the player: the title bar while editing, the sidebar, the edit panels, the timelines and controls of the edit modes, the Layout Editor, the other dialogs, and the same dialogs when they are opened from the editing interface. FrameTrail declares its font there itself, so a font set on `.frametrail-body` does not reach it, and its buttons and fields keep FrameTrail's font where your CSS names buttons and fields in general (`button`, `.frametrail-body input[type="text"]`).
+
+What FrameTrail cannot tell apart is a rule that names an element of the interface itself. `.titlebar .titlebarTitle` is the title in the player and while editing; write `.titlebar:not(.editActive) .titlebarTitle` for the player's. The same goes for the size and weight of buttons and fields: a rule such as `.frametrail-body button { font-size: 16px }` reaches the editor's buttons too. Name the player's parts instead: `:is(.layoutArea, .layoutAreaDetails, .overlayContainer) button` for the buttons of content, and `.titlebar:not(.editActive)`, `.mainContainer:not(.editActive)`, `.mainContainer[data-edit-mode="preview"]`, `.videoContainer` and `.ft-dialog.inheritsTheme` (a preview, Share or Pair phones, which take the look of where they were opened) for the player's interface.
+
 ### Sizes of the Layout Areas
 
 A layout area (top, bottom, left, right) is as large as the view in its shown tab. FrameTrail gives every type of view a size of its own for small, medium and large, and in the top and bottom areas chapters as steps, large chapter cards, quiz results, timelines and transcripts are as high as their content (see [DATA-MODEL.md](DATA-MODEL.md#hypervideosidhypervideojson), `config.layoutArea`). The area's container says what it shows: `data-size`, `data-view-type` (`TimedContent`, `Chapters`, …) and `data-view-style` (`steps` for chapters as steps, `text` for chapter cards without thumbnails, `circle` for a small collection with round items).

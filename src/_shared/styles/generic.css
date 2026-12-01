@@ -84,6 +84,42 @@ body > .timelineElement.previewPopupWrapper,
     font-weight: 400;
 }
 
+/* The editing interface keeps this typography whatever custom CSS gives the player. A font set on .frametrail-body
+   is the player's, and reaches what the theme's colours reach (variables.css): the title bar outside editing, the
+   main container in the player and in Preview, the video and its overlays in every edit mode. Everything else
+   declares the base typography itself, so it does not inherit the player's: the sidebar; in edit mode every child of
+   the target but the main container and what the theme keeps themed (title bar, side panel, status message, notices,
+   tooltips, the edit modes' popovers); in the edit modes but Preview everything in the main container but the video
+   and what holds it (edit panel, timelines, controls, the Layout Editor); resources.html. Dialogs, children of the
+   target where it is <body>, are left to dialog.css. As specific as the reset's `div { font-size: 100% }` above,
+   and after it, so FrameTrail's own rules on these elements win as before. */
+html :where(
+    .frametrail-body > .sidebar,
+    .frametrail-body.editActive > :not(.mainContainer, .loadingScreen, .userLoginOverlay, .signInWall, .hypervideoTransitionCover, .ft-dialog),
+    .mainContainer[data-edit-mode]:not([data-edit-mode="preview"]) :is(.viewVideo > :not(.slideArea), .slideArea > :not(.playerContainer), .playerContainer > :not(.hypervideoContainer), .hypervideoContainer > :not(.videoContainer)),
+    .titlebar.editActive,
+    .mainContainer.editActive:not([data-edit-mode])
+) {
+    font-family: TitilliumWeb,"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+}
+
+/* Their buttons and fields, and those of every dialog that is not the player's, keep the font the rules below give
+   them where custom CSS names buttons and fields in general (button, .frametrail-body input[type="text"]). Only the
+   family: FrameTrail's own rules give particular buttons and fields their size and weight, with selectors no more
+   specific than such custom rules. */
+html .frametrail-body :where(
+    .frametrail-body > .sidebar,
+    .frametrail-body.editActive > :not(.mainContainer, .loadingScreen, .userLoginOverlay, .signInWall, .hypervideoTransitionCover, .ft-dialog),
+    .mainContainer[data-edit-mode]:not([data-edit-mode="preview"]) :is(.viewVideo > :not(.slideArea), .slideArea > :not(.playerContainer), .playerContainer > :not(.hypervideoContainer), .hypervideoContainer > :not(.videoContainer)),
+    .titlebar.editActive,
+    .mainContainer.editActive:not([data-edit-mode])
+) :is(button, input[type="submit"], input[type="button"], .button, input[type="text"], input[type="password"], textarea, input[type="number"], input[type="time"], input[type="email"]),
+html body .ft-dialog:not(.inheritsTheme) :is(button, input[type="submit"], input[type="button"], .button, input[type="text"], input[type="password"], textarea, input[type="number"], input[type="time"], input[type="email"]) {
+    font-family: TitilliumWeb,"Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+
 b {
     font-weight: 600;
 }
