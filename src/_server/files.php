@@ -1280,7 +1280,9 @@ function fileGetUrlInfo($url) {
         $return["urlInfo"]["image"] = $page ? ftResolveUrl($siteInfo["url"], $page->image) : null;
         $return["urlInfo"]["description"] = $page ? $page->description : null;
         $return["urlInfo"]["siteName"] = $page ? ftCleanSiteName(isset($page->site_name) ? $page->site_name : $page->applicationName()) : null;
-        $return["urlInfo"]["icon"] = $page ? ftSiteIcon($siteInfo["url"], $page->icons()) : null;
+        // The site's icon only for a page that may not be framed: only such a page is added as a URL preview,
+        // whose card shows it (a page that may be framed is added as a webpage, which shows the page itself)
+        $return["urlInfo"]["icon"] = ($page && $embedForbidden) ? ftSiteIcon($siteInfo["url"], $page->icons()) : null;
         return $return;
     }
 }

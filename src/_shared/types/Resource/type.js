@@ -2170,7 +2170,7 @@ FrameTrail.defineType(
                  * @param {Object} opts
                  *   image     the card's picture: a card with one is never sparse
                  *   icon      class of the glyph before the site, when there is no siteIcon
-                 *   siteIcon  URL of the site's icon (a picture data URL)
+                 *   siteIcon  the site's icon, a PNG data URL (anything else is not shown)
                  *   site      the site's name (missing: the address's host)
                  *   title     (missing: the host)
                  *   subtitle  optional, below the title
@@ -2221,7 +2221,9 @@ FrameTrail.defineType(
 
                     // Site, title, subtitle
                     var site = make('div', 'sparseCardSite'),
-                        siteIcon = opts.siteIcon ? FrameTrailMarkup.mediaURL(opts.siteIcon) : '';
+                        // Only the icon stored with the item (a PNG data URL, as the schema says): never an address,
+                        // which would make every viewer ask the site for it
+                        siteIcon = (typeof opts.siteIcon === 'string' && /^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test(opts.siteIcon)) ? opts.siteIcon : '';
                     if (siteIcon) {
                         var iconImg = make('img', 'sparseCardSiteIcon');
                         iconImg.alt = '';

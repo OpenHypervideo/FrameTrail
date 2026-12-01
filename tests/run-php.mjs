@@ -154,8 +154,8 @@ const seen = {}, hits = {};
 
 function startRemote() {
     const redirect = (location) => (res) => { res.writeHead(302, { Location: location }); res.end('Moved'); };
-    const send = (type, body) => (res) => {
-        const headers = { 'Content-Length': Buffer.byteLength(body) };
+    const send = (type, body, more) => (res) => {
+        const headers = Object.assign({ 'Content-Length': Buffer.byteLength(body) }, more || {});
         if (type) { headers['Content-Type'] = type; }
         res.writeHead(200, headers);
         res.end(body);
@@ -164,11 +164,14 @@ function startRemote() {
         '/data.json':      send('application/ld+json; charset=utf-8', JSON.stringify({ hello: 'wörld' })),
         '/redirect-json':  redirect('/data.json'),
         '/page.html':      send('text/html; charset=iso-8859-1', Buffer.from('<!DOCTYPE html><html><head><title>A page</title><meta property="og:title" content="A page"></head><body><p>Grüße</p><svg><circle r="1"/></svg></body></html>', 'latin1')),
-        // A site with a name and an icon (its apple-touch-icon is missing, so the next one is taken), and one
-        // whose icon is a script
-        '/site.html':      send('text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Cells | Example Site</title><meta property="og:site_name" content="Example <b>Site</b>"><meta name="description" content="About cells."><link rel="apple-touch-icon" href="/missing-touch.png"><link rel="shortcut icon" href="/icon.png" sizes="32x32"></head><body></body></html>'),
+        // Sites that may not be framed (they become URL previews): one with a name and an icon (its apple-touch-icon
+        // is missing, so the next one is taken), one whose icon is a script; and a site that may be framed, whose
+        // icon is never fetched
+        '/site.html':      send('text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Cells | Example Site</title><meta property="og:site_name" content="Example <b>Site</b>"><meta name="description" content="About cells."><link rel="apple-touch-icon" href="/missing-touch.png"><link rel="shortcut icon" href="/icon.png" sizes="32x32"></head><body></body></html>', { 'X-Frame-Options': 'DENY' }),
         '/icon.png':       send('image/png', Buffer.from(ICON_PNG, 'base64')),
-        '/no-icon.html':   send('text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Plain</title><meta name="application-name" content="Plain App"><link rel="icon" href="/script.js"></head><body></body></html>'),
+        '/no-icon.html':   send('text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Plain</title><meta name="application-name" content="Plain App"><link rel="icon" href="/script.js"></head><body></body></html>', { 'X-Frame-Options': 'SAMEORIGIN' }),
+        '/framed.html':    send('text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Framed</title><meta property="og:site_name" content="Framed Site"><link rel="icon" href="/framed-icon.png" sizes="32x32"></head><body></body></html>'),
+        '/framed-icon.png': send('image/png', Buffer.from(ICON_PNG, 'base64')),
         '/subs.vtt':       send('application/octet-stream', '\ufeffWEBVTT\n\n00:00.000 --> 00:01.000\nHi\n'),
         '/script.js':      send('application/javascript', 'alert(1)'),
         '/untyped-binary': send(null, Buffer.from([0x00, 0x01, 0x02, 0xff, 0xfe, 0x00])),
@@ -891,6 +894,10 @@ return array("actions" => array("fttestTouch" => "ftTestTouch"), "routes" => arr
         const plain = await a.post({ a: 'fileGetUrlInfo', url: remote + '/no-icon.html' });
         assert.equal(plain.urlInfo.siteName, 'Plain App', 'application-name where there is no og:site_name');
         assert.equal(plain.urlInfo.icon, null, 'a script is no icon');
+        const framed = await a.post({ a: 'fileGetUrlInfo', url: remote + '/framed.html' });
+        assert.equal(framed.embed, 'allowed', JSON.stringify(framed));
+        assert.equal(framed.urlInfo.icon, null, 'no icon for a page that may be framed (it is added as a webpage)');
+        assert.equal(hits['/framed-icon.png'] || 0, 0, 'its icon is not even fetched');
 
         // Added as a URL preview, what the client sends back is checked again
         const resources = () => readJSON(path.join(folder.dir, 'resources', '_index.json')).resources,
