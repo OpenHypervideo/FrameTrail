@@ -708,6 +708,33 @@
             ]
         },
         {
+            "name": "collection whose items have a shape it does not know",
+            "schema": "hypervideo.schema.json",
+            "data": {
+                "meta": {
+                    "name": "Debate"
+                },
+                "config": {
+                    "layoutArea": {
+                        "areaBottom": [
+                            {
+                                "type": "TimedContent",
+                                "contentSize": "small",
+                                "itemShape": "round"
+                            }
+                        ]
+                    }
+                },
+                "clips": []
+            },
+            "errors": [
+                {
+                    "path": "/config/layoutArea/areaBottom/0/itemShape",
+                    "message": "must be one of \"rectangle\", \"circle\""
+                }
+            ]
+        },
+        {
             "name": "view that opens its area only while an annotation is active, with a switch that is no switch and a negative gap",
             "schema": "hypervideo.schema.json",
             "data": {

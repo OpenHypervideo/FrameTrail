@@ -576,10 +576,10 @@ FrameTrail.defineType(
                             var crossedLargeBoundary =
                                 (this.previousContentSize == 'large') != (this.contentViewData.contentSize == 'large');
 
-                            // The ring's slots depend on the number of thumbnails, their size and the gap, and so does the room the video has.
+                            // The ring's slots depend on the number of thumbnails, their size and shape and the gap, and so does the room the video has.
                             if ( self.isCircularArea()
                                 && (this.previousContentSize != this.contentViewData.contentSize || !self._groupsEqual(old_contentGroups, new_contentGroups)
-                                    || (self.ringGeometry && self.ringGeometry.gap != self.ringGap())) ) {
+                                    || (self.ringGeometry && (self.ringGeometry.gap != self.ringGap() || self.ringGeometry.shape != self.itemShape()))) ) {
                                 self._scheduleRingLayout();
                             }
 
@@ -639,7 +639,7 @@ FrameTrail.defineType(
 
                             self._refreshGroupActiveStates();
 
-                            self._syncTagLabels();
+                            self._syncThumbs();
 
                             break;
 
@@ -916,18 +916,34 @@ FrameTrail.defineType(
 
 
                 /**
-                 * The same for every element of my collection: after a rendering (the setting may have changed) and
+                 * What a thumbnail of mine shows besides its picture, which my settings decide and a rendering that
+                 * keeps the items (a change between small and medium, a setting) must change too: the labels of its
+                 * tags (_syncTagLabel), its shape (_syncThumbShape) and its name as a tooltip (_syncThumbName).
+                 *
+                 * @method _syncThumb
+                 * @param {HTMLElement} thumbElement
+                 * @param {Object} contentItem
+                 */
+                _syncThumb: function(thumbElement, contentItem) {
+                    this._syncTagLabel(thumbElement, contentItem);
+                    this._syncThumbShape(thumbElement);
+                    this._syncThumbName(thumbElement, contentItem);
+                },
+
+
+                /**
+                 * The same for every element of my collection: after a rendering (a setting may have changed) and
                  * when the tag definitions change.
                  *
-                 * @method _syncTagLabels
+                 * @method _syncThumbs
                  */
-                _syncTagLabels: function() {
+                _syncThumbs: function() {
 
                     var self = this;
 
                     if (!self._tagsSubscribed && self.contentViewData.showTags === true && FrameTrail.module('TagModel')) {
                         self._tagsSubscribed = FrameTrail.module('TagModel').subscribe(function() {
-                            if (self.contentViewData.type == 'TimedContent') { self._syncTagLabels(); }
+                            if (self.contentViewData.type == 'TimedContent') { self._syncThumbs(); }
                         });
                     }
 
@@ -935,9 +951,57 @@ FrameTrail.defineType(
                         var element = self.getContentViewElementFromContentItem(group.representative);
                         if (!element) { return; }
                         Array.from(element.children).forEach(function(child) {
-                            if (child.classList.contains('resourceThumb')) { self._syncTagLabel(child, group.representative); }
+                            if (child.classList.contains('resourceThumb')) { self._syncThumb(child, group.representative); }
                         });
                     });
+
+                },
+
+
+                /**
+                 * A round item (itemShape, see itemShape()) has a round thumbnail: the class .roundThumb, which the
+                 * copy of the thumbnail a preview grows out of keeps (Resource.openPreview), outside my area. The
+                 * area's data-view-style="circle" (viewStyle) shapes the items themselves.
+                 *
+                 * @method _syncThumbShape
+                 * @param {HTMLElement} thumbElement
+                 */
+                _syncThumbShape: function(thumbElement) {
+                    var round = this.itemShape() == 'circle';
+                    if (thumbElement.classList.contains('roundThumb') !== round) {
+                        thumbElement.classList.toggle('roundThumb', round);
+                    }
+                },
+
+
+                /**
+                 * A small item shows no title (and one revealed on hover would be clipped by the area): it names
+                 * itself in a top-layer tooltip (the Tooltip module), wherever it is small. A medium one shows its
+                 * title. The ring names its own items, by the size of its cells (_updateRingTitles).
+                 *
+                 * @method _syncThumbName
+                 * @param {HTMLElement} thumbElement
+                 * @param {Object} contentItem
+                 */
+                _syncThumbName: function(thumbElement, contentItem) {
+
+                    if (this.isCircularArea()) { return; }
+
+                    var title = '';
+                    if (this.contentViewData.contentSize == 'small') {
+                        var titleElement = thumbElement.querySelector('.resourceTitle');
+                        title = (titleElement && titleElement.textContent)
+                             || (contentItem.resourceItem.resourceData && contentItem.resourceItem.resourceData.name)
+                             || '';
+                    }
+
+                    if (title) {
+                        thumbElement.setAttribute('data-tooltip-top', title);
+                        thumbElement.setAttribute('data-tooltip-variant', 'resourceTitle');
+                    } else {
+                        thumbElement.removeAttribute('data-tooltip-top');
+                        thumbElement.removeAttribute('data-tooltip-variant');
+                    }
 
                 },
 
@@ -1011,24 +1075,9 @@ FrameTrail.defineType(
                         var thumbElement = contentItem.resourceItem.renderThumb();
                         self._markThumb(thumbElement);
 
-                        // In the small horizontal top/bottom strips the inline .resourceTitle is
-                        // hidden and would be clipped by .contentViewScroll's overflow if revealed
-                        // on hover. Show the name as a top-layer tooltip instead (handled by the
-                        // Tooltip module), which escapes clipping. (Medium/large show the title inline.)
-                        if ( self.contentViewData.contentSize == 'small' && (self.whichArea == 'top' || self.whichArea == 'bottom') ) {
-                            var titleEl = thumbElement.querySelector('.resourceTitle');
-                            var tooltipText = (titleEl && titleEl.textContent)
-                                            || (contentItem.resourceItem.resourceData && contentItem.resourceItem.resourceData.name)
-                                            || '';
-                            if (tooltipText) {
-                                thumbElement.setAttribute('data-tooltip-top', tooltipText);
-                                thumbElement.setAttribute('data-tooltip-variant', 'resourceTitle');
-                            }
-                        }
-
                         collectionElement.appendChild(thumbElement);
                         self._watchTextCard(thumbElement);
-                        self._syncTagLabel(thumbElement, contentItem);
+                        self._syncThumb(thumbElement, contentItem);
                     }
 
                     self.appendElementAtIndex(self.contentViewContainer.querySelector('.contentViewContents'), collectionElement, appendAtIndex);
@@ -2260,7 +2309,9 @@ FrameTrail.defineType(
                  */
                 generateSchematicPreview: function() {
                     var axis = this.isCircularArea() ? 'ring' : (this.isHorizontalArea() ? 'x' : 'y');
-                    return _generateSchematic(this.contentViewData.type, this.contentViewData.contentSize, axis, false, undefined, this.contentViewData.chapterStyle);
+                    var data    = this.contentViewData,
+                        variant = (data.type == 'TimedContent') ? this.itemShape() : data.chapterStyle;
+                    return _generateSchematic(data.type, data.contentSize, axis, false, undefined, variant);
                 },
 
 
@@ -2623,17 +2674,34 @@ FrameTrail.defineType(
 
                 /**
                  * The design of my type that I show, where the type has more than one: a Chapters view's steps, or
-                 * its cards without thumbnails ('text').
+                 * its cards without thumbnails ('text'); a collection's round items ('circle', see itemShape).
                  *
                  * @method viewStyle
                  * @return {String} '' for none
                  */
                 viewStyle: function() {
                     var data = this.contentViewData;
+                    if (data.type == 'TimedContent') { return (this.itemShape() == 'circle') ? 'circle' : ''; }
                     if (data.type != 'Chapters') { return ''; }
                     if (data.chapterStyle === 'steps') { return 'steps'; }
                     // Cards without thumbnails (see renderChapterCards): their text alone
                     return (data.contentSize != 'small' && this._chapterThumbs === false) ? 'text' : '';
+                },
+
+
+                /**
+                 * The shape of my items: 'circle' for a small collection whose itemShape says so (in the top and
+                 * bottom strip, the side columns, the rows they become in a narrow player, where the picture is
+                 * round, and the ring, whose cells are square then), 'rectangle' otherwise. Medium and large items
+                 * have titles beside or below their pictures and keep their shape; a phone has no small.
+                 *
+                 * @method itemShape
+                 * @return {String} 'rectangle' or 'circle'
+                 */
+                itemShape: function() {
+                    var data = this.contentViewData;
+                    return (data.type == 'TimedContent' && data.contentSize == 'small' && data.itemShape === 'circle')
+                        ? 'circle' : 'rectangle';
                 },
 
 
@@ -3458,7 +3526,9 @@ FrameTrail.defineType(
                     var Ring     = window.FrameTrailRingLayout,
                         count    = this.contentGroups.length,
                         size     = (this.contentViewData.contentSize == 'small') ? 'small' : 'medium',
-                        options  = { width: width, height: height, aspect: aspect, count: count, size: size, gap: this.ringGap() },
+                        shape    = this.itemShape(),
+                        // (round items lie in square cells)
+                        options  = { width: width, height: height, aspect: aspect, count: count, size: size, gap: this.ringGap(), cellRatio: (shape == 'circle') ? 1 : undefined },
                         geometry = (narrow || !(width > 0) || !(height > 0)) ? null : Ring.layout(options),
                         mode     = geometry ? 'ring' : 'strip';
 
@@ -3477,6 +3547,7 @@ FrameTrail.defineType(
                     geometry.mode  = mode;
                     geometry.count = count;
                     geometry.size  = size;
+                    geometry.shape = shape;
                     this.ringGeometry = geometry;
 
                     var container = this.getLayoutAreaContainer();
@@ -3528,7 +3599,7 @@ FrameTrail.defineType(
 
                     if (!geometry || geometry.mode != 'ring') { return; }
 
-                    if (geometry.count != groups.length || geometry.size != size || geometry.gap != self.ringGap()) {
+                    if (geometry.count != groups.length || geometry.size != size || geometry.gap != self.ringGap() || geometry.shape != self.itemShape()) {
                         if (!self._ringRelayout) {
                             self._ringRelayout = true;
                             FrameTrail.module('ViewVideo').adjustHypervideo();
@@ -3558,13 +3629,17 @@ FrameTrail.defineType(
                         : window.FrameTrailRingLayout.placeByTime(times, HypervideoModel.duration || 0, geometry.slots.length);
                     if (!slots) { return; }
 
+                    // A round item is a circle in the middle of its cell (cells are square then, but stretched a little so
+                    // that whole cells fill the space)
+                    var round = geometry.shape == 'circle';
                     elements.forEach(function(element, i) {
-                        var slot = geometry.slots[slots[i]];
+                        var slot = geometry.slots[slots[i]],
+                            d    = round ? Math.min(slot.w, slot.h) : 0;
                         element.style.position = 'absolute';
-                        element.style.left     = slot.x + 'px';
-                        element.style.top      = slot.y + 'px';
-                        element.style.width    = slot.w + 'px';
-                        element.style.height   = slot.h + 'px';
+                        element.style.left     = (round ? slot.x + (slot.w - d) / 2 : slot.x) + 'px';
+                        element.style.top      = (round ? slot.y + (slot.h - d) / 2 : slot.y) + 'px';
+                        element.style.width    = (round ? d : slot.w) + 'px';
+                        element.style.height   = (round ? d : slot.h) + 'px';
                         element.setAttribute('data-slot', slots[i]);
                     });
 
@@ -4055,6 +4130,12 @@ FrameTrail.defineType(
                                     +'                <div '+ (contentViewData.contentSize == 'medium' ? 'class="active"' : '') +' data-value="medium">'+ self.labels['SettingsContentViewMedium'] +'</div>'
                                     + (circular ? '' : '                <div '+ (contentViewData.contentSize == 'large' ? 'class="active"' : '') +' data-value="large">'+ self.labels['SettingsContentViewLarge'] +'</div>')
                                     +'            </div>'
+                                    // The shape of a small collection's items (see itemShape): shown while the type is a collection and the size small (syncItemShape); missing in the stored view while it is a rectangle (see getDataFromEditingUI)
+                                    +'            <div class="contentViewData optionCards" data-property="itemShape" data-value="'+ (contentViewData.itemShape === 'circle' ? 'circle' : 'rectangle') +'">'
+                                    +'                <label>'+ self.labels['SettingsItemShape'] +':</label>'
+                                    +'                <div '+ (contentViewData.itemShape !== 'circle' ? 'class="active"' : '') +' data-value="rectangle">'+ self.labels['SettingsItemShapeRectangle'] +'</div>'
+                                    +'                <div '+ (contentViewData.itemShape === 'circle' ? 'class="active"' : '') +' data-value="circle">'+ self.labels['SettingsItemShapeCircle'] +'</div>'
+                                    +'            </div>'
                                     + (circular ?
                                      '            <div class="layoutRow">'
                                     +'                <div class="column-4">'
@@ -4277,13 +4358,16 @@ FrameTrail.defineType(
                     });
 
                     function refreshSizeThumbs(type) {
-                        // A Chapters view's sizes are drawn as it is displayed: cards or steps
-                        var variant   = editingUI.querySelector('.contentViewData[data-property="chapterStyle"]').value,
+                        // A Chapters view's sizes are drawn as it is displayed: cards or steps; a collection's with the shape of its items
+                        var chapterStyle = editingUI.querySelector('.contentViewData[data-property="chapterStyle"]').value,
+                            variant   = (type == 'TimedContent')
+                                ? editingUI.querySelector('.contentViewData[data-property="itemShape"]').getAttribute('data-value')
+                                : chapterStyle,
                             sizeCards = editingUI.querySelector('.contentViewData[data-property="contentSize"]');
                         sizeCards.querySelectorAll(':scope > div[data-value]').forEach(function(optionEl) {
                             var thatSize = optionEl.getAttribute('data-value'),
                                 axis = circular ? 'ring' : (self.isHorizontalArea(thatSize, type) ? 'x' : 'y'),
-                                offered = self.offersSize(thatSize, type, variant);
+                                offered = self.offersSize(thatSize, type, chapterStyle);
                             // A size the type does not have here is not offered; was it chosen, medium is
                             optionEl.style.display = offered ? '' : 'none';
                             if (!offered && optionEl.classList.contains('active')) {
@@ -4306,7 +4390,37 @@ FrameTrail.defineType(
                                 optionEl.appendChild(labelSpan);
                             }
                         });
+                        syncItemShape();
                     }
+
+                    // The shape of the items is a choice of a small collection only; it keeps its value while hidden.
+                    function syncItemShape() {
+                        var shapeCards = editingUI.querySelector('.contentViewData[data-property="itemShape"]'),
+                            type       = editingUI.querySelector('.contentViewData[data-property="type"]').getAttribute('data-value'),
+                            size       = editingUI.querySelector('.contentViewData[data-property="contentSize"]').getAttribute('data-value');
+                        shapeCards.style.display = (type == 'TimedContent' && size == 'small') ? '' : 'none';
+                    }
+
+                    (function() {
+                        var shapeCards = editingUI.querySelector('.contentViewData[data-property="itemShape"]'),
+                            typeCards  = editingUI.querySelector('.contentViewData[data-property="type"]'),
+                            sizeCards  = editingUI.querySelector('.contentViewData[data-property="contentSize"]'),
+                            axis       = circular ? 'ring' : (self.isHorizontalArea('small', 'TimedContent') ? 'x' : 'y');
+                        shapeCards.querySelectorAll(':scope > div[data-value]').forEach(function(optionEl) {
+                            var thumbWrapper = document.createElement('div'),
+                                labelSpan    = document.createElement('span');
+                            thumbWrapper.className = 'contentViewOptionThumb optionCardThumb';
+                            thumbWrapper.appendChild(_generateSchematic('TimedContent', 'small', axis, true, undefined, optionEl.getAttribute('data-value')));
+                            labelSpan.textContent = optionEl.textContent;
+                            optionEl.innerHTML = '';
+                            optionEl.appendChild(thumbWrapper);
+                            optionEl.appendChild(labelSpan);
+                        });
+                        // (after the cards' own handler, which is on the cards)
+                        sizeCards.addEventListener('click', syncItemShape);
+                        shapeCards.addEventListener('click', function() { refreshSizeThumbs(typeCards.getAttribute('data-value')); });
+                    })();
+
                     refreshSizeThumbs(contentViewData.type);
 
                     editingUI.querySelector('.contentViewData[data-property="chapterStyle"]').addEventListener('change', function() {
@@ -4655,11 +4769,11 @@ FrameTrail.defineType(
                     // The Quiz Results panel always has its fields; only a Quiz Results view takes them, and of
                     // those only what differs from the default (a stored view names a setting once it was changed;
                     // one that was written before stays written). Other views keep what they had, untouched.
-                    // The same goes for the Chapters panel's fields and a Chapters view, and for a collection's "show tags".
+                    // The same goes for the Chapters panel's fields and a Chapters view, and for a collection's "show tags" and the shape of its items.
                     var typeDefaults = {
                             QuizResults:  { quizRows: 'chapters', showQuizScore: true, showQuizLegend: true, showQuizRestart: false, rememberQuizResults: false },
                             Chapters:     { chapterStyle: 'cards', showChapterTime: true },
-                            TimedContent: { showTags: false }
+                            TimedContent: { showTags: false, itemShape: 'rectangle' }
                         },
                         oldData      = this.contentViewData;
 

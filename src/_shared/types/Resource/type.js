@@ -473,6 +473,13 @@ FrameTrail.defineType(
                     }
 
                     /**
+                     * The corners of the window the dialog grows out of: the thumbnail's, round for a round one.
+                     */
+                    function cornerRadius(origin) {
+                        return elementOrigin.classList.contains('roundThumb') ? Math.min(origin.width, origin.height) / 2 : 3;
+                    }
+
+                    /**
                      * The copy of the thumbnail that lies in the dialog's window while it grows.
                      */
                     function makePoster() {
@@ -487,6 +494,8 @@ FrameTrail.defineType(
                             poster.style.backgroundSize = 'cover';
                             poster.style.backgroundPosition = 'center top';
                             poster.style.backgroundRepeat = 'no-repeat';
+                            // A round picture (a small view's itemShape) stays round
+                            if (elementOrigin.classList.contains('roundThumb')) { poster.classList.add('roundThumb'); }
                             // Without a picture the thumbnail is its type's icon on a quiet pane
                             if (elementOrigin.classList.contains('noPicture')) {
                                 poster.classList.add('noPicture');
@@ -641,7 +650,7 @@ FrameTrail.defineType(
                             dlg.animate(keyframes([
                                 {
                                     transform: 'translate(' + moveX + 'px, ' + moveY + 'px) scale(' + scale + ')',
-                                    clipPath: 'inset(' + insetY + 'px ' + insetX + 'px ' + insetY + 'px ' + insetX + 'px round ' + (3 / scale) + 'px)'
+                                    clipPath: 'inset(' + insetY + 'px ' + insetX + 'px ' + insetY + 'px ' + insetX + 'px round ' + (cornerRadius(origin) / scale) + 'px)'
                                 },
                                 {
                                     transform: 'translate(0px, 0px) scale(1)',

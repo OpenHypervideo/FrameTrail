@@ -45,6 +45,7 @@
                     "initClosed": false,
                     "openWhenActive": true,
                     "openGap": 5,
+                    "itemShape": "circle",
                     "collectionFilter": {
                         "tags": [],
                         "types": [],

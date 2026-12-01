@@ -110,6 +110,11 @@
                             "type": "boolean",
                             "default": false
                         },
+                        "itemShape": {
+                            "description": "The shape of the items of a small view: rectangles, or circles (for portraits and logos: the picture fills the circle, without the type's icon, and the active item has a ring). In the top and bottom areas, the left and right areas (in a narrow player, where those are one-line rows, the picture of each row) and the ring, whose cells are square then. Not at medium or large (the items have titles beside or below their pictures), and not on a phone (which has no small).",
+                            "enum": ["rectangle", "circle"],
+                            "default": "rectangle"
+                        },
                         "quizRows": { "description": "Not used by this view." },
                         "showQuizScore": { "description": "Not used by this view." },
                         "showQuizLegend": { "description": "Not used by this view." },
@@ -205,6 +210,7 @@
                         "ringGap": { "description": "Not used by this view." },
                         "openWhenActive": { "description": "Not used by this view." },
                         "showTags": { "description": "Not used by this view." },
+                        "itemShape": { "description": "Not used by this view." },
                         "openGap": { "description": "Not used by this view." },
                         "quizRows": { "description": "Not used by this view." },
                         "showQuizScore": { "description": "Not used by this view." },
@@ -309,6 +315,7 @@
                         "ringGap": { "description": "Not used by this view." },
                         "openWhenActive": { "description": "Not used by this view." },
                         "showTags": { "description": "Not used by this view." },
+                        "itemShape": { "description": "Not used by this view." },
                         "openGap": { "description": "Not used by this view." },
                         "quizRows": { "description": "Not used by this view." },
                         "showQuizScore": { "description": "Not used by this view." },
@@ -401,6 +408,7 @@
                         "ringGap": { "description": "Not used by this view." },
                         "openWhenActive": { "description": "Not used by this view." },
                         "showTags": { "description": "Not used by this view." },
+                        "itemShape": { "description": "Not used by this view." },
                         "openGap": { "description": "Not used by this view." },
                         "transcriptSource": { "description": "Not used by this view." },
                         "showTranscriptSearch": { "description": "Not used by this view." },
@@ -493,6 +501,7 @@
                         "ringGap": { "description": "Not used by this view." },
                         "openWhenActive": { "description": "Not used by this view." },
                         "showTags": { "description": "Not used by this view." },
+                        "itemShape": { "description": "Not used by this view." },
                         "openGap": { "description": "Not used by this view." },
                         "quizRows": { "description": "Not used by this view." },
                         "showQuizScore": { "description": "Not used by this view." },
@@ -586,6 +595,7 @@
                         "ringGap": { "description": "Not used by this view." },
                         "openWhenActive": { "description": "Not used by this view." },
                         "showTags": { "description": "Not used by this view." },
+                        "itemShape": { "description": "Not used by this view." },
                         "openGap": { "description": "Not used by this view." }
                     }
                 }

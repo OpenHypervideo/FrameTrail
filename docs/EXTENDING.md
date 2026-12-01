@@ -749,7 +749,7 @@ The theme is a setting of the instance (`config.json` → `theme`); hypervideos 
 
 ### Sizes of the Layout Areas
 
-A layout area (top, bottom, left, right) is as large as the view in its shown tab. FrameTrail gives every type of view a size of its own for small, medium and large, and in the top and bottom areas chapters as steps, large chapter cards, quiz results, timelines and transcripts are as high as their content (see [DATA-MODEL.md](DATA-MODEL.md#hypervideosidhypervideojson), `config.layoutArea`). The area's container says what it shows: `data-size`, `data-view-type` (`TimedContent`, `Chapters`, …) and `data-view-style` (`steps` for chapters as steps, `text` for chapter cards without thumbnails).
+A layout area (top, bottom, left, right) is as large as the view in its shown tab. FrameTrail gives every type of view a size of its own for small, medium and large, and in the top and bottom areas chapters as steps, large chapter cards, quiz results, timelines and transcripts are as high as their content (see [DATA-MODEL.md](DATA-MODEL.md#hypervideosidhypervideojson), `config.layoutArea`). The area's container says what it shows: `data-size`, `data-view-type` (`TimedContent`, `Chapters`, …) and `data-view-style` (`steps` for chapters as steps, `text` for chapter cards without thumbnails, `circle` for a small collection with round items).
 
 The size itself is the custom property `--view-size`: the view's height in the top and bottom areas, its width at the sides, without the 36 px of the tab bar. To change it in `custom.css`, set it for the area, size and type you mean, with a selector at least as specific as FrameTrail's:
 
@@ -787,6 +787,14 @@ A text higher than `--text-card-max` (260px) fades out and opens in the preview 
 In a player 768px wide or less, where the left and right areas are rows above and below the video, a small collection view there is a list too: one line per annotation, with its picture and type icon, then its tag labels and its title, cut with an ellipsis. A text shows its title, or else the beginning of its text.
 
 An annotation without a picture shows its type's icon in the middle of a plain pane; its thumbnail has the class `noPicture`.
+
+A small collection view can show its annotations as circles instead of rectangles ("Shape of the annotations" in its settings, `itemShape: "circle"`): for portraits and logos. The picture fills the circle without the type's icon, and the active annotation has a ring. The area says so with `data-view-style="circle"` and each thumbnail has the class `roundThumb`, so a picture can be placed for its kind of annotation (FrameTrail puts an item's tags on its thumbnail as classes):
+
+```css
+/* Portraits from the top, logos whole */
+.layoutArea[data-view-style="circle"] .resourceThumb.person { background-position: center top; }
+.layoutArea[data-view-style="circle"] .resourceThumb.organisation { background-size: contain; }
+```
 
 With "Show tags above the titles" in a collection view's settings, every item has a line with the labels of its tags above its title (`.resourceTags`). Each label is a `.resourceTag` that also has the tag's id as a class, which is how a tag gets a colour of its own:
 

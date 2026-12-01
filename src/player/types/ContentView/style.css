@@ -550,6 +550,87 @@
     }
 }
 
+/* Round items: a small collection whose itemShape is "circle" (data-view-style="circle" on the area, ContentView.viewStyle()).
+   The item itself is the circle, so its border shows the active state and its outline the open one, as rings around the
+   picture. The picture fills the circle without the type's icon, which would cover a face in a circle this small; an item
+   without a picture shows the icon on a quiet pane, as .noPicture does. In the top and bottom strip a circle is as high as
+   the item was (distributeElements places it by its time, whatever its width); in the side columns it stands in the
+   middle; in a narrow player, where these are one-line rows, the row's picture is round (below); in the ring the cells
+   are square and each item a circle in the middle of its cell (layoutRing). */
+.layoutArea[data-view-style="circle"] .collectionElement {
+    border-radius: 50%;
+}
+
+.layoutArea[data-view-style="circle"] .collectionElement .resourceThumb {
+    border-radius: 50%;
+    overflow: hidden;
+}
+
+.layoutArea[data-view-style="circle"] .collectionElement .resourceThumb[style*="--thumb-bg"]:not(.noPicture) .resourceOverlay {
+    display: none;
+}
+
+.layoutArea[data-view-style="circle"] .collectionElement .resourceThumb:has(> .resourceTextPreview):not([style*="--thumb-bg"]) {
+    --thumb-color: color-mix(in srgb, var(--primary-fg-color) 9%, var(--primary-bg-color));
+    --thumb-icon-color: color-mix(in srgb, var(--primary-fg-color) 60%, transparent);
+    --thumb-icon-shadow: none;
+}
+
+.layoutArea[data-view-style="circle"] .collectionElement .resourceThumb:has(> .resourceTextPreview):not([style*="--thumb-bg"]) .resourceOverlay {
+    background: none;
+}
+
+.layoutArea:is([data-area="areaTop"], [data-area="areaBottom"])[data-view-style="circle"] .collectionElement {
+    width: auto;
+    aspect-ratio: 1;
+}
+
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement {
+    float: none;
+    left: auto;
+    width: auto;
+    aspect-ratio: 1;
+    margin: 0 auto 4px auto;
+}
+
+.layoutArea[data-area="areaCircular"][data-view-style="circle"] .collectionElement.active::after {
+    border-radius: 50%;
+}
+
+@container ft-root (max-width: 768px) {
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="small"][data-view-style="circle"] {
+        --ft-small-row-picture: 34px;
+    }
+
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement {
+        float: left;
+        left: 4px;
+        width: calc(100% - 8px);
+        aspect-ratio: auto;
+        margin: 0 0 4px 0;
+        border-radius: 0;
+    }
+
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb {
+        border-radius: 0;
+    }
+
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb::before,
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement .resourceThumb .resourceOverlay {
+        border-radius: 50%;
+    }
+}
+
+/* The copy of a round thumbnail a preview grows out of (Resource.openPreview) */
+.resourceThumb.resourcePreviewPoster.roundThumb {
+    border-radius: 50%;
+}
+
+.resourceThumb.resourcePreviewPoster.roundThumb[style*="--thumb-bg"]:not(.noPicture) .resourceOverlay,
+.resourceThumb.resourcePreviewPoster.roundThumb[style*="background-image"]:not(.noPicture) .resourceOverlay {
+    display: none;
+}
+
 /* Content View Container */
 
 .layoutArea .contentViewContainer {
@@ -1134,12 +1215,32 @@
     height: 157px;
 }
 
-/* Size selector: single card fills the thumbnail container */
-.contentViewData[data-property="contentSize"] .contentViewOptionThumb .schematicCard {
+.contentViewEditingUI .contentViewData[data-property="itemShape"] > div[data-value] {
+    width: 84px;
+}
+
+.contentViewEditingUI .contentViewData[data-property="itemShape"] > div[data-value] .contentViewOptionThumb {
+    height: 47px;
+}
+
+/* Size and shape selectors: single card fills the thumbnail container (a round one is as high as it) */
+.contentViewData:is([data-property="contentSize"], [data-property="itemShape"]) .contentViewOptionThumb .schematicCard {
     float: none;
     width: 100%;
     height: 100%;
     margin: 0;
+}
+
+.contentViewData:is([data-property="contentSize"], [data-property="itemShape"]) .contentViewOptionThumb .schematicCard.round {
+    width: auto;
+    margin: 0 auto;
+}
+
+/* (a shape card's rectangle has the proportion of a small item, 44 × 32) */
+.contentViewData[data-property="itemShape"] .contentViewOptionThumb .schematicCard:not(.round) {
+    width: auto;
+    aspect-ratio: 44 / 32;
+    margin: 0 auto;
 }
 
 /* Type selector + template sidebar: narrow cards so ~3 fit side by side */
@@ -2457,6 +2558,17 @@
     margin-bottom: 2px;
 }
 
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicCard.round {
+    border-radius: 50%;
+    aspect-ratio: 1;
+    width: auto;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicCard.vertical.round {
+    margin-left: auto;
+    margin-right: auto;
+}
+
 /* The ring (circular area): cells in the outer row and column of a grid, around the video. Half the space between
    them (--schematic-ring-gap) is each cell's margin, the other half the grid's padding, so it is the same between
    the cells, around them and towards the video. The Layout Editor sets it in ViewLayout/style.css. */
@@ -2479,6 +2591,12 @@
     width: auto;
     height: auto;
     margin: var(--schematic-ring-gap);
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicRing .schematicCard.round[data-size] {
+    justify-self: center;
+    width: auto;
+    height: calc(100% - 2 * var(--schematic-ring-gap));
 }
 
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicRing .schematicRingVideo {

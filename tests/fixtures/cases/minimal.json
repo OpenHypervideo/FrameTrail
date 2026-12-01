@@ -289,6 +289,34 @@
             }
         },
         {
+            "name": "hypervideo with small collections of round items: below the video and in the ring",
+            "schema": "hypervideo.schema.json",
+            "data": {
+                "meta": {
+                    "name": "Debate"
+                },
+                "config": {
+                    "layoutArea": {
+                        "areaBottom": [
+                            {
+                                "type": "TimedContent",
+                                "contentSize": "small",
+                                "itemShape": "circle"
+                            }
+                        ],
+                        "areaCircular": [
+                            {
+                                "type": "TimedContent",
+                                "contentSize": "small",
+                                "itemShape": "circle"
+                            }
+                        ]
+                    }
+                },
+                "clips": []
+            }
+        },
+        {
             "name": "hypervideo with areas that are open only while an annotation is active: one with a gap of its own, the ring with the default",
             "schema": "hypervideo.schema.json",
             "data": {

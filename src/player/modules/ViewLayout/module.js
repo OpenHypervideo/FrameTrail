@@ -31,7 +31,8 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
      * @param {String} axis - 'x' for the top/bottom areas, 'y' for left/right, 'ring' for the circular area
      * @param {Boolean} thumbnail - Draw a single representative item instead of a full set
      * @param {Number} maxCards - Optional upper bound on the number of items drawn
-     * @param {String} [variant] - How a Chapters view displays its chapters: 'steps' (dots on a line), anything else the cards
+     * @param {String} [variant] - How a Chapters view displays its chapters: 'steps' (dots on a line), anything else the cards;
+     *                             a small collection's items: 'circle' draws them round (ContentView.itemShape)
      * @return {HTMLElement}
      */
     function generateSchematic(type, size, axis, thumbnail, maxCards, variant) {
@@ -41,6 +42,8 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
 
         // The ring is the point of the circular area, so it is drawn whole even as a thumbnail: the cells of a
         // grid's outer row and column around a video.
+        var roundCards = (type === 'TimedContent' && size === 'small' && variant === 'circle');
+
         if (axis === 'ring' && type === 'TimedContent') {
             var ring = RING_SCHEMATIC[size] || RING_SCHEMATIC.medium;
             schematic.classList.add('schematicRing');
@@ -51,7 +54,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
                 for (var c = 1; c <= ring.cols; c++) {
                     if (r > 1 && r < ring.rows && c > 1 && c < ring.cols) { continue; }
                     var cell = document.createElement('div');
-                    cell.className = 'schematicCard' + ((c === 1 && r === ring.rows - 1) ? ' active' : '');
+                    cell.className = 'schematicCard' + ((c === 1 && r === ring.rows - 1) ? ' active' : '') + (roundCards ? ' round' : '');
                     cell.setAttribute('data-size', size);
                     cell.style.gridArea = r + ' / ' + c;
                     cell.innerHTML = '<div class="schematicThumb"></div>';
@@ -68,7 +71,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
         switch (type) {
 
             case 'TimedContent':
-                var cardClass = (thumbnail || !isHorizontal) ? 'schematicCard vertical' : 'schematicCard';
+                var cardClass = ((thumbnail || !isHorizontal) ? 'schematicCard vertical' : 'schematicCard') + (roundCards ? ' round' : '');
                 var cardCount = thumbnail ? 1 : (isHorizontal
                     ? ((size == 'small') ? 5 : (size == 'medium') ? 4 : 3)
                     : ((size == 'small') ? 5 : (size == 'medium') ? 3 : 1));

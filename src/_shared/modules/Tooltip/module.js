@@ -120,6 +120,13 @@ FrameTrail.defineModule('Tooltip', function(FrameTrail){
         var data = getTooltipData(host);
         if (!data) return;
 
+        // A thumbnail's name is not said twice: where its title is shown (a small view's one-line rows in a narrow
+        // player, ContentView/style.css), the thumbnail needs no tooltip.
+        if (host.getAttribute('data-tooltip-variant') === 'resourceTitle') {
+            var shownTitle = host.querySelector(':scope > .resourceTitle');
+            if (shownTitle && shownTitle.offsetWidth > 0 && shownTitle.offsetHeight > 0) return;
+        }
+
         currentHost = host;
         tooltipElement.textContent = data.text;
         tooltipElement.setAttribute('data-placement', data.placement);
