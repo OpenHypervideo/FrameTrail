@@ -1504,6 +1504,11 @@ input:checked + .slider:before {
     margin-right: 8px;
 }
 
+/* the close button is in the row here: the bar needs no room kept for it */
+.ft-dialog-titlebar.hasCollabPresence {
+    padding-right: 8px;
+}
+
 .ft-dialog-titlebar.hasCollabPresence .ft-dialog-titlebar-close {
     position: static;
     display: flex;

@@ -62,7 +62,8 @@ html body .ft-dialog.inheritsTheme :is(.ft-dialog-titlebar, .ft-dialog-buttonpan
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 8px 8px 12px;
+    /* the close button lies over the bar's right end (absolute, 1.4em of 28px wide): a long title ends before it */
+    padding: 8px 46px 8px 12px;
     background: var(--primary-bg-color);
     /* the theme's own colour: in a dialog that shows content (the resource preview) --primary-fg-color is the body text */
     color: var(--accent-color, var(--primary-fg-color));
