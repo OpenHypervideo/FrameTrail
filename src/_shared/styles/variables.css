@@ -113,6 +113,28 @@ body > .contentViewPreview,
     --video-background-color: var(--secondary-bg-color);
 }
 
+/* ── White: the light player of Open Parliament TV, white panels on an off-white ground, slate text, the video on black ── */
+.frametrail-body[data-frametrail-theme="white"] :is(
+    .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
+    .mainContainer[data-edit-mode] .hypervideoContainer,
+    .loadingScreen,
+    .userLoginOverlay,
+    .signInWall,
+    .titlebar:not(.editActive),
+    .sidePanel:not(.editActive),
+    .layoutEditor
+),
+.themeItem[data-theme="white"] {
+    --primary-bg-color: rgba(249, 250, 251, 1);
+    --secondary-bg-color: rgba(255, 255, 255, .6);
+    --primary-fg-color: rgba(83, 82, 99, 1);
+    /* OPTV's grey, a little darker: also a fill under labels in the ground's colour (the layout areas menu) */
+    --secondary-fg-color: rgba(110, 111, 120, 1);
+    --text-color: rgba(83, 82, 99, 1);
+    --annotation-preview-bg-color: rgba(100, 100, 100, .2);
+    --video-background-color: rgba(0, 0, 0, 1);
+}
+
 .frametrail-body[data-frametrail-theme="dark"] :is(
     .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
     .mainContainer[data-edit-mode] .hypervideoContainer,
@@ -130,6 +152,31 @@ body > .contentViewPreview,
     --text-color: rgba(255, 255, 255, 1);
     /* semi-transparent-bg cannot be derived: 50,50,50 base ≠ primary-bg 0,0,0 */
     --semi-transparent-bg-color: rgba(50, 50, 50, .8);
+}
+
+/* ── Graphite: the dark player of Open Parliament TV, grey panels on a dark grey ground, the video on black ── */
+.frametrail-body[data-frametrail-theme="graphite"] :is(
+    .mainContainer:not([data-edit-mode="settings"], [data-edit-mode="overlays"], [data-edit-mode="annotations"], [data-edit-mode="chapters"], [data-edit-mode="transcripts"], .extensionEditMode),
+    .mainContainer[data-edit-mode] .hypervideoContainer,
+    .loadingScreen,
+    .userLoginOverlay,
+    .signInWall,
+    .titlebar:not(.editActive),
+    .sidePanel:not(.editActive),
+    .layoutEditor
+),
+.themeItem[data-theme="graphite"] {
+    --primary-bg-color: rgba(48, 49, 57, 1);
+    /* over the ground, the panels' 64, 65, 73 */
+    --secondary-bg-color: rgba(75, 76, 84, .6);
+    --primary-fg-color: rgba(239, 239, 239, 1);
+    /* light enough to be a fill under labels in the ground's colour (the layout areas menu) */
+    --secondary-fg-color: rgba(170, 171, 178, 1);
+    --text-color: rgba(255, 255, 255, 1);
+    /* semi-transparent-bg is the panels' colour, not the ground's */
+    --semi-transparent-bg-color: rgba(64, 65, 73, .8);
+    --annotation-preview-bg-color: rgba(100, 100, 100, .2);
+    --video-background-color: rgba(0, 0, 0, 1);
 }
 
 /* ── Midnight: near-black GitHub-dark inspired ── */

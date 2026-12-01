@@ -331,7 +331,7 @@ FrameTrail.defineModule('AdminSettingsDialog', function(FrameTrail){
         // the list of setup.html (the tests check both). A tile is a small picture of the player in the theme:
         // variables.css gives .themeItem[data-theme] the theme's colours, generic.css draws the picture.
         var THEMES = [
-            'classic', 'bright', 'dark', 'midnight', 'slate', 'studio', 'lagoon', 'dusk',
+            'classic', 'bright', 'white', 'dark', 'graphite', 'midnight', 'slate', 'studio', 'lagoon', 'dusk',
             'nordic', 'obsidian', 'jungle', 'carbon', 'aurora', 'terra', 'eclipse', 'parchment',
             'neon', 'starship', 'blueprint', 'amber', 'radar', 'navy', 'blue', 'grey', 'plum', 'crimson', 'ocean', 'forest',
             'emerald', 'coral', 'sunset', 'coffee', 'mocha', 'sand',
