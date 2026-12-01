@@ -359,6 +359,13 @@
     }
 }
 
+/* Annotations, small, as round items (itemShape "circle"): a circle is as wide as the small rectangle (44px), so the
+   strip is as high as the side column is wide, with 4px of air above and below the circles */
+
+:is(.layoutArea.areaTopContainer, .layoutArea.areaBottomContainer)[data-view-type="TimedContent"][data-view-style="circle"][data-size="small"] {
+    --view-size: 52px;
+}
+
 /* Chapters as steps: the row of dots and their texts */
 
 :is(.layoutArea.areaTopContainer, .layoutArea.areaBottomContainer)[data-view-type="Chapters"][data-view-style="steps"][data-size="small"] {

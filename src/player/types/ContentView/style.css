@@ -553,10 +553,11 @@
 /* Round items: a small collection whose itemShape is "circle" (data-view-style="circle" on the area, ContentView.viewStyle()).
    The item itself is the circle, so its border shows the active state and its outline the open one, as rings around the
    picture. The picture fills the circle without the type's icon, which would cover a face in a circle this small; an item
-   without a picture shows the icon on a quiet pane, as .noPicture does. In the top and bottom strip a circle is as high as
-   the item was (distributeElements places it by its time, whatever its width); in the side columns it stands in the
-   middle; in a narrow player, where these are one-line rows, the row's picture is round (below); in the ring the cells
-   are square and each item a circle in the middle of its cell (layoutRing). */
+   without a picture shows the icon on a quiet pane, as .noPicture does. A circle is as wide as the small rectangle
+   (44px): in the top and bottom strip it is as high as the item, and the strip is 52px for it instead of 40px
+   (ViewVideo/style.css, "Sizes by type of view"; distributeElements places it by its time, whatever its width); in the
+   side columns it is as wide as the column; in a narrow player, where these are one-line rows, the row's picture is
+   round (below); in the ring the cells are square and each item a circle in the middle of its cell (layoutRing). */
 .layoutArea[data-view-style="circle"] .collectionElement {
     border-radius: 50%;
 }
@@ -588,7 +589,8 @@
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-view-style="circle"] .collectionElement {
     float: none;
     left: auto;
-    width: auto;
+    width: calc(100% - 8px);
+    height: auto;
     aspect-ratio: 1;
     margin: 0 auto 4px auto;
 }
@@ -606,6 +608,7 @@
         float: left;
         left: 4px;
         width: calc(100% - 8px);
+        height: 34px;
         aspect-ratio: auto;
         margin: 0 0 4px 0;
         border-radius: 0;
@@ -1236,9 +1239,18 @@
     margin: 0 auto;
 }
 
-/* (a shape card's rectangle has the proportion of a small item, 44 × 32) */
-.contentViewData[data-property="itemShape"] .contentViewOptionThumb .schematicCard:not(.round) {
+/* (a shape card's circle is as high as the card, and its rectangle has the proportion of a small item, 44 × 32, as
+   wide as that circle, in the middle of the height: in the player a circle is as wide as the rectangle. The cards are
+   drawn .vertical, whose small height these rules outweigh by naming it.) */
+.contentViewData[data-property="itemShape"] .contentViewOptionThumb .schematicCard.vertical[data-size] {
+    height: 100%;
+}
+
+.contentViewData[data-property="itemShape"] .contentViewOptionThumb .schematicCard.vertical[data-size]:not(.round) {
+    position: relative;
+    top: calc(100% * 6 / 44);
     width: auto;
+    height: calc(100% * 32 / 44);
     aspect-ratio: 44 / 32;
     margin: 0 auto;
 }
@@ -2567,6 +2579,12 @@
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicCard.vertical.round {
     margin-left: auto;
     margin-right: auto;
+}
+
+/* (in the Layout Editor's column a round card is as wide as the rectangles, as in the player) */
+.layoutEditor .contentViewPreview .schematicCard.vertical.round {
+    width: calc(100% - 4px);
+    height: auto;
 }
 
 /* The ring (circular area): cells in the outer row and column of a grid, around the video. Half the space between

@@ -952,6 +952,11 @@ body > .contentViewTemplate .contentViewTemplateLabel {
     height: max(34px, 19cqh);
 }
 
+.layoutDiagramArea[data-area="top"][data-view-type="TimedContent"][data-view-style="circle"][data-size="small"],
+.layoutDiagramArea[data-area="bottom"][data-view-type="TimedContent"][data-view-style="circle"][data-size="small"] {
+    height: max(31px, 11cqh);
+}
+
 .layoutDiagramArea[data-area="left"][data-view-type="QuizResults"][data-size="medium"],
 .layoutDiagramArea[data-area="right"][data-view-type="QuizResults"][data-size="medium"] {
     width: 19cqw;
