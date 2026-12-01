@@ -34,7 +34,10 @@
     align-self: auto;
     position: relative;
     width: 100%;
-    overflow: hidden;
+    /* clip, not hidden: it slides by margin-top and is never scrolled. Hidden would make it a scroll container, and
+       the control menu backdrop reaching past it gives it room to scroll: whatever in the details scrolls itself into
+       view (Firefox's PDF viewer in a PDF item does at load) would then move the whole player out of view. */
+    overflow: clip;
     margin-top: 0px;
     background: var(--primary-bg-color);
 }
@@ -758,7 +761,8 @@
    closes the menu. The backdrop has to lie in the player container's stacking context, between the progress bar (101)
    and the control bar, which is raised above it; the player container itself is raised above the details (2). Its
    insets reach the main container's edges (cq units of ft-main) from wherever the player sits in it, and the slide
-   area, the video view and the main container clip it there. */
+   area, the video view and the main container clip it there. The slide area, the first of them, clips with
+   overflow: clip, so the backdrop gives nothing room to scroll (see .viewVideo .slideArea). */
 .playerContainer .controlMenuBackdrop {
     position: absolute;
     inset: -100cqh -100cqw;
