@@ -947,27 +947,6 @@ body > .resourceThumb .resourceTitle {
     margin: 0;
 }
 
-/* The address with the license of the text after it (Wikipedia: "<address> (CC-BY-SA)"); the address gives way */
-.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSource {
-    display: flex;
-    align-items: baseline;
-    gap: 0.4em;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.resourceDetail .resourceContent .resourceCard.sparse .sparseCardSource .sparseCardLink {
-    min-width: 0;
-    overflow: hidden;
-}
-
-.resourceDetail .resourceContent .resourceCard.sparse .sparseCardLicense {
-    flex: none;
-    font-size: 0.9em;
-    line-height: 1.4;
-    color: color-mix(in srgb, var(--primary-fg-color) 65%, transparent);
-}
-
 /* ===================================================== */
 
 .editPropertiesContainer .ui-tabs textarea,

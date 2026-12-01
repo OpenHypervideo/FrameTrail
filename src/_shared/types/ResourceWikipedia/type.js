@@ -95,33 +95,6 @@ FrameTrail.defineType(
                     }
                     var description = data.attributes.description || '';
 
-                    // An article with little to show (no picture, a short extract): the sparse card, one block in
-                    // the middle of its place
-                    var languageName = FrameTrail.module('Localization').languageName(lang),
-                        sparseCard = this.renderSparseCard({
-                            image:    thumbSrc,
-                            icon:     'icon-wikipedia-w',
-                            site:     'Wikipedia' + (languageName ? ' · ' + languageName : ''),
-                            title:    data.name,
-                            subtitle: (typeof description === 'string') ? description : '',
-                            html:     extractHtml,
-                            url:      articleUrl,
-                            license:  'CC-BY-SA',
-                            dir:      (dir === 'rtl') ? 'rtl' : 'ltr',
-                            lang:     lang
-                        });
-                    if (sparseCard) {
-                        var sparseDetail = document.createElement('div');
-                        sparseDetail.className = 'resourceDetail resourceWikipediaCard';
-                        sparseDetail.dataset.type = data.type;
-                        var sparseContent = document.createElement('div');
-                        sparseContent.className = 'resourceContent';
-                        sparseContent.appendChild(sparseCard);
-                        sparseDetail.appendChild(sparseContent);
-                        sparseDetail.appendChild(this.buildResourceOptions({ openInNewTabUrl: articleUrl }));
-                        return sparseDetail;
-                    }
-
                     var card = document.createElement('div');
                     card.className = 'resourceCard';
 

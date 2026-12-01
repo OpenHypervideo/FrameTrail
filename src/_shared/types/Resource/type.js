@@ -2162,8 +2162,8 @@ FrameTrail.defineType(
                 },
 
                 /**
-                 * I build the sparse form of a card (URL preview, Wikipedia article, webpage that cannot be
-                 * embedded): for a card with little to show, no picture and less than 300 characters of text.
+                 * I build the sparse form of a card (URL preview, webpage that cannot be embedded): for a card
+                 * with little to show, no picture and less than 300 characters of text.
                  * It is one block in the middle of its place (Resource/style.css, "A card with little to
                  * show"): the site, the title, the text and the address the card stands for. A card with more
                  * to show keeps its usual form: I then answer null and the type renders that. Everything in
@@ -2181,7 +2181,6 @@ FrameTrail.defineType(
                  *   text      plain text, or
                  *   html      HTML made safe by the caller
                  *   url       the address the card stands for, shown below the text
-                 *   license   optional name of the text's license, shown after the address
                  *   dir, lang of title, subtitle and text
                  * @return {HTMLElement|null} .resourceCard.sparse, or null
                  */
@@ -2255,7 +2254,7 @@ FrameTrail.defineType(
                     if (content) { body.appendChild(content); }
 
                     // The address: host, then path, query and fragment, cut with an ellipsis; the whole of it
-                    // as the link's title. A license (Wikipedia's text) follows it: "<address> (CC-BY-SA)".
+                    // as the link's title.
                     if (address) {
                         var anchor = make('a', 'sparseCardLink');
                         anchor.href = address.href;
@@ -2265,14 +2264,7 @@ FrameTrail.defineType(
                         anchor.appendChild(make('span', 'sparseCardHost', address.host));
                         if (address.path) { anchor.appendChild(make('span', 'sparseCardPath', address.path)); }
                         anchor.appendChild(make('span', 'sparseCardLinkIcon icon-link-ext'));
-                        if (opts.license) {
-                            var source = make('div', 'sparseCardSource');
-                            source.appendChild(anchor);
-                            source.appendChild(make('span', 'sparseCardLicense', '(' + opts.license + ')'));
-                            body.appendChild(source);
-                        } else {
-                            body.appendChild(anchor);
-                        }
+                        body.appendChild(anchor);
                     }
 
                     card.appendChild(body);
