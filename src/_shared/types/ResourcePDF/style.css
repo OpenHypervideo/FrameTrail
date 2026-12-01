@@ -14,12 +14,15 @@
     transform-origin: 0 0;
 }
 
-.resourceThumb[data-type="pdf"] {
-    background-color: #fff;
-    background-image: linear-gradient(to bottom,#f8f8f8 0,#f8f8f8 6%,rgba(50, 50, 50, 0.34) 6%,rgba(50, 50, 50, 0.32) 13%,#f8f8f8 13%,#f8f8f8 18%,rgba(100,100,100,.45) 18%,rgba(100,100,100,.45) 22%,#f8f8f8 22%,#f8f8f8 26%,rgba(140,140,140,.3) 26%,rgba(140,140,140,.3) 27%,transparent 27%,transparent 100%),repeating-linear-gradient(to bottom,#f5f5f5 0,#f5f5f5 7px,rgba(70,70,70,.2) 7px,rgba(70,70,70,.2) 9px);
-    background-size: 78% 88%,81% 96%;
-    background-position: center 6%,center 6%;
-    background-repeat: no-repeat,no-repeat;
+/* The drawn page of a PDF without a picture of its own (a heading, a line, ruled lines on white), as a location has
+   its drawn map. In custom properties, for the places that draw the picture themselves (a medium view of the left and
+   right areas, ContentView/style.css); not on a PDF with a picture, whose picture would get the page's sizes. */
+.resourceThumb[data-type="pdf"]:not([style*="--thumb-bg"]) {
+    --thumb-placeholder: linear-gradient(to bottom,#f8f8f8 0,#f8f8f8 6%,rgba(50, 50, 50, 0.34) 6%,rgba(50, 50, 50, 0.32) 13%,#f8f8f8 13%,#f8f8f8 18%,rgba(100,100,100,.45) 18%,rgba(100,100,100,.45) 22%,#f8f8f8 22%,#f8f8f8 26%,rgba(140,140,140,.3) 26%,rgba(140,140,140,.3) 27%,transparent 27%,transparent 100%),repeating-linear-gradient(to bottom,#f5f5f5 0,#f5f5f5 7px,rgba(70,70,70,.2) 7px,rgba(70,70,70,.2) 9px);
+    --thumb-size: 78% 88%, 81% 96%;
+    --thumb-position: center 6%, center 6%;
+    --thumb-color: #fff;
+    background-image: var(--thumb-placeholder);
 }
 
 .resourceThumb[data-type="pdf"] .resourceTitle {

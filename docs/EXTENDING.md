@@ -801,7 +801,7 @@ A text higher than `--text-card-max` (260px) fades out and opens in the preview 
 
 In a player 768px wide or less, where the left and right areas are rows above and below the video, a small collection view there is a list too: one line per annotation, with its picture and type icon, then its tag labels and its title, cut with an ellipsis. A text shows its title, or else the beginning of its text.
 
-An annotation without a picture shows its type's icon in the middle of a plain pane; its thumbnail has the class `noPicture`.
+An annotation without a picture shows its type's icon in the middle of a plain pane (a location on a drawn map, a PDF on a drawn page); its thumbnail has the class `noPicture`.
 
 A small collection view can show its annotations as circles instead of rectangles ("Shape of the annotations" in its settings, `itemShape: "circle"`): for portraits and logos. A circle is as wide as the rectangle would be (44px), so a top or bottom strip of circles is 52px high instead of 40px. The picture fills the circle without the type's icon, and the active annotation has a ring. The area says so with `data-view-style="circle"` and each thumbnail has the class `roundThumb`, so a picture can be placed for its kind of annotation (FrameTrail puts an item's tags on its thumbnail as classes):
 

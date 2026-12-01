@@ -290,14 +290,14 @@
     --thumb-icon-shadow: none;
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:not([data-type="location"]) {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:not([data-type="location"], [data-type="pdf"]) {
     --thumb-placeholder: none;
     --thumb-color: color-mix(in srgb, var(--primary-fg-color) 9%, var(--primary-bg-color));
     background-image: none;
 }
 
-/* (a location has its drawn map, whose colours are fixed: the pin on it is too) */
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture[data-type="location"] {
+/* (a location has its drawn map and a PDF its drawn page, whose colours are fixed: the icon on them is too) */
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:is([data-type="location"], [data-type="pdf"]) {
     --thumb-icon-color: rgba(60, 64, 72, .92);
 }
 
