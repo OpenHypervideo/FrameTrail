@@ -545,7 +545,7 @@ window.FrameTrail_L10n['de'] = {
     "MessageKeyframeMarker": "Keyframe – Klicken für Übergang oder zum Löschen, Ziehen zum Verschieben",
     "MessageLayoutEditorCircular": "Annotationen im Ring um das Video, im Uhrzeigersinn nach der Zeit. Eine Sammlung, klein oder mittel.",
     "MessageLayoutEditorCompanion": "Ansichten, die ein mit dem Player gekoppeltes Smartphone zeigt. Ohne Ansichten zeigt das Smartphone nichts.",
-    "MessageLayoutEditorDropContentViews": "Füge Inhalte per Drag & Drop zu den Inhaltsbereichen unten hinzu und verschiebe sie zwischen ihnen",
+    "MessageLayoutEditorDropContentViews": "Füge Inhalte per Drag & Drop zu den Inhaltsbereichen unten hinzu",
     "MessageLocationNoResults": "Keine Orte gefunden.",
     "MessageLocationSearchFailed": "Die Ortssuche ist gerade nicht verfügbar.",
     "MessageNewResourceName": "Gib einen Namen an",

@@ -545,7 +545,7 @@ window.FrameTrail_L10n['en'] = {
     "MessageKeyframeMarker": "Keyframe – click for easing or to delete, drag to move",
     "MessageLayoutEditorCircular": "Annotations in a ring around the video, clockwise in time. One collection, small or medium.",
     "MessageLayoutEditorCompanion": "Views shown on a phone paired with the player. Without any, the phone shows nothing.",
-    "MessageLayoutEditorDropContentViews": "Drag content views into the layout areas below, and between them to move them",
+    "MessageLayoutEditorDropContentViews": "Drag content views into the layout areas below",
     "MessageLocationNoResults": "No places found.",
     "MessageLocationSearchFailed": "The place search is not available right now.",
     "MessageNewResourceName": "Enter a title for the new resource",

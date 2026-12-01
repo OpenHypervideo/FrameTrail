@@ -545,7 +545,7 @@ window.FrameTrail_L10n['fr'] = {
     "MessageKeyframeMarker": "Image clé – cliquer pour la transition ou pour supprimer, glisser pour déplacer",
     "MessageLayoutEditorCircular": "Annotations en anneau autour de la vidéo, dans le sens horaire selon le temps. Une collection, petite ou moyenne.",
     "MessageLayoutEditorCompanion": "Vues affichées sur un téléphone couplé au lecteur. Sans vue, le téléphone n'affiche rien.",
-    "MessageLayoutEditorDropContentViews": "Glisser-déposer des vues de contenu dans les zones de mise en page ci-dessous, et entre elles pour les déplacer",
+    "MessageLayoutEditorDropContentViews": "Glisser-déposer des vues de contenu dans les zones de mise en page ci-dessous",
     "MessageLocationNoResults": "Aucun lieu trouvé.",
     "MessageLocationSearchFailed": "La recherche de lieux n'est pas disponible pour le moment.",
     "MessageNewResourceName": "Saisir un titre pour la nouvelle ressource",
