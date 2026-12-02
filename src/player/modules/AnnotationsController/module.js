@@ -1010,6 +1010,19 @@
 
                         break;
 
+                    // A row per type of annotation (a Timelines view's "One per type"): named as the type filter names
+                    // it, in the theme's accent colour (its annotations can be by several users)
+                    case 'type':
+
+                        collectedAnnotationsPerAspect[currentAspectID] = {
+                            'userID': annotationCollection[anno].data.creatorId,
+                            'label': FrameTrail.module('Localization').typeName(currentAspectID),
+                            'color' : 'var(--accent-color)',
+                            'annotations': []
+                        };
+
+                        break;
+
                     default: 
                         
                         collectedAnnotationsPerAspect[currentAspectID] = {
@@ -1140,7 +1153,7 @@
 
             //console.log(aspectLabel);
 
-            var iconClass = (filterAspect == 'creatorId') ? 'icon-user' : 'icon-tag';
+            var iconClass = (filterAspect == 'creatorId') ? 'icon-user' : (filterAspect == 'type') ? 'icon-category' : 'icon-tag';
             
             var movieTitle = FrameTrail.module('HypervideoModel').hypervideoName.replace(/<\/?[^>]+(>|$)/g, "");
             var exportFileName = movieTitle +'_' + aspectLabel;

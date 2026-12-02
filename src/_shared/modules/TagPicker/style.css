@@ -1,4 +1,4 @@
-/* Tag picker: chips, then the field that adds to them */
+/* Tag picker (and the list picker of a filter's types and users): chips, then the field that adds to them */
 
 .tagPicker {
     display: flex;
@@ -6,13 +6,13 @@
     align-items: center;
 }
 
-.tagPicker .tagItem {
+.tagPicker .tagPickerChip {
     margin: 2px 6px 2px 0;
 }
 
-/* A tag the item names but nobody defines (any more) */
-.tagPicker .tagItem.unknown,
-.tagPicker .tagItem.unknown:hover {
+/* A tag the item names but nobody defines (any more); a user or type this instance does not have */
+.tagPicker .tagPickerChip.unknown,
+.tagPicker .tagPickerChip.unknown:hover {
     font-style: italic;
     color: inherit;
     background: transparent;
@@ -26,6 +26,38 @@
     min-width: 100px;
     margin: 2px 0;
     border: none;
+}
+
+/* Framed (options.framed: a filter, beside other fields): chips and field in one frame, drawn as a text field is
+   (generic.css), with the frame's focus colour while the field has the focus. Elsewhere the picker has no frame. */
+.tagPicker.framed {
+    box-sizing: border-box;
+    min-height: 32px;
+    margin: 4px 0;
+    padding: 0 4px;
+    border: var(--input-border-width) solid var(--semi-transparent-bg-color);
+    border-radius: var(--input-border-radius);
+    background: var(--primary-fg-color);
+    color: var(--primary-bg-color);
+    cursor: text;
+}
+
+.tagPicker.framed:focus-within {
+    border-color: var(--primary-bg-color);
+}
+
+.tagPicker.framed .tagPickerChip {
+    cursor: default;
+}
+
+.tagPicker.framed .tagPickerInput {
+    flex-basis: 80px;
+    min-width: 60px;
+    height: 28px;
+    margin: 1px 0;
+    padding: 4px 1px;
+    background: transparent;
+    outline: none;
 }
 
 /* The list, a popover in the top layer */

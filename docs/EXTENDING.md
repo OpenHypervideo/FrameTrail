@@ -811,7 +811,7 @@ A small collection view can show its annotations as circles instead of rectangle
 .layoutArea[data-view-style="circle"] .resourceThumb.organisation { background-size: contain; }
 ```
 
-With "Show tags above the titles" in a collection view's settings, every item has a line with the labels of its tags above its title (`.resourceTags`). Each label is a `.resourceTag` that also has the tag's id as a class, which is how a tag gets a colour of its own:
+With "Show tags above the titles" in a collection view's settings (Advanced Options), every item has a line with the labels of its tags above its title (`.resourceTags`). Each label is a `.resourceTag` that also has the tag's id as a class, which is how a tag gets a colour of its own:
 
 ```css
 .layoutArea .collectionElement .resourceTags .resourceTag.source { color: #e0a53a; }
@@ -980,7 +980,7 @@ hypervideo.toggleLayoutArea('bottom');
 
 Each returns whether the area changed. Nothing happens for an area without views, for one that already is as asked, and while editing (the areas are hidden there, so "Test Code" shows nothing: use Preview). A view's "Start collapsed" only says how its area starts, so an overlay can open such an area when it starts and close it again when it ends. The editors' "Insert action …" menu has these calls ready for every area.
 
-Annotations have no code. For them a collection view has a setting that needs none: "Open the area only while an annotation is active" (Layout Editor, the view's settings; `openWhenActive` in the [data](DATA-MODEL.md#hypervideosidhypervideojson)). Its area opens when one of the view's annotations starts and closes when the last one has ended. In an area with several views, only the view in the tab that is shown opens and closes it; FrameTrail never changes the tab, the viewer picks it. What these calls, or the viewer, open or close in such an area stays until its annotations next want something else: an area closed by hand opens again with the next group of annotations, one opened by hand closes when a group has been shown and has ended.
+Annotations have no code. For them a collection view has a setting that needs none: "Open the area only while an annotation is active" (Layout Editor, the view's settings → Advanced Options; `openWhenActive` in the [data](DATA-MODEL.md#hypervideosidhypervideojson)). Its area opens when one of the view's annotations starts and closes when the last one has ended. In an area with several views, only the view in the tab that is shown opens and closes it; FrameTrail never changes the tab, the viewer picks it. What these calls, or the viewer, open or close in such an area stays until its annotations next want something else: an area closed by hand opens again with the next group of annotations, one opened by hand closes when a group has been shown and has ended.
 
 ## Undo/Redo Support
 

@@ -416,12 +416,12 @@
                             }
                         },
                         "filterAspect": {
-                            "description": "Annotation property the timelines are grouped by.",
+                            "description": "What the view has a row for: `creatorId`, one per user (the timelines of the others: the signed-in user's own annotations have no row), or `type`, one per type of annotation. Any other property of the annotations gives a row per value it has; annotations without it have none.",
                             "type": "string",
                             "default": "creatorId"
                         },
                         "zoomControls": {
-                            "description": "Show zoom controls.",
+                            "description": "Buttons above the rows that zoom into the time (Fit, 2x, 4x, 8x).",
                             "type": "boolean",
                             "default": false
                         },

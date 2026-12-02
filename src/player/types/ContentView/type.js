@@ -422,11 +422,13 @@ FrameTrail.defineType(
                 // Consecutive annotations referencing the same resource collapse into
                 // one group, rendered as a single collection element. The collection
                 // is start-sorted, so a single pass suffices; any different annotation
-                // in between starts a new group.
-                _computeContentGroups: function() {
-                    var groups = [];
-                    for (var i = 0; i < this.contentCollection.length; i++) {
-                        var item = this.contentCollection[i],
+                // in between starts a new group. Of my collection, or of the one given
+                // (the preview in my settings).
+                _computeContentGroups: function(collection) {
+                    var groups = [],
+                        items  = collection || this.contentCollection;
+                    for (var i = 0; i < items.length; i++) {
+                        var item = items[i],
                             lastGroup = groups[groups.length - 1];
                         if (lastGroup && this._isSameResource(lastGroup.items[lastGroup.items.length - 1], item)) {
                             lastGroup.items.push(item);
@@ -1035,13 +1037,7 @@ FrameTrail.defineType(
 
                     if (this.isCircularArea()) { return; }
 
-                    var title = '';
-                    if (this.contentViewData.contentSize == 'small') {
-                        var titleElement = thumbElement.querySelector('.resourceTitle');
-                        title = (titleElement && titleElement.textContent)
-                             || (contentItem.resourceItem.resourceData && contentItem.resourceItem.resourceData.name)
-                             || '';
-                    }
+                    var title = (this.contentViewData.contentSize == 'small') ? this._thumbName(thumbElement, contentItem) : '';
 
                     if (title) {
                         thumbElement.setAttribute('data-tooltip-top', title);
@@ -1051,6 +1047,22 @@ FrameTrail.defineType(
                         thumbElement.removeAttribute('data-tooltip-variant');
                     }
 
+                },
+
+
+                /**
+                 * The name of an item as its thumbnail shows it: its title, else the name of its resource.
+                 *
+                 * @method _thumbName
+                 * @param {HTMLElement} thumbElement
+                 * @param {Object} contentItem
+                 * @return {String}
+                 */
+                _thumbName: function(thumbElement, contentItem) {
+                    var titleElement = thumbElement.querySelector('.resourceTitle');
+                    return (titleElement && titleElement.textContent)
+                        || (contentItem.resourceItem.resourceData && contentItem.resourceItem.resourceData.name)
+                        || '';
                 },
 
 
@@ -4288,7 +4300,9 @@ FrameTrail.defineType(
                         // The ring around the video holds one collection of thumbnails: small or medium.
                         circular = self.isCircularArea(),
                         // "Hide when phone paired" where the Layout Editor shows the phone (pairing set up, or views for it), never on the phone itself; where it is not offered, the view keeps what it had (see getDataFromEditingUI).
-                        pairedOffered = self.whichArea != 'companion' && FrameTrail.module('ViewLayout').showsCompanionArea();
+                        pairedOffered = self.whichArea != 'companion' && FrameTrail.module('ViewLayout').showsCompanionArea(),
+                        // What a Timelines view's rows are by: a field of the annotations (see AnnotationsController.renderAnnotationTimelines)
+                        timelineRows = String(contentViewData.filterAspect || 'creatorId');
                     editingUI.className = 'contentViewEditingUI';
                     editingUI.innerHTML = '    <div class="layoutRow">'
                                     +'        <div class="generic '+ (pairedOffered ? 'column-3' : 'column-4') +'">'
@@ -4363,29 +4377,28 @@ FrameTrail.defineType(
                                     +'            </div>'
                                     +'            <div class="column-3">'
                                     +'                <label>'+ self.labels['SettingsFilterByTypes'] +'</label>'
-                                    +'                <div class="existingTypes"></div>'
-                                    +'                <div class="button small contextSelectButton newTypeButton">'
-                                    +'                    <span class="icon-plus">'+ self.labels['GenericAdd'] +'</span>'
-                                    +'                    <div class="contextSelectList"></div>'
-                                    +'                </div>'
+                                    +'                <div class="collectionFilterTypes"></div>'
                                     +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-types" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.types) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.types) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'            </div>'
                                     +'            <div class="column-3">'
                                     +'                <label>'+ self.labels['SettingsFilterByUsers'] +'</label>'
-                                    +'                <div class="existingUsers"></div>'
-                                    +'                <div class="button small contextSelectButton newUserButton">'
-                                    +'                    <span class="icon-plus">'+ self.labels['GenericAdd'] +'</span>'
-                                    +'                    <div class="contextSelectList"></div>'
-                                    +'                </div>'
+                                    +'                <div class="collectionFilterUsers"></div>'
                                     +'                <input type="hidden" class="contentViewData" data-property="collectionFilter-users" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.users) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.users) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'            </div>'
                                     +'            <div class="column-3">'
                                     +'                <label>'+ self.labels['SettingsFilterByTitle'] +'</label>'
-                                    +'                <input type="text" class="contentViewData" data-property="collectionFilter-text" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.text) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.text) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
+                                    +'                <input type="text" class="contentViewData" data-property="collectionFilter-text" data-value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.text) +'" value="'+ Markup.escapeAttribute(contentViewData.collectionFilter.text) +'" placeholder="'+ self.labels['SettingsFilterSearchTitles'] +'">'
                                     +'            </div>'
                                     +'        </div>'
                                     +'        <div class="message active">'+ self.labels['SettingsItemsInCollection'] +': <span class="collectionCounter"></span></div>'
+                                    // What the filters let through, as a small view of the top or bottom area shows it (renderCollectionPreview)
+                                    +'        <div class="collectionPreview"><div class="collectionPreviewContents"></div></div>'
                                     +'        <hr>'
+                                    +'    </div>'
+                                    // Open from the start while one of its settings is on, so a setting that is on is never out of sight
+                                    +'    <details class="typeSpecific advanced '+ (contentViewData.type == 'TimedContent' ? 'active' : '') +'" data-type="TimedContent"'
+                                    + ((contentViewData.showTags === true || contentViewData.openWhenActive === true || String(contentViewData.onClickContentItem || '').trim()) ? ' open' : '') +'>'
+                                    +'        <summary>'+ self.labels['GenericAdvancedOptions'] +'</summary>'
                                     // The labels of the items' tags above their titles: missing in the stored view while it is off (see getDataFromEditingUI)
                                     +'        <div class="layoutRow">'
                                     +'            <div class="column-12">'
@@ -4412,9 +4425,6 @@ FrameTrail.defineType(
                                     +'        </div>'
                                     +'        <div class="message active">'+ self.labels['MessageHintOpenWhenActive'] +'</div>'
                                     +'        <hr>')
-                                    +'    </div>'
-                                    +'    <details class="typeSpecific advanced codeEditorSmall '+ (contentViewData.type == 'TimedContent' ? 'active' : '') +'" data-type="TimedContent">'
-                                    +'        <summary>'+ self.labels['GenericAdvancedOptions'] +'</summary>'
                                     +'        <div>'
                                     +'            <label>onClickContentItem:</label>'
                                     +'            <div class="message active">'+ self.labels['MessageHintContentViewClickItem'] +'</div>'
@@ -4438,6 +4448,23 @@ FrameTrail.defineType(
                                     +'        </div>'
                                     +'    </div>'
                                     +'    <div class="typeSpecific '+ (contentViewData.type == 'Timelines' ? 'active' : '') +'" data-type="Timelines">'
+                                    // A row per user, or per type of annotation; a value from elsewhere (another field of the annotations: rows by its values) is kept as a choice of its own. Written only for a Timelines view (see getDataFromEditingUI).
+                                    +'        <div class="layoutRow">'
+                                    +'            <div class="column-4">'
+                                    +'                <label for="'+ idPrefix +'-filterAspect">'+ self.labels['SettingsTimelineRows'] +':</label>'
+                                    +'                <div class="custom-select"><select id="'+ idPrefix +'-filterAspect" class="contentViewData" data-property="filterAspect">'
+                                    +'                    <option value="creatorId" '+ (timelineRows == 'creatorId' ? 'selected' : '') +'>'+ self.labels['SettingsTimelineRowsUsers'] +'</option>'
+                                    +'                    <option value="type" '+ (timelineRows == 'type' ? 'selected' : '') +'>'+ self.labels['SettingsTimelineRowsTypes'] +'</option>'
+                                    + ((timelineRows != 'creatorId' && timelineRows != 'type') ? '<option value="'+ Markup.escapeAttribute(timelineRows) +'" selected>'+ Markup.escapeText(timelineRows) +'</option>' : '')
+                                    +'                </select></div>'
+                                    +'            </div>'
+                                    +'            <div class="column-4">'
+                                    +'                <div class="checkboxRow">'
+                                    +'                    <label class="switch" style="display: inline-block;"><input type="checkbox" id="'+ idPrefix +'-zoomControls" class="contentViewData" data-property="zoomControls" autocomplete="off" '+ (contentViewData.zoomControls === true ? 'checked' : '') +'><span class="slider round"></span></label>'
+                                    +'                    <label for="'+ idPrefix +'-zoomControls">'+ self.labels['SettingsTimelineZoomControls'] +'</label>'
+                                    +'                </div>'
+                                    +'            </div>'
+                                    +'        </div>'
                                     +'    </div>'
                                     +'    <div class="typeSpecific '+ (contentViewData.type == 'Chapters' ? 'active' : '') +'" data-type="Chapters">'
                                     +'        <div class="message active chaptersHintMessage"></div>'
@@ -4651,8 +4678,8 @@ FrameTrail.defineType(
 
                                     if (parent.getAttribute('data-property') == 'type') {
                                         editingUI.querySelectorAll('.typeSpecific').forEach(function(el) { el.classList.remove('active'); });
-                                        var typeSpecific = editingUI.querySelector('.typeSpecific[data-type="'+ parent.getAttribute('data-value') +'"]');
-                                        if (typeSpecific) { typeSpecific.classList.add('active'); }
+                                        // (a collection has two: its filters and its Advanced Options)
+                                        editingUI.querySelectorAll('.typeSpecific[data-type="'+ parent.getAttribute('data-value') +'"]').forEach(function(el) { el.classList.add('active'); });
                                         refreshSizeThumbs(parent.getAttribute('data-value'));
                                     }
 
@@ -4708,143 +4735,135 @@ FrameTrail.defineType(
                         });
                     })();
 
-                    // Content Collection Filters
+                    // The preview of what the filters let through: one row of small items, as a small view of the top or
+                    // bottom area shows them, whatever my size and shape; one per element of the view (consecutive annotations
+                    // of one resource are one). Its items are made once per annotation while the dialog is open, so typing in
+                    // the title filter renders no thumbnail again. They only show: no click, no active state.
+                    var previewRow   = editingUI.querySelector('.collectionPreview'),
+                        previewItems = new Map();
 
-                    var tagFilters = self.contentViewData.collectionFilter.tags;
-                    var typeFilters = self.contentViewData.collectionFilter.types;
-                    var userFilters = self.contentViewData.collectionFilter.users;
-
-                    function createFilterSection(config) {
-                        // config: { filters, attrName, itemClass, containerSel, buttonSel, getLabel, getAllItems }
-
-                        function updateExisting() {
-                            updateCollectionFilterValues();
-                            var containerEl = editingUI.querySelector(config.containerSel);
-                            containerEl.innerHTML = '';
-                            config.filters.forEach(function(id) {
-                                var item = document.createElement('div');
-                                item.className = config.itemClass;
-                                item.setAttribute('data-' + config.attrName, id);
-                                item.textContent = config.getLabel(id);
-                                var deleteButton = document.createElement('div');
-                                deleteButton.className = 'deleteItem';
-                                deleteButton.innerHTML = '<span class="icon-cancel"></span>';
-                                deleteButton.addEventListener('click', function() {
-                                    config.filters.splice(config.filters.indexOf(this.parentElement.getAttribute('data-' + config.attrName)), 1);
-                                    updateExisting();
-                                });
-                                item.appendChild(deleteButton);
-                                containerEl.appendChild(item);
-                            });
-                        }
-
-                        function updateSelectList() {
-                            var listEl = editingUI.querySelector(config.buttonSel + ' .contextSelectList');
-                            listEl.innerHTML = '';
-                            config.getAllItems().forEach(function(entry) {
-                                if (config.filters.indexOf(entry.id) !== -1) { return; }
-                                var item = document.createElement('div');
-                                item.className = config.itemClass;
-                                item.setAttribute('data-' + config.attrName, entry.id);
-                                item.textContent = entry.label;
-                                item.addEventListener('click', function() {
-                                    config.filters.push(this.getAttribute('data-' + config.attrName));
-                                    updateExisting();
-                                });
-                                listEl.appendChild(item);
-                            });
-                        }
-
-                        editingUI.querySelector(config.buttonSel).addEventListener('click', function() {
-                            var _this = this;
-                            editingUI.querySelectorAll('.contextSelectButton').forEach(function(btn) {
-                                if (btn !== _this) { btn.classList.remove('active'); }
-                            });
-                            updateSelectList();
-                            _this.classList.toggle('active');
+                    function renderCollectionPreview(collection) {
+                        var contents = previewRow.querySelector('.collectionPreviewContents'),
+                            groups   = self._computeContentGroups(collection);
+                        contents.textContent = '';
+                        groups.forEach(function(group) {
+                            var item = previewItems.get(group.representative);
+                            if (!item) {
+                                var thumb = self._markThumb(group.representative.resourceItem.renderThumb()),
+                                    name  = self._thumbName(thumb, group.representative);
+                                if (name) {
+                                    thumb.setAttribute('data-tooltip-top', name);
+                                    thumb.setAttribute('data-tooltip-variant', 'resourceTitle');
+                                }
+                                item = document.createElement('div');
+                                item.className = 'collectionElement';
+                                item.appendChild(thumb);
+                                previewItems.set(group.representative, item);
+                            }
+                            contents.appendChild(item);
                         });
-
-                        updateExisting();
-
-                        // So a caller that changes the underlying definitions —
-                        // the Manage Tags dialog — can redraw this section.
-                        return { refresh: updateExisting };
+                        previewRow.hidden = (groups.length === 0);
                     }
 
-                    // Tag Filter UI: the shared picker, which can also make a new tag.
-                    if (FrameTrail.module('TagPicker')) {
-                        var tagFilterPicker = FrameTrail.module('TagPicker').create({
-                            selected: tagFilters,
+                    // A wheel turned over the row scrolls it sideways, as long as it can go that way; else the dialog scrolls
+                    previewRow.addEventListener('wheel', function(evt) {
+                        if (Math.abs(evt.deltaY) <= Math.abs(evt.deltaX)) { return; }
+                        var delta = evt.deltaY * (evt.deltaMode === 1 ? 16 : (evt.deltaMode === 2 ? previewRow.clientWidth : 1)),
+                            max   = previewRow.scrollWidth - previewRow.clientWidth;
+                        if ((delta < 0 && previewRow.scrollLeft <= 0) || (delta > 0 && previewRow.scrollLeft >= max - 1)) { return; }
+                        previewRow.scrollLeft += delta;
+                        evt.preventDefault();
+                    }, { passive: false });
+
+                    // Content Collection Filters: tags, types and users, each a picker of the same kind (chips and a search
+                    // field, in a frame as the title field has). The dialog works on copies; the hidden fields carry them to
+                    // getDataFromEditingUI, so a cancelled dialog changes nothing (and Apply's undo step has the old ones).
+
+                    var tagFilters  = (self.contentViewData.collectionFilter.tags  || []).slice(),
+                        typeFilters = (self.contentViewData.collectionFilter.types || []).slice(),
+                        userFilters = (self.contentViewData.collectionFilter.users || []).slice();
+
+                    function filterHandlers(filters) {
+                        return {
                             onAdd: function(id) {
-                                if (tagFilters.indexOf(id) === -1) { tagFilters.push(id); }
+                                if (filters.map(String).indexOf(String(id)) === -1) { filters.push(id); }
                                 updateCollectionFilterValues();
                             },
                             onRemove: function(id) {
-                                var at = tagFilters.indexOf(id);
-                                if (at !== -1) { tagFilters.splice(at, 1); }
+                                var at = filters.map(String).indexOf(String(id));
+                                if (at !== -1) { filters.splice(at, 1); }
                                 updateCollectionFilterValues();
                             }
-                        });
-                        editingUI.querySelector('.collectionFilterTags').appendChild(tagFilterPicker.element);
+                        };
                     }
 
-                    // Type Filter UI
-                    createFilterSection({
-                        filters:    typeFilters,
-                        attrName:   'type',
-                        itemClass:  'typeItem',
-                        containerSel: '.existingTypes',
-                        buttonSel:  '.newTypeButton',
-                        getLabel: function(id) {
-                            return id.charAt(0).toUpperCase() + id.substring(1);
-                        },
-                        getAllItems: function() {
-                            var result = [];
-                            for (var typeDef in FrameTrail.types) {
-                                if (typeDef.indexOf('Resource') !== -1 && typeDef !== 'Resource' && typeDef !== 'ResourceText') {
-                                    result.push({ id: typeDef.split('Resource')[1].toLowerCase(), label: '' });
-                                }
-                            }
-                            result.forEach(function(e) { e.label = e.id.charAt(0).toUpperCase() + e.id.substring(1); });
-                            return result;
-                        }
-                    });
+                    if (FrameTrail.module('TagPicker')) {
 
-                    // User Filter UI
-                    createFilterSection({
-                        filters:    userFilters,
-                        attrName:   'user',
-                        itemClass:  'userItem',
-                        containerSel: '.existingUsers',
-                        buttonSel:  '.newUserButton',
-                        getLabel: function(id) {
-                            // A view from elsewhere can name users this instance does not have
-                            var user = (FrameTrail.module('Database').users || {})[id];
-                            return (user && user.name) || String(id);
-                        },
-                        getAllItems: function() {
-                            var allUsers = FrameTrail.module('Database').users,
-                                result = [];
-                            for (var user in allUsers) { result.push({ id: user, label: allUsers[user].name }); }
-                            return result;
-                        }
-                    });
+                        var TagPicker = FrameTrail.module('TagPicker');
+
+                        // Tags: the shared tag picker, which can also make a new tag
+                        editingUI.querySelector('.collectionFilterTags').appendChild(TagPicker.create(Object.assign({
+                            selected:    tagFilters,
+                            placeholder: self.labels['SettingsFilterSearchTags'],
+                            framed:      true
+                        }, filterHandlers(tagFilters))).element);
+
+                        // Types: every type of resource there is (the annotations' types), by name
+                        editingUI.querySelector('.collectionFilterTypes').appendChild(TagPicker.createList(Object.assign({
+                            selected:    typeFilters,
+                            placeholder: self.labels['SettingsFilterSearchTypes'],
+                            framed:      true,
+                            chipClass:   'typeItem',
+                            items: function() {
+                                var Localization = FrameTrail.module('Localization'),
+                                    result       = [];
+                                for (var typeDef in FrameTrail.types) {
+                                    if (typeDef.indexOf('Resource') === 0 && typeDef !== 'Resource') {
+                                        var id = typeDef.slice(8).toLowerCase();
+                                        result.push({ id: id, label: Localization.typeName(id) });
+                                    }
+                                }
+                                return result.sort(function(a, b) { return a.label.localeCompare(b.label); });
+                            },
+                            label: function(id) { return FrameTrail.module('Localization').typeName(id); }
+                        }, filterHandlers(typeFilters))).element);
+
+                        // Users: this instance's (a view from elsewhere can name users it does not have: their id, marked)
+                        editingUI.querySelector('.collectionFilterUsers').appendChild(TagPicker.createList(Object.assign({
+                            selected:    userFilters,
+                            placeholder: self.labels['SettingsFilterSearchUsers'],
+                            framed:      true,
+                            chipClass:   'userItem',
+                            items: function() {
+                                var users  = FrameTrail.module('Database').users || {},
+                                    result = [];
+                                for (var id in users) { result.push({ id: id, label: (users[id] && users[id].name) || id }); }
+                                return result.sort(function(a, b) { return String(a.label).localeCompare(String(b.label)); });
+                            }
+                        }, filterHandlers(userFilters))).element);
+
+                    }
+
+                    updateCollectionFilterValues();
 
                     // Update Collection Filter Values from UI Elements
 
-                    editingUI.querySelector('.contentViewData[data-property="collectionFilter-text"]').addEventListener('keyup', function() {
+                    // (input, not keyup: pasting, cutting and autofill change it too)
+                    editingUI.querySelector('.contentViewData[data-property="collectionFilter-text"]').addEventListener('input', function() {
                         updateCollectionFilterValues();
                     });
 
                     function updateCollectionFilterValues() {
-                        var numberOfAnnotations = FrameTrail.module('TagModel').getContentCollection(
+                        var collection = FrameTrail.module('TagModel').getContentCollection(
                                 tagFilters,
                                 false,
                                 true,
                                 userFilters,
                                 editingUI.querySelector('.contentViewData[data-property="collectionFilter-text"]').value,
                                 typeFilters
-                            ).length;
+                            ),
+                            numberOfAnnotations = collection.length;
+                        renderCollectionPreview(collection);
                         var counterEl = editingUI.querySelector('.collectionCounter');
                         counterEl.textContent = numberOfAnnotations;
                         var counterMsg = counterEl.closest('.message');
@@ -4975,11 +4994,12 @@ FrameTrail.defineType(
                     // The Quiz Results panel always has its fields; only a Quiz Results view takes them, and of
                     // those only what differs from the default (a stored view names a setting once it was changed;
                     // one that was written before stays written). Other views keep what they had, untouched.
-                    // The same goes for the Chapters panel's fields and a Chapters view, and for a collection's "show tags" and the shape of its items.
+                    // The same goes for the Chapters panel's fields and a Chapters view, for a collection's "show tags" and the shape of its items, and for the rows and zoom buttons of a Timelines view.
                     var typeDefaults = {
                             QuizResults:  { quizRows: 'chapters', showQuizScore: true, showQuizLegend: true, showQuizRestart: false, rememberQuizResults: false },
                             Chapters:     { chapterStyle: 'cards', showChapterTime: true },
-                            TimedContent: { showTags: false, itemShape: 'rectangle' }
+                            TimedContent: { showTags: false, itemShape: 'rectangle' },
+                            Timelines:    { filterAspect: 'creatorId', zoomControls: false }
                         },
                         oldData      = this.contentViewData;
 
@@ -5022,6 +5042,17 @@ FrameTrail.defineType(
                     } else if ( newDataObject.hideWhenPaired !== true && !hadHide ) {
                         delete newDataObject.hideWhenPaired;
                     }
+
+                    // What the dialog has no field for (a description, what a later version or an extension stores) stays as it was
+                    var edited = {};
+                    editingUIContainer.querySelectorAll('.contentViewData').forEach(function(el) {
+                        edited[el.getAttribute('data-property').split('-')[0]] = true;
+                    });
+                    Object.keys(oldData).forEach(function(key) {
+                        if (!edited[key] && !Object.prototype.hasOwnProperty.call(newDataObject, key)) {
+                            newDataObject[key] = oldData[key];
+                        }
+                    });
 
                     // A size the type does not have in my area (see offersSize)
                     this.normalizeSize(newDataObject);

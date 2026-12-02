@@ -9,6 +9,9 @@
  * bottom of the list. A tag that is no longer defined shows as its id,
  * marked, so it can be seen and removed.
  *
+ * The same picker chooses from a fixed list (createList: the types or users
+ * of a content view's filter), without creating or managing anything.
+ *
  * I change nothing myself: onAdd and onRemove do, and I draw the list I was
  * given again afterwards.
  *
@@ -25,18 +28,122 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
         counter = 0;
 
 
+    // Text as it is compared while searching: without case and accents
+    function fold(text) {
+        return String(text == null ? '' : text).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+    }
+
+
     /**
      * @method create
      * @param {Object} options
      * @param {Array|Function} options.selected  the tag ids shown as chips, or a function returning them; read on every redraw
      * @param {Function} options.onAdd     (id) when a tag is chosen or created
      * @param {Function} options.onRemove  (id) when a chip's × is clicked
+     * @param {String}   [options.placeholder] the field's text while it is empty, where "Add tag …" does not fit (a filter)
+     * @param {Boolean}  [options.framed]  chips and field in one frame, drawn as a text field (beside other fields: a filter)
      * @return {Object} { element, refresh }
      */
     function create(options) {
 
-        var TagModel = FrameTrail.module('TagModel'),
-            uid      = 'tagPicker' + (++counter),
+        var TagModel = FrameTrail.module('TagModel');
+
+        return picker(options, {
+            chipClass: 'tagItem',
+            dataKey: 'tag',
+            placeholder: labels['TagPickerPlaceholder'],
+            removeLabel: labels['TagRemove'],
+            chip: function(id) {
+                var tag = TagModel.getTag(id);
+                return { id: tag.id, label: tag.label, known: tag.known, title: tag.known ? (tag.description || tag.label) : labels['TagUnknown'] };
+            },
+            choices: function(query, have) {
+                return TagModel.listTags().filter(function(tag) {
+                    return have.indexOf(tag.id) === -1 && TagModel.matches(tag, query);
+                }).map(function(tag) {
+                    return { id: tag.id, label: tag.label, title: tag.description };
+                });
+            },
+            exact: function(query) { return !!TagModel.findByLabel(query); },
+            canCreate: function() { return TagModel.canCreate(); },
+            create: function(label) { return TagModel.addTag(label); },
+            createLabel: labels['TagPickerCreate'],
+            createFailed: labels['TagErrorCreateFailed'],
+            noMatch: labels['TagPickerNoMatch'],
+            alreadyAdded: labels['TagPickerAlreadyAdded'],
+            empty: function() {
+                if (TagModel.listTags().length) return '';
+                return TagModel.canCreate() ? labels['TagPickerNoTagsCreate'] : labels['TagNoTagsDefined'];
+            },
+            manage: function() {
+                var ManageTagsDialog = FrameTrail.module('ManageTagsDialog');
+                return (ManageTagsDialog && TagModel.canManage()) ? { label: labels['TagPickerManage'], open: function() { ManageTagsDialog.open(); } } : null;
+            },
+            // Labels change when the definitions do, here or in another picker.
+            subscribe: function(fn) { return TagModel.subscribe(fn); }
+        });
+
+    }
+
+
+    /**
+     * The same picker for a fixed list of choices, such as the types or the users a content view's filter names:
+     * typing filters the list, nothing is created or managed. A chip whose id is not in the list (a user this
+     * instance does not have) shows the label options.label gives it, marked.
+     *
+     * @method createList
+     * @param {Object} options  as create(), and:
+     * @param {Function} options.items     () → [{ id, label, title? }], read whenever the list is drawn
+     * @param {Function} [options.label]   (id) → the label of a chip whose id the items do not have
+     * @param {String}   [options.chipClass] the class of the chips (typeItem, userItem); tagItem without
+     * @return {Object} { element, refresh }
+     */
+    function createList(options) {
+
+        function find(id) {
+            var items = options.items() || [];
+            for (var i = 0; i < items.length; i++) {
+                if (String(items[i].id) === String(id)) return items[i];
+            }
+            return null;
+        }
+
+        return picker(options, {
+            chipClass: options.chipClass || 'tagItem',
+            placeholder: '',
+            removeLabel: labels['GenericRemove'],
+            chip: function(id) {
+                var item = find(id);
+                return item
+                    ? { id: id, label: item.label, known: true, title: item.title || '' }
+                    : { id: id, label: options.label ? options.label(id) : String(id), known: false, title: '' };
+            },
+            choices: function(query, have) {
+                var q    = fold(query).trim(),
+                    ids  = have.map(String);
+                return (options.items() || []).filter(function(item) {
+                    return ids.indexOf(String(item.id)) === -1
+                        && (!q || [item.label, item.title, item.id].some(function(text) { return fold(text).indexOf(q) !== -1; }));
+                });
+            },
+            exact: function(query) {
+                var q = fold(query).trim();
+                return (options.items() || []).some(function(item) { return fold(item.label).trim() === q; });
+            },
+            canCreate: function() { return false; },
+            noMatch: labels['GenericNoMatch'],
+            alreadyAdded: labels['GenericNoMatch'],
+            empty: function() { return ''; },
+            manage: function() { return null; },
+            subscribe: null
+        });
+
+    }
+
+
+    function picker(options, source) {
+
+        var uid      = 'tagPicker' + (++counter),
             element  = document.createElement('div'),
             input    = document.createElement('input'),
             list     = document.createElement('div'),
@@ -44,18 +151,19 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
             focused  = -1,
             busy     = false,
             problem  = '',
-            seenConnected = false;
+            seenConnected = false,
+            placeholder = options.placeholder || source.placeholder;
 
-        element.className = 'tagPicker';
+        element.className = 'tagPicker' + (options.framed ? ' framed' : '');
 
         input.type = 'text';
         input.className = 'tagPickerInput';
-        input.placeholder = labels['TagPickerPlaceholder'];
+        input.placeholder = placeholder;
         input.setAttribute('role', 'combobox');
         input.setAttribute('aria-autocomplete', 'list');
         input.setAttribute('aria-expanded', 'false');
         input.setAttribute('aria-controls', uid + '-list');
-        input.setAttribute('aria-label', labels['TagPickerPlaceholder']);
+        if (placeholder) input.setAttribute('aria-label', placeholder);
         input.autocomplete = 'off';
 
         list.id = uid + '-list';
@@ -65,6 +173,16 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
         element.appendChild(input);
         element.appendChild(list);
+
+        // A framed picker is one field: a press on its frame, between its chips, goes to the field
+        if (options.framed) {
+            element.addEventListener('mousedown', function(evt) {
+                if (evt.target === element) {
+                    evt.preventDefault();
+                    input.focus();
+                }
+            });
+        }
 
 
         function selected() {
@@ -78,25 +196,25 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
         function renderChips() {
 
-            element.querySelectorAll(':scope > .tagItem').forEach(function(chip) { chip.remove(); });
+            element.querySelectorAll(':scope > .tagPickerChip').forEach(function(chip) { chip.remove(); });
 
             selected().forEach(function(id) {
 
-                var tag    = TagModel.getTag(id),
+                var entry  = source.chip(id),
                     chip   = document.createElement('div'),
                     remove = document.createElement('div');
 
-                chip.className = 'tagItem' + (tag.known ? '' : ' unknown');
-                chip.dataset.tag = tag.id;
-                chip.textContent = tag.label;
-                chip.title = tag.known ? (tag.description || tag.label) : labels['TagUnknown'];
+                chip.className = source.chipClass + ' tagPickerChip' + (entry.known ? '' : ' unknown');
+                chip.dataset[source.dataKey || 'id'] = entry.id;
+                chip.textContent = entry.label;
+                if (entry.title) chip.title = entry.title;
 
                 remove.className = 'deleteItem';
                 remove.setAttribute('role', 'button');
-                remove.setAttribute('aria-label', labels['TagRemove'] + ': ' + tag.label);
+                remove.setAttribute('aria-label', source.removeLabel + ': ' + entry.label);
                 remove.innerHTML = '<span class="icon-cancel"></span>';
                 remove.addEventListener('click', function() {
-                    options.onRemove(tag.id);
+                    options.onRemove(entry.id);
                     refresh();
                 });
 
@@ -132,41 +250,38 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
         function renderList() {
 
             var query   = input.value.trim(),
-                have    = selected(),
-                exact   = query ? TagModel.findByLabel(query) : null,
-                matches = TagModel.listTags().filter(function(tag) {
-                    return have.indexOf(tag.id) === -1 && TagModel.matches(tag, query);
-                });
+                exact   = query ? source.exact(query) : false,
+                matches = source.choices(query, selected());
 
             list.innerHTML = '';
             choices = [];
 
-            matches.forEach(function(tag) {
-                var row = option('tagPickerOption', tag.label, function() { choose(tag.id); });
-                if (tag.description) row.title = tag.description;
+            matches.forEach(function(item) {
+                var row = option('tagPickerOption', item.label, function() { choose(item.id); });
+                if (item.title) row.title = item.title;
             });
 
-            if (query && !exact && TagModel.canCreate()) {
-                option('tagPickerOption tagPickerCreate', labels['TagPickerCreate'].replace('{label}', query), function() { createTag(query); });
+            if (query && !exact && source.canCreate()) {
+                option('tagPickerOption tagPickerCreate', source.createLabel.replace('{label}', query), function() { createItem(query); });
             }
 
             if (problem) {
                 hint(problem);
             } else if (!choices.length) {
                 if (exact) {
-                    hint(labels['TagPickerAlreadyAdded']);
+                    hint(source.alreadyAdded);
                 } else if (query) {
-                    hint(labels['TagPickerNoMatch']);
-                } else if (!TagModel.listTags().length) {
-                    hint(TagModel.canCreate() ? labels['TagPickerNoTagsCreate'] : labels['TagNoTagsDefined']);
+                    hint(source.noMatch);
+                } else if (source.empty()) {
+                    hint(source.empty());
                 }
             }
 
-            var ManageTagsDialog = FrameTrail.module('ManageTagsDialog');
-            if (ManageTagsDialog && TagModel.canManage()) {
-                option('tagPickerOption tagPickerManage', labels['TagPickerManage'], function() {
+            var manage = source.manage();
+            if (manage) {
+                option('tagPickerOption tagPickerManage', manage.label, function() {
                     close();
-                    ManageTagsDialog.open();
+                    manage.open();
                 });
             }
 
@@ -190,7 +305,8 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
             if (!isOpen()) return;
 
-            var rect   = input.getBoundingClientRect(),
+            // Below the frame of a framed picker, else below the field
+            var rect   = (options.framed ? element : input).getBoundingClientRect(),
                 height = list.offsetHeight,
                 top    = rect.bottom + 2;
 
@@ -206,7 +322,7 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
         function open() {
             if (!element.isConnected || busy) return;
             renderList();
-            // Nothing to offer (every tag added, and no way to make or manage more).
+            // Nothing to offer (everything added, and no way to make or manage more).
             if (!list.children.length) { close(); return; }
             if (!isOpen()) {
                 list.showPopover();
@@ -229,16 +345,16 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
         function choose(id) {
             input.value = '';
             problem = '';
-            if (selected().indexOf(id) === -1) options.onAdd(id);
+            if (selected().map(String).indexOf(String(id)) === -1) options.onAdd(id);
             refresh();
             if (document.activeElement === input) open();
         }
 
-        function createTag(label) {
+        function createItem(label) {
             busy = true;
             input.disabled = true;
             close();
-            TagModel.addTag(label).then(function(id) {
+            source.create(label).then(function(id) {
                 busy = false;
                 input.disabled = false;
                 input.focus();
@@ -248,7 +364,7 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
                 input.disabled = false;
                 input.focus();
                 console.warn('FrameTrail: the tag could not be created:', error && error.message);
-                problem = labels['TagErrorCreateFailed'];
+                problem = source.createFailed;
                 open();
             });
         }
@@ -308,15 +424,16 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
         });
 
-        // Labels change when the definitions do, here or in another picker.
-        var unsubscribe = TagModel.subscribe(function() {
-            if (!element.isConnected) {
-                if (seenConnected) { close(); unsubscribe(); }
-                return;
-            }
-            seenConnected = true;
-            refresh();
-        });
+        if (source.subscribe) {
+            var unsubscribe = source.subscribe(function() {
+                if (!element.isConnected) {
+                    if (seenConnected) { close(); unsubscribe(); }
+                    return;
+                }
+                seenConnected = true;
+                refresh();
+            });
+        }
 
         renderChips();
 
@@ -326,7 +443,8 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
 
     return {
-        create: create
+        create:     create,
+        createList: createList
     };
 
 });

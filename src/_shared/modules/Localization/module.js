@@ -43,6 +43,7 @@ FrameTrail.defineModule('Localization', function(FrameTrail){
      */
     function setLanguage(lang) {
         locale = lang;
+        typeLabelKeys = null;
     }
 
     /**
@@ -59,6 +60,8 @@ FrameTrail.defineModule('Localization', function(FrameTrail){
     function addLabels(tables) {
 
         if (typeof tables !== 'object' || tables === null) return;
+
+        typeLabelKeys = null;
 
         for (var lang in tables) {
             if (typeof tables[lang] !== 'object' || tables[lang] === null) continue;
@@ -133,6 +136,38 @@ FrameTrail.defineModule('Localization', function(FrameTrail){
 
     }
 
+    var typeLabelKeys = null;
+
+    /**
+     * I name a type of resource or annotation ('wikipedia', 'urlpreview') in the interface language: its
+     * ResourceType… label where there is one ('URL Preview', 'PDF'), else the type with a capital ('Wikipedia').
+     *
+     * @method typeName
+     * @param {String} type
+     * @return {String}
+     */
+    function typeName(type) {
+
+        type = String(type || '');
+
+        if (!type) { return ''; }
+
+        // The label keys by their lower case (the keys' case is not the types': ResourceTypeUrlPreview), made once
+        if (!typeLabelKeys) {
+            typeLabelKeys = {};
+            [window.FrameTrail_L10n['en'], window.FrameTrail_L10n[locale]].forEach(function(table) {
+                for (var key in (table || {})) {
+                    if (key.indexOf('ResourceType') === 0) { typeLabelKeys[key.slice(12).toLowerCase()] = key; }
+                }
+            });
+        }
+
+        var key = typeLabelKeys[type.toLowerCase()];
+
+        return (key && lookup(key)) || (type.charAt(0).toUpperCase() + type.slice(1));
+
+    }
+
     var labelsProxy = new Proxy({}, {
         get: function(target, prop) {
             return lookup(prop);
@@ -148,6 +183,7 @@ FrameTrail.defineModule('Localization', function(FrameTrail){
         setLanguage:  setLanguage,
         addLabels:    addLabels,
         languageName: languageName,
+        typeName:     typeName,
 
         /**
          * The ISO 639-1 language codes, for language pickers.

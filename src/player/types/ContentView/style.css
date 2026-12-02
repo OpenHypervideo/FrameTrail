@@ -61,7 +61,7 @@
 /* The type's icon in a view's thumbnail is placed by the glyph's own width: the icon font's 1em box with
    side margins lets a wide glyph (the W of Wikipedia) hang out to the right, off centre in a small
    thumbnail and over the edge of a larger one. Bottom right, as everywhere … */
-.layoutArea .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
+:is(.layoutArea, .collectionPreview) .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
     right: 10px;
     bottom: 7px;
     width: auto;
@@ -71,16 +71,16 @@
     justify-content: flex-end;
 }
 
-.layoutArea .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class^="icon-"]::before,
-.layoutArea .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class*=" icon-"]::before {
+:is(.layoutArea, .collectionPreview) .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class^="icon-"]::before,
+:is(.layoutArea, .collectionPreview) .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class*=" icon-"]::before {
     display: block;
     width: auto;
     margin: 0;
     line-height: 1;
 }
 
-/* … and in the middle of a small thumbnail */
-.layoutArea[data-size="small"] .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
+/* … and in the middle of a small thumbnail (also in the preview of a collection's settings, whose items are small) */
+:is(.layoutArea[data-size="small"], .collectionPreview) .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
     top: 0;
     right: 0;
     bottom: 0;
@@ -284,28 +284,29 @@
    the type's icon in the middle of a quiet pane, at the size it has in the corner of a picture. It used to stand
    in the corner of an empty pane, under a vignette (a Wikipedia article and a webpage had a crossed out box). The
    pane is the content's text colour at a few percent over its ground and the icon that colour dimmed, so both
-   read in a light and in a dark theme. The same for the copy of the thumbnail a preview grows out of. */
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture {
+   read in a light and in a dark theme. The same for the copy of the thumbnail a preview grows out of, and for the
+   preview of a collection in its settings. */
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture {
     --thumb-icon-color: color-mix(in srgb, var(--primary-fg-color) 60%, transparent);
     --thumb-icon-shadow: none;
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:not([data-type="location"], [data-type="pdf"]) {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:not([data-type="location"], [data-type="pdf"]) {
     --thumb-placeholder: none;
     --thumb-color: color-mix(in srgb, var(--primary-fg-color) 9%, var(--primary-bg-color));
     background-image: none;
 }
 
 /* (a location has its drawn map and a PDF its drawn page, whose colours are fixed: the icon on them is too) */
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:is([data-type="location"], [data-type="pdf"]) {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:is([data-type="location"], [data-type="pdf"]) {
     --thumb-icon-color: rgba(60, 64, 72, .92);
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay {
     background: none;
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon {
     top: 0;
     right: 0;
     bottom: 0;
@@ -317,7 +318,7 @@
     justify-content: center;
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon :is([class^="icon-"], [class*=" icon-"])::before {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon :is([class^="icon-"], [class*=" icon-"])::before {
     display: block;
     width: auto;
     margin: 0;
@@ -1321,10 +1322,6 @@
     display: block;
 }
 
-.contentViewEditingUI .typeSpecific.codeEditorSmall {
-    height: 80px;
-}
-
 .contentViewEditingUI .typeSpecific.codeEditorLarge {
     height: 278px;
 }
@@ -1401,6 +1398,41 @@
 
 .collectionCounter {
     font-weight: bold;
+}
+
+/* What a collection's filters let through, below its counter (ContentView.renderContentViewPreviewEditingUI): one row of
+   small items on the ground of a view, as a small view of the top or bottom area shows them (44 × 32, 4px of air),
+   whatever the view's size and shape, and scrolling sideways. The thumbnails' own rules name .collectionPreview where
+   they are those of a small view (the icon in the middle, the pane without a picture). The name is a tooltip. */
+.contentViewEditingUI .collectionPreview {
+    margin-top: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-radius: 3px;
+    background: linear-gradient(var(--secondary-bg-color), var(--secondary-bg-color)), var(--primary-bg-color);
+    color: var(--primary-fg-color);
+}
+
+.contentViewEditingUI .collectionPreviewContents {
+    display: flex;
+    gap: 4px;
+    width: max-content;
+    padding: 4px;
+}
+
+.contentViewEditingUI .collectionPreview .collectionElement {
+    flex: none;
+    width: 44px;
+    height: 32px;
+    margin: 0;
+}
+
+.contentViewEditingUI .collectionPreview .collectionElement .resourceThumb {
+    cursor: default;
+}
+
+.contentViewEditingUI .collectionPreview .collectionElement :is(.resourceTitle, .resourcePreviewButton, .resourceTextPreview) {
+    display: none;
 }
 
 .contentViewEditingUI .iconInputRow {
