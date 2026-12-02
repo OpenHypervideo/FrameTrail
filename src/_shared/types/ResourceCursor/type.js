@@ -52,6 +52,7 @@ FrameTrail.defineType(
             prototype: {
 
                 resourceData:   {},
+                overlayOnly:    true,
                 iconClass:      'icon-mouse-pointer',
 
 

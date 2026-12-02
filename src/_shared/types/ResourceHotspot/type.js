@@ -36,6 +36,7 @@ FrameTrail.defineType(
                  */
                 resourceData:   {},
                 pauseByDefault: true,
+                overlayOnly:    true,
                 iconClass:      'icon-link',
 
 

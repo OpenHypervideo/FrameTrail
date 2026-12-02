@@ -1911,6 +1911,14 @@ FrameTrail.defineType(
                 pauseByDefault: false,
 
                 /**
+                 * I say whether items of this type exist only as overlays (Hotspot, Cursor, Counter, Chart): no
+                 * annotation is made of them, so a content view's type filter does not offer them.
+                 * @attribute overlayOnly
+                 * @type Boolean
+                 */
+                overlayOnly: false,
+
+                /**
                  * I return a display label for timeline elements.
                  * Subtypes can override for custom behavior.
                  * @method getDisplayLabel

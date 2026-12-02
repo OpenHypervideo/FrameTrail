@@ -4808,7 +4808,7 @@ FrameTrail.defineType(
                             framed:      true
                         }, filterHandlers(tagFilters))).element);
 
-                        // Types: every type of resource there is (the annotations' types), by name
+                        // Types: every type an annotation can have (not those that exist only as overlays), by name
                         editingUI.querySelector('.collectionFilterTypes').appendChild(TagPicker.createList(Object.assign({
                             selected:    typeFilters,
                             placeholder: self.labels['SettingsFilterSearchTypes'],
@@ -4818,7 +4818,7 @@ FrameTrail.defineType(
                                 var Localization = FrameTrail.module('Localization'),
                                     result       = [];
                                 for (var typeDef in FrameTrail.types) {
-                                    if (typeDef.indexOf('Resource') === 0 && typeDef !== 'Resource') {
+                                    if (typeDef.indexOf('Resource') === 0 && typeDef !== 'Resource' && !FrameTrail.types[typeDef].prototype.overlayOnly) {
                                         var id = typeDef.slice(8).toLowerCase();
                                         result.push({ id: id, label: Localization.typeName(id) });
                                     }
