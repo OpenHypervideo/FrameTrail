@@ -34,6 +34,65 @@ FrameTrail.defineType(
             return data.icon ? '<span class="'+ Markup.classTokens(data.icon) +'">'+ name +'</span>' : name;
         }
 
+        // A bar of tabs too long for its area scrolls along it, its scrollbar hidden (ViewLayout/style.css). The
+        // active tab is kept in view: when it is picked, and when the bar is laid out or changes its size (a
+        // ResizeObserver: nothing is measured in the layout code that runs in every frame of an area's transition).
+        // A vertical wheel scrolls the bar too. The bars of the turned left and right areas scroll along their own
+        // axis, so offsetLeft and scrollLeft are the same there.
+        function revealActiveTab(bar) {
+            var tab = bar ? bar.querySelector(':scope > .contentViewTab.active') : null;
+            if (!tab || bar.scrollWidth <= bar.clientWidth) { return; }
+            var start = tab.offsetLeft,
+                end   = start + tab.offsetWidth;
+            if (start < bar.scrollLeft) {
+                bar.scrollLeft = start;
+            } else if (end > bar.scrollLeft + bar.clientWidth) {
+                bar.scrollLeft = end - bar.clientWidth;
+            }
+        }
+
+        // How far the bar's own x axis points up the screen: -1 for the turned bars of the left and right areas
+        // (rotate(-90deg)), 0 for a bar lying across (the top and bottom areas', and every bar of a narrow player)
+        function tabBarUp(bar) {
+            var transform = window.getComputedStyle(bar).transform;
+            return (transform && transform !== 'none') ? new DOMMatrix(transform).b : 0;
+        }
+
+        // A turned bar is as long as its area is high (the stylesheet makes it as long as the player, var(--ft-height),
+        // which is longer than an area between others: the area cuts the rest off, so tabs could scroll out of sight
+        // for good); a bar lying across keeps the stylesheet's width
+        function fitTabBar(bar) {
+            var area = bar.parentElement;
+            if (!area) { return; }
+            if (Math.abs(tabBarUp(bar)) > 0.5) {
+                var length = area.clientHeight + 'px';
+                if (bar.style.width !== length) { bar.style.width = length; }
+            } else if (bar.style.width) {
+                bar.style.removeProperty('width');
+            }
+        }
+
+        function watchTabBar(bar) {
+            if (!bar || bar._ftTabBar) { return; }
+            bar._ftTabBar = true;
+            if (window.ResizeObserver) {
+                var observer = new ResizeObserver(function() {
+                    fitTabBar(bar);
+                    revealActiveTab(bar);
+                });
+                observer.observe(bar);
+                if (bar.parentElement) { observer.observe(bar.parentElement); }
+            }
+            bar.addEventListener('wheel', function(evt) {
+                if (bar.scrollWidth <= bar.clientWidth || Math.abs(evt.deltaY) <= Math.abs(evt.deltaX)) { return; }
+                // Along the bar as it lies on the screen: a turned bar scrolls as every list does, its tabs moving up
+                // when the wheel turns down; a bar lying across scrolls on, as the collection preview does
+                var up = tabBarUp(bar);
+                bar.scrollLeft += (Math.abs(up) > 0.5) ? evt.deltaY / up : evt.deltaY;
+                evt.preventDefault();
+            }, { passive: false });
+        }
+
         /**
          * I delegate to the single schematic generator owned by the ViewLayout
          * module, so the Layout Editor palette and these previews can never
@@ -2589,6 +2648,8 @@ FrameTrail.defineType(
                         if (el !== self.contentViewTab) { el.classList.remove('active'); }
                     });
                     self.contentViewTab.classList.add('active');
+                    watchTabBar(self.contentViewTab.parentElement);
+                    revealActiveTab(self.contentViewTab.parentElement);
 
                     Array.from(self.contentViewContainer.parentElement.querySelectorAll('.contentViewContainer')).forEach(function(el) {
                         if (el !== self.contentViewContainer) { el.classList.remove('active'); }
@@ -2638,6 +2699,8 @@ FrameTrail.defineType(
                         if (el !== self.contentViewPreviewTab) { el.classList.remove('active'); }
                     });
                     self.contentViewPreviewTab.classList.add('active');
+                    watchTabBar(self.contentViewPreviewTab.parentElement);
+                    revealActiveTab(self.contentViewPreviewTab.parentElement);
 
                     Array.from(self.contentViewPreviewElement.parentElement.querySelectorAll('.contentViewPreview')).forEach(function(el) {
                         if (el !== self.contentViewPreviewElement) { el.classList.remove('active'); }

@@ -48,6 +48,14 @@ A collection view (TimedContent) can say that its layout area is open only while
 - **Settings:** written only once the option is on or was stored before, the gap only once it differs from the default (`getDataFromEditingUI()`). "Start collapsed" has no effect on such a view and is not offered while the option is on (it keeps its value, which `ContentView.updateContent()` ignores: when another tab is active at load, the area starts as its views without the option say). When the last view of an area loses the option, the area is as its views start it again (`automaticAreas`).
 - **Lint:** `open-when-active-unused` (the option in a hypervideo without annotations, or on a view for paired phones).
 
+## Tab Bars
+
+An area's tabs (`.layoutAreaTabs`, in the player and the Layout Editor) are one row, as on a phone (`CompanionLauncher/style.css`): a bar too long for its area scrolls along it, without a scrollbar (`ViewLayout/style.css`). Tabs that wrapped onto more rows lay over the views (ten long names at the top, thirteen at a side).
+
+- **The active tab stays in view** (`ContentView` `revealActiveTab()`): when it is picked (`activateContentView()`, `activateContentViewPreview()`) and when the bar or its area changes its size (`watchTabBar()`: one ResizeObserver per bar, which also catches the first layout of a bar built while nothing was laid out). Nothing is measured in `updateLayout()` / `adjustContentViewLayout()`.
+- **A turned bar is as long as its area is high** (`fitTabBar()`, an inline `width`): the stylesheet's `var(--ft-height)` is the player's height, longer than a side area between others, which cut the rest off, so tabs could scroll out of reach. A bar lying across (top, bottom, every bar of a narrow player) keeps the stylesheet's width (the inline one is removed).
+- **The wheel** (the scrollbar is hidden): a vertical wheel scrolls the bar as it lies on the screen (`tabBarUp()`: the `b` of its computed transform). A turned bar runs upwards (its first tab lowest), so `scrollLeft` moves the other way: wheel down moves the tabs up, as in every list. A bar lying across scrolls on with the wheel, as the collection preview does.
+
 ## Control Bar Menus
 
 The chapters, captions and layout areas menus of the control bar open and close through `ViewVideo.toggleControlMenu(menu)` (one at a time) and `closeControlMenus()` (public; Escape in `InteractionController.escapeKey()`, leaving the video view, entering an edit mode, `onUnload`).
