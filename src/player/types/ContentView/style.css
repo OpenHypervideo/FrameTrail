@@ -268,6 +268,12 @@
     bottom: 7px;
 }
 
+/* A Custom HTML or entity item shows its text over the whole row, not a picture: its icon goes to the row's corner,
+   not to the edge of a picture column it does not have (it stood on the text there) */
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:is([data-type="html"], [data-type="entity"]) .resourceOverlay {
+    width: 100%;
+}
+
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb .resourceEditButton,
 .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceEditButton {
     position: absolute;
@@ -406,9 +412,11 @@
 }
 
 /* A compact row (82px, see "Content View Item Sizes") has room for three lines of title, under a tag line too: a
-   longer title ends there with an ellipsis instead of being cut in the middle of its fourth line */
+   longer title ends there with an ellipsis instead of being cut in the middle of its fourth line. Not the types that
+   show their text instead of their title (text, html, entity: their title is hidden, and display here showed it over
+   their text) */
 @container ft-root (max-width: 1200px) {
-    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"]) > .resourceTitle {
+    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"], [data-type="html"], [data-type="entity"]) > .resourceTitle {
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 3;
@@ -416,7 +424,7 @@
     }
 }
 
-.companionMode .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"]) > .resourceTitle {
+.companionMode .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"], [data-type="html"], [data-type="entity"]) > .resourceTitle {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
