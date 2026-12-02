@@ -420,15 +420,10 @@
     display: none;
 }
 
-/* (the rows with a picture are a column anyway, see above) */
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:is([data-type="html"], [data-type="entity"]):has(> .resourceTags) {
-    flex-direction: column;
-    justify-content: center;
-    align-items: stretch;
-}
-
-/* (beside the picture the line is text of the content, as on a text card) */
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb > .resourceTags {
+/* (beside the picture the line is text of the content, as on a text card. A Custom HTML or entity row has no picture:
+   its text lies over the whole row, so the line stays above it, as in the strips; made a line of the row, it stood
+   in the middle of the row, over the text, one picture's width in) */
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="html"], [data-type="entity"])) > .resourceTags {
     position: static;
     flex: 0 0 auto;
     padding: 0 10px 1px;
