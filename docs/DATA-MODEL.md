@@ -334,7 +334,7 @@ The other keys of `overviewMap` say how the map looks (Map Settings, opened whil
 
 ### `annotations/_index.json` and `annotations/<userId>.json`
 
-Each user's annotations of a hypervideo are in their own file, named by user id, and only that user (or an administrator through the server) writes it. The index lists the files:
+Each user's annotations of a hypervideo are in their own file, named by user id, and only that user (or an administrator through the server) writes it. A new hypervideo starts with its maker's own file, empty, and `mainAnnotation` naming it; a copy (Fork) keeps its maker's annotations only. The index lists the files:
 
 ```json
 {

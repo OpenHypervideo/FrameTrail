@@ -1591,30 +1591,55 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
             return hvi;
         }).then(function() {
 
-            // Copy the directory, then overwrite hypervideo.json and annotations
+            // Copy the directory, then overwrite hypervideo.json, and keep the forker's annotations only: their
+            // own file (annotations/<id>.json, where saveAnnotations writes it), or an empty one, in an index of
+            // its own. A file of theirs under another key (an earlier fork moved its maker's annotations to "1")
+            // is taken over; every other user's file goes.
+            var ownerID   = String(userInfo.id || 'local'),
+                ownerName = userInfo.name || 'Local User',
+                annDir    = destPath + '/annotations';
             return adapter.copyDirectory(srcPath, destPath).then(function() {
-                var time = Math.floor(Date.now() / 1000);
-                var annotationIndex = {
-                    "mainAnnotation": "1",
-                    "annotation-increment": 1,
-                    "annotationfiles": {
-                        "1": {
-                            "name": "main",
-                            "description": "",
-                            "created": time,
-                            "lastchanged": time,
-                            "hidden": false,
-                            "owner": userInfo.name || 'Local User',
-                            "ownerId": String(userInfo.id || 'local')
-                        }
-                    }
-                };
-
-                return Promise.all([
-                    adapter.writeJSON(destPath + '/hypervideo.json', currentData),
-                    adapter.writeJSON(destPath + '/annotations/_index.json', annotationIndex),
-                    adapter.writeJSON(destPath + '/annotations/1.json', [])
-                ]).then(function() {
+                return adapter.readJSON(annDir + '/_index.json').catch(function() { return {}; });
+            }).then(function(oldIndex) {
+                var entries = window.FrameTrailSerializer.parseAnnotationIndex(oldIndex || {}).annotationfiles || {},
+                    ownKey  = null;
+                if (entries[ownerID]) {
+                    ownKey = ownerID;
+                } else {
+                    Object.keys(entries).forEach(function(key) {
+                        if (ownKey === null && /^[A-Za-z0-9_-]+$/.test(key) && entries[key] && String(entries[key].ownerId) === ownerID) { ownKey = key; }
+                    });
+                }
+                var own = (ownKey === null)
+                    ? Promise.resolve([])
+                    : adapter.readJSON(annDir + '/' + ownKey + '.json').catch(function() { return []; });
+                return own.then(function(annotations) {
+                    // (a project file has no folder without files: nothing to remove then)
+                    return adapter.listDirectory(annDir).catch(function() { return []; }).then(function(names) {
+                        return Promise.all(names.filter(function(name) {
+                            return /\.json$/.test(name) && name !== '_index.json' && name !== ownerID + '.json';
+                        }).map(function(name) {
+                            return adapter.deleteFile(annDir + '/' + name);
+                        }));
+                    }).then(function() {
+                        var time = Math.floor(Date.now() / 1000);
+                        var annotationIndex = window.FrameTrailSerializer.setAnnotationIndexEntry({ "mainAnnotation": ownerID }, ownerID,
+                            Object.assign({}, ownKey !== null ? entries[ownKey] : {}, {
+                                "name":        ownerName,
+                                "description": ownerName + '\'s annotations',
+                                "created":     time,
+                                "lastchanged": time,
+                                "hidden":      false,
+                                "owner":       ownerName,
+                                "ownerId":     ownerID
+                            }));
+                        return Promise.all([
+                            adapter.writeJSON(destPath + '/hypervideo.json', currentData),
+                            adapter.writeJSON(annDir + '/_index.json', annotationIndex),
+                            adapter.writeJSON(annDir + '/' + ownerID + '.json', annotations)
+                        ]);
+                    });
+                }).then(function() {
                     return newID;
                 });
             });

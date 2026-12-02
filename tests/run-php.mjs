@@ -652,9 +652,33 @@ describe('server contract (src/_server/)', () => {
         const cloned = await b.post({ a: 'hypervideoClone', hypervideoID: String(added.newHypervideoID), src: JSON.stringify(hv) });
         ok(cloned, 'hypervideoClone');
         assert.deepStrictEqual(readJSON(indexFile).overviewMap.markers, {}, 'after add and clone');
-        const clonedIndex = readJSON(path.join(folder.dir, 'hypervideos', String(cloned.newHypervideoID), 'annotations', '_index.json'));
-        assert.equal(clonedIndex.annotationfiles['1'].ownerId, '2', 'the clone\'s annotations are its maker\'s');
-        for (const id of [cloned.newHypervideoID, added.newHypervideoID]) {
+        // A maker's own annotation file is under their user id, where annotationfileSave writes it: no other file
+        const annotationsOf = (id) => {
+            const dir = path.join(folder.dir, 'hypervideos', String(id), 'annotations');
+            return { index: readJSON(path.join(dir, '_index.json')), files: fs.readdirSync(dir).filter((f) => f !== '_index.json').sort() };
+        };
+        const addedFiles = annotationsOf(added.newHypervideoID);
+        assert.deepStrictEqual(Object.keys(addedFiles.index.annotationfiles), ['1'], 'added by user 1: their entry');
+        assert.deepStrictEqual(addedFiles.files, ['1.json']);
+        const addedByB = await b.post({ a: 'hypervideoAdd', src: JSON.stringify(hv) });
+        ok(addedByB, 'hypervideoAdd by user 2');
+        const byB = annotationsOf(addedByB.newHypervideoID);
+        assert.deepStrictEqual(Object.keys(byB.index.annotationfiles), ['2'], 'added by user 2: their entry, not "1"');
+        assert.deepStrictEqual(byB.files, ['2.json']);
+        assert.equal(byB.index.annotationfiles['2'].name, 'User B');
+        assert.equal(byB.index.annotationfiles['2'].description, "User B's annotations");
+        assert.equal(String(byB.index.annotationfiles['2'].ownerId), '2');
+        // Annotations of both users in the added hypervideo; user 2's clone keeps user 2's only, under 2
+        ok(await b.post({ a: 'annotationfileSave', hypervideoID: String(added.newHypervideoID), annotationfileID: '2', action: 'save',
+            name: 'User B', description: "User B's annotations", hidden: 'false', src: '[]', baseVersion: '0' }), 'annotationfileSave of user 2');
+        const cloned2 = await b.post({ a: 'hypervideoClone', hypervideoID: String(added.newHypervideoID), src: JSON.stringify(hv) });
+        ok(cloned2, 'hypervideoClone of a hypervideo with two annotation files');
+        const clonedFiles = annotationsOf(cloned.newHypervideoID), cloned2Files = annotationsOf(cloned2.newHypervideoID);
+        assert.deepStrictEqual(Object.keys(clonedFiles.index.annotationfiles), ['2'], 'the clone\'s annotations are its maker\'s');
+        assert.deepStrictEqual(clonedFiles.files, ['2.json']);
+        assert.deepStrictEqual(Object.keys(cloned2Files.index.annotationfiles), ['2']);
+        assert.deepStrictEqual(cloned2Files.files, ['2.json'], 'the other user\'s file is not copied along');
+        for (const id of [cloned2.newHypervideoID, addedByB.newHypervideoID, cloned.newHypervideoID, added.newHypervideoID]) {
             ok(await a.post({ a: 'hypervideoDelete', hypervideoID: String(id), hypervideoName: 'Empty maps' }), 'hypervideoDelete ' + id);
         }
         const index = readJSON(indexFile);
@@ -1355,5 +1379,6 @@ return array("actions" => array("fttestTouch" => "ftTestTouch"), "routes" => arr
         assert.equal((await serve('.htaccess-test')).status, 403);
         assert.equal((await serve('resources/.hidden')).status, 403);
     });
+
 
 });

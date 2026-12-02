@@ -206,6 +206,37 @@ function ftHypervideoName($hypervideo) {
  * 4       =   failed. $src is not a JSON object, or its name (min 3 chars) has not been submitted.
  * 8       =   failed. $subtitleTexts is not WebVTT keyed by language code.
  */
+/**
+ * The signed-in user's id as the name of their annotation file (annotations/<id>.json), as annotationfileSave
+ * names it.
+ *
+ * @return string
+ */
+function ftSessionUserFileId() {
+    return (string)$_SESSION["ohv"]["user"]["id"];
+}
+
+/**
+ * The index entry of the signed-in user's own annotation file in a hypervideo they make (hypervideoAdd,
+ * hypervideoClone), with the fields annotationfileSave writes for it: their name, "<name>'s annotations",
+ * created and lastchanged, owner and ownerId as in the session.
+ *
+ * @param int $time created and lastchanged (seconds)
+ * @param stdClass|null $kept an entry of theirs to keep the other fields of
+ * @return stdClass
+ */
+function ftOwnAnnotationEntry($time, $kept = null) {
+    $entry = ($kept instanceof stdClass) ? clone $kept : new stdClass();
+    $entry->name        = $_SESSION["ohv"]["user"]["name"];
+    $entry->description = $_SESSION["ohv"]["user"]["name"] . "'s annotations";
+    $entry->created     = $time;
+    $entry->lastchanged = $time;
+    $entry->hidden      = false;
+    $entry->owner       = $_SESSION["ohv"]["user"]["name"];
+    $entry->ownerId     = $_SESSION["ohv"]["user"]["id"];
+    return $entry;
+}
+
 function hypervideoAdd($src, $subtitles = false, $subtitleTexts = false) {
 
     global $conf;
@@ -259,18 +290,16 @@ function hypervideoAdd($src, $subtitles = false, $subtitleTexts = false) {
     mkdir($newHVdir."/subtitles");
 
     $time = time();
+    $uid  = ftSessionUserFileId();
 
-    $newAi["mainAnnotation"] = "1";
-    $newAi["annotationfiles"]["1"]["name"] = "main";
-    $newAi["annotationfiles"]["1"]["description"] = "";
-    $newAi["annotationfiles"]["1"]["created"] = $time;
-    $newAi["annotationfiles"]["1"]["lastchanged"] = $time;
-    $newAi["annotationfiles"]["1"]["hidden"] = false;
-    $newAi["annotationfiles"]["1"]["owner"] = $_SESSION["ohv"]["user"]["name"];
-    $newAi["annotationfiles"]["1"]["ownerId"] = (string)$_SESSION["ohv"]["user"]["id"];
+    // The maker's own annotation file, empty, under their user id: where annotationfileSave writes it.
+    $newAi = new stdClass();
+    $newAi->mainAnnotation  = $uid;
+    $newAi->annotationfiles = new stdClass();
+    $newAi->annotationfiles->{$uid} = ftOwnAnnotationEntry($time);
 
     file_put_contents($newHVdir."/annotations/_index.json",json_encode($newAi,$conf["settings"]["json_flags"]));
-    file_put_contents($newHVdir."/annotations/1.json","[]");
+    file_put_contents($newHVdir."/annotations/".$uid.".json","[]");
 
     ftWriteSubtitleFiles($newHVdir, false, $subtitles, $subtitleTexts);
 
@@ -358,60 +387,49 @@ function hypervideoClone($hypervideoID, $src) {
     $newHV["meta"]["lastchanged"] = $time;
     */
 
-    $fileA = new sharedFile($conf["dir"]["data"]."/hypervideos/".$newID."/annotations/_index.json");
+    $annotationsDir = $conf["dir"]["data"]."/hypervideos/".$newID."/annotations";
+    $fileA = new sharedFile($annotationsDir."/_index.json");
     $jsonA = $fileA->read();
     // Decoded as objects, so that an entry kept below keeps its {} as {}.
-    $annotationfiles = json_decode($jsonA);
-    $oldAnnotationfiles = (isset($annotationfiles->annotationfiles) && is_object($annotationfiles->annotationfiles)) ? (array)$annotationfiles->annotationfiles : array();
-    $mainOwnerId = (isset($oldAnnotationfiles["1"]) && isset($oldAnnotationfiles["1"]->ownerId)) ? $oldAnnotationfiles["1"]->ownerId : null;
+    $annotationIndex = json_decode($jsonA);
+    $oldEntries = (isset($annotationIndex->annotationfiles) && is_object($annotationIndex->annotationfiles)) ? (array)$annotationIndex->annotationfiles : array();
+    $uid = ftSessionUserFileId();
 
-    if ($mainOwnerId != $_SESSION["ohv"]["user"]["id"]) {
-        $tmpFound = 0;
-        $newAnnotationfile = array();
-        foreach ($oldAnnotationfiles as $k=>$v) {
-            // A key is a user id and becomes a file name below.
-            if (!preg_match('/^[A-Za-z0-9_-]+$/', (string)$k)) continue;
-            if (isset($v->ownerId) && $v->ownerId == $_SESSION["ohv"]["user"]["id"]) {
-                $tmpFound = 1;
-                $newAnnotationfile["1"] = (array)$v;
-                rename($conf["dir"]["data"]."/hypervideos/".$newID."/annotations/".$k.".json", $conf["dir"]["data"]."/hypervideos/".$newID."/annotations/1.json");
-            } elseif ($k != 1) {
-                unlink($conf["dir"]["data"]."/hypervideos/".$newID."/annotations/".$k.".json");
-            }
-        }
-        if ($tmpFound == 0) {
-            file_put_contents($conf["dir"]["data"]."/hypervideos/".$newID."/annotations/1.json", "[]");
-            $newAnnotationfile["1"]["name"] = $newHV["meta"]["name"];
-            $newAnnotationfile["1"]["description"] = $newHV["meta"]["description"];
-            $newAnnotationfile["1"]["hidden"] = false;
-            $newAnnotationfile["1"]["owner"] = $_SESSION["ohv"]["user"]["name"];
-            $newAnnotationfile["1"]["ownerId"] = (string)$_SESSION["ohv"]["user"]["id"];
-        }
+    // The clone keeps its maker's annotations only, in their own file (<uid>.json, where annotationfileSave
+    // writes it). A file of theirs under another key (an earlier clone moved its maker's annotations to "1")
+    // is taken over.
+    $ownKey = null;
+    if (isset($oldEntries[$uid]) && is_file($annotationsDir."/".$uid.".json")) {
+        $ownKey = $uid;
     } else {
-
-        // Drop every other user's annotation file from the clone: the new index
-        // below lists "1" only. Walk the annotations index, which the server
-        // writes, not hypervideo.json, which the author does — its keys once
-        // reached this unlink() as paths.
-        foreach ($oldAnnotationfiles as $k=>$v) {
+        foreach ($oldEntries as $k => $v) {
             if (!preg_match('/^[A-Za-z0-9_-]+$/', (string)$k)) continue;
-            if ($k != 1) {
-                unlink($conf["dir"]["data"] . "/hypervideos/" . $newID . "/annotations/" . $k . ".json");
+            if ($v instanceof stdClass && isset($v->ownerId) && (string)$v->ownerId === $uid && is_file($annotationsDir."/".$k.".json")) {
+                $ownKey = (string)$k;
+                break;
             }
         }
-        $newAnnotationfile["1"]["name"] = $newHV["meta"]["name"];
-        $newAnnotationfile["1"]["description"] = $newHV["meta"]["description"];
-        $newAnnotationfile["1"]["hidden"] = false;
-        $newAnnotationfile["1"]["owner"] = $_SESSION["ohv"]["user"]["name"];
-        $newAnnotationfile["1"]["ownerId"] = (string)$_SESSION["ohv"]["user"]["id"];
+    }
+    if ($ownKey === null) {
+        file_put_contents($annotationsDir."/".$uid.".json", "[]");
+    } elseif ($ownKey !== $uid) {
+        rename($annotationsDir."/".$ownKey.".json", $annotationsDir."/".$uid.".json");
     }
 
-    $tmpAnnotation["mainAnnotation"] = "1";
-    $tmpAnnotation["annotation-increment"] = 1;
-    $tmpAnnotation["annotationfiles"] = $newAnnotationfile;
-    $tmpAnnotation["annotationfiles"]["1"]["created"] = $time;
-    $tmpAnnotation["annotationfiles"]["1"]["lastchanged"] = $time;
-    $fileA->writeClose(json_encode($tmpAnnotation, $conf["settings"]["json_flags"]));
+    // Every other user's file goes: the files the folder holds (also those no entry names), never keys of the
+    // index, which once reached unlink() as paths.
+    foreach (scandir($annotationsDir) as $name) {
+        if ($name === "_index.json" || $name === $uid.".json" || substr($name, -5) !== ".json") continue;
+        if (is_file($annotationsDir."/".$name)) {
+            unlink($annotationsDir."/".$name);
+        }
+    }
+
+    $newIndex = new stdClass();
+    $newIndex->mainAnnotation  = $uid;
+    $newIndex->annotationfiles = new stdClass();
+    $newIndex->annotationfiles->{$uid} = ftOwnAnnotationEntry($time, ($ownKey !== null && $oldEntries[$ownKey] instanceof stdClass) ? $oldEntries[$ownKey] : null);
+    $fileA->writeClose(json_encode($newIndex, $conf["settings"]["json_flags"]));
 
 
     //$file->writeClose(json_encode(json_decode($src,true), $conf["settings"]["json_flags"]));

@@ -246,20 +246,18 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
 
             var basePath = 'hypervideos/' + newID;
 
-            var annotationIndex = {
-                "mainAnnotation": "1",
-                "annotationfiles": {
-                    "1": {
-                        "name": "main",
-                        "description": "",
-                        "created": time,
-                        "lastchanged": time,
-                        "hidden": false,
-                        "owner": userInfo.name || 'Local User',
-                        "ownerId": String(userInfo.id || 'local')
-                    }
-                }
-            };
+            // The maker's own annotation file, empty, under their user id: where saveAnnotations writes it
+            var ownerID   = String(userInfo.id || 'local'),
+                ownerName = userInfo.name || 'Local User',
+                annotationIndex = window.FrameTrailSerializer.setAnnotationIndexEntry({ "mainAnnotation": ownerID }, ownerID, {
+                    "name":        ownerName,
+                    "description": ownerName + '\'s annotations',
+                    "created":     time,
+                    "lastchanged": time,
+                    "hidden":      false,
+                    "owner":       ownerName,
+                    "ownerId":     ownerID
+                });
 
             var tasks = [
                 adapter.createDirectory(basePath + '/annotations'),
@@ -270,7 +268,7 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
                 var writeTasks = [
                     adapter.writeJSON(basePath + '/hypervideo.json', hypervideoData),
                     adapter.writeJSON(basePath + '/annotations/_index.json', annotationIndex),
-                    adapter.writeJSON(basePath + '/annotations/1.json', [])
+                    adapter.writeJSON(basePath + '/annotations/' + ownerID + '.json', [])
                 ];
 
                 return Promise.all(writeTasks).then(function() {
