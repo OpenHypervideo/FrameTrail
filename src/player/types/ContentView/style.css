@@ -907,14 +907,21 @@
     margin-top: -1px;
 }
 
+/* The box of a Custom HTML or Transcript view lies 4px from every edge of the view (the contents' padding above it, its margin on the other sides: the air of a collection's items) and scrolls by itself, its text 7px further in. Where the text goes on beyond an edge, it stops at that padding and fades out ("Edges of What Scrolls"). */
 .layoutArea .contentViewContainer .contentViewContents .transcriptContainer,
 .layoutArea .contentViewContainer .contentViewContents .customhtmlContainer {
     margin: 0px 4px 4px 4px;
-    height: calc(100% - 8px);
+    height: calc(100% - 4px);
     box-sizing: border-box;
     position: relative;
     padding: 7px;
     overflow: auto;
+}
+
+/* In the top and bottom areas too (where the contents of a collection have their air on the left, as a row) */
+:is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="CustomHTML"] .contentViewContents {
+    padding-top: 4px;
+    padding-left: 0px;
 }
 
 .layoutArea .contentViewContainer .contentViewContents .transcriptContainer span,
@@ -958,17 +965,28 @@
     width: 100%;
     min-width: 100%;
     height: auto;
-    padding-left: 0;
+    padding: 4px 0;
 }
 
 :is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] .contentViewContents .transcriptContainer {
     --transcript-lines: 6;
     height: auto;
     max-height: calc(var(--transcript-lines) * 1lh + 14px);
-    margin: 0 4px;
+    /* On the right the next column shows its first 24px, in the fade: beyond the 32px between the columns and the 7px of padding, 49px instead of 4px ("Edges of What Scrolls") */
+    margin: 0 49px 0 4px;
     overflow: visible;
     columns: 300px;
     column-gap: 32px;
+}
+
+/* After the last column the air it has before the first one (11px): the columns that do not fit end what scrolls at their edge, so an empty element stands there (ContentView._transcriptColumnsEnd places it) */
+:is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] .contentViewContents::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--transcript-end, 0px);
+    width: 11px;
+    height: 1px;
 }
 
 :is(.layoutArea[data-area="areaTop"][data-size="small"], .layoutArea[data-area="areaBottom"][data-size="small"]) .contentViewContainer[data-type="Transcript"] .contentViewContents .transcriptContainer {
@@ -984,17 +1002,111 @@
 @container ft-root (max-width: 768px) {
     :is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] .contentViewContents .transcriptContainer {
         columns: auto;
+        margin-right: 4px;
         overflow-x: hidden;
         overflow-y: auto;
     }
 }
 
-/* The search field stays at the strip's start while the columns scroll */
-:is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] .transcriptSearchInput {
-    position: sticky;
-    left: 8px;
-    z-index: 2;
+/* The search field stands above the columns, as long as one of them at most */
+:is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] > .transcriptSearchInput {
     max-width: 300px;
+}
+
+/* Edges of What Scrolls
+
+   Where what scrolls in a view goes on beyond an edge, it stops at the view's air there and fades out over the next 32px: the view keeps its air while it scrolls, and shows that there is more. A side with nothing more beyond it has no fade, and a view whose content fits has no mask at all. ContentView.updateScrollEdges marks the sides with more (moreAbove, moreBelow, moreLeft, moreRight) on what scrolls: the view's .contentViewScroll, and the boxes that scroll by themselves inside it (the box of a Custom HTML or Transcript view, the rows of a Timelines view). It leaves out what does not scroll (the ring, a box that hides what overflows) and the phone's slideshow, whose neighbours beyond the edges are other cards.
+
+   The air is --ft-scroll-inset: 4px around a collection's items, 10px in a large view in the top and bottom areas, none in the circular area's strip (inset by its gap), 7px in the boxes that scroll by themselves (their padding: with their 4px of margin, the 11px their text has at rest). --scroll-fade on a view sets the fade's length (0px: a clean cut at the air). An element of a Custom HTML view's own markup that scrolls by itself does not fade. */
+
+@property --ft-edge-top { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ft-edge-right { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ft-edge-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ft-edge-left { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ft-fade-top { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ft-fade-right { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ft-fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ft-fade-left { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+.layoutArea .contentViewContainer :is(.contentViewScroll, .contentViewContents > .customhtmlContainer, .contentViewContents > .transcriptContainer, .contentViewContents .timelineZoomWrapper) {
+    --ft-scroll-inset: 4px;
+    --ft-scroll-fade: var(--scroll-fade, 32px);
+    /* The fade comes in when the content starts to move, and goes when it is back at its edge */
+    transition: --ft-edge-top 150ms, --ft-edge-right 150ms, --ft-edge-bottom 150ms, --ft-edge-left 150ms, --ft-fade-top 150ms, --ft-fade-right 150ms, --ft-fade-bottom 150ms, --ft-fade-left 150ms;
+}
+
+:is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-size="large"] > .contentViewScroll {
+    --ft-scroll-inset: 10px;
+}
+
+.layoutArea[data-area="areaCircular"] .contentViewContainer > .contentViewScroll {
+    --ft-scroll-inset: 0px;
+}
+
+.layoutArea .contentViewContainer .contentViewContents > :is(.customhtmlContainer, .transcriptContainer) {
+    --ft-scroll-inset: 7px;
+}
+
+/* The rows of a Timelines view fill their framed box */
+.layoutArea .contentViewContainer .contentViewContents .timelineZoomWrapper {
+    --ft-scroll-inset: 0px;
+}
+
+/* A transcript's columns in the top and bottom areas: the text box's padding is the air, at rest and where the playing column is lined up (11px from the edge: ContentView._showTranscriptColumn), so the fade on the left stays within those 11px. On the right the next column shows its first 24px in the fade (the text box's margin). */
+:is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] > .contentViewScroll {
+    --ft-scroll-inset: 0px;
+}
+
+.layoutArea .contentViewContainer :is(.contentViewScroll, .customhtmlContainer, .transcriptContainer, .timelineZoomWrapper).moreAbove {
+    --ft-edge-top: var(--ft-scroll-inset);
+    --ft-fade-top: var(--ft-scroll-fade);
+}
+
+.layoutArea .contentViewContainer :is(.contentViewScroll, .customhtmlContainer, .transcriptContainer, .timelineZoomWrapper).moreBelow {
+    --ft-edge-bottom: var(--ft-scroll-inset);
+    --ft-fade-bottom: var(--ft-scroll-fade);
+}
+
+.layoutArea .contentViewContainer :is(.contentViewScroll, .customhtmlContainer, .transcriptContainer, .timelineZoomWrapper).moreLeft {
+    --ft-edge-left: var(--ft-scroll-inset);
+    --ft-fade-left: var(--ft-scroll-fade);
+}
+
+.layoutArea .contentViewContainer :is(.contentViewScroll, .customhtmlContainer, .transcriptContainer, .timelineZoomWrapper).moreRight {
+    --ft-edge-right: var(--ft-scroll-inset);
+    --ft-fade-right: var(--ft-scroll-fade);
+}
+
+:is(.layoutArea[data-area="areaTop"], .layoutArea[data-area="areaBottom"]) .contentViewContainer[data-type="Transcript"] > .contentViewScroll.moreLeft {
+    --ft-fade-left: min(var(--ft-scroll-fade), 11px);
+}
+
+/* One gradient per axis (transparent over the air, then the fade), the two intersected; a native scrollbar's strip (its size measured: --ft-scrollbar-y, --ft-scrollbar-x) stays whole. scroll-padding keeps what is scrolled into view (the transcript search's first match, the keyboard's focus) out of the fade. (:where, so that mask-image: none with a view's class turns it off.) */
+.layoutArea .contentViewContainer :where(.contentViewScroll, .customhtmlContainer, .transcriptContainer, .timelineZoomWrapper):where(.moreAbove, .moreBelow, .moreLeft, .moreRight) {
+    -webkit-mask-image:
+        linear-gradient(#000, #000),
+        linear-gradient(#000, #000),
+        linear-gradient(to bottom, transparent var(--ft-edge-top), #000 calc(var(--ft-edge-top) + var(--ft-fade-top)), #000 calc(100% - var(--ft-edge-bottom) - var(--ft-fade-bottom)), transparent calc(100% - var(--ft-edge-bottom))),
+        linear-gradient(to right, transparent var(--ft-edge-left), #000 calc(var(--ft-edge-left) + var(--ft-fade-left)), #000 calc(100% - var(--ft-edge-right) - var(--ft-fade-right)), transparent calc(100% - var(--ft-edge-right)));
+    -webkit-mask-size: var(--ft-scrollbar-y, 0px) 100%, 100% var(--ft-scrollbar-x, 0px), 100% 100%, 100% 100%;
+    -webkit-mask-position: right top, left bottom, 0 0, 0 0;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-composite: source-over, source-over, source-in, source-over;
+    mask-image:
+        linear-gradient(#000, #000),
+        linear-gradient(#000, #000),
+        linear-gradient(to bottom, transparent var(--ft-edge-top), #000 calc(var(--ft-edge-top) + var(--ft-fade-top)), #000 calc(100% - var(--ft-edge-bottom) - var(--ft-fade-bottom)), transparent calc(100% - var(--ft-edge-bottom))),
+        linear-gradient(to right, transparent var(--ft-edge-left), #000 calc(var(--ft-edge-left) + var(--ft-fade-left)), #000 calc(100% - var(--ft-edge-right) - var(--ft-fade-right)), transparent calc(100% - var(--ft-edge-right)));
+    mask-size: var(--ft-scrollbar-y, 0px) 100%, 100% var(--ft-scrollbar-x, 0px), 100% 100%, 100% 100%;
+    mask-position: right top, left bottom, 0 0, 0 0;
+    mask-repeat: no-repeat;
+    mask-composite: add, add, intersect, add;
+    scroll-padding: calc(var(--ft-edge-top) + var(--ft-fade-top)) calc(var(--ft-edge-right) + var(--ft-fade-right)) calc(var(--ft-edge-bottom) + var(--ft-fade-bottom)) calc(var(--ft-edge-left) + var(--ft-fade-left));
+}
+
+/* A mask makes what scrolls a stacking context of its own; it is one all the time, so that the stacking of what lies in it (item titles, tags) against the view's scrollbar does not change when a mask comes or goes */
+.layoutArea:not(.ring) .contentViewContainer .contentViewScroll {
+    isolation: isolate;
 }
 
 /* Timelines in a view: rows of a label and a bar, with room below the bar for the times of the item
@@ -3109,24 +3221,37 @@
 
 /* Transcript Search */
 
-/* A quiet field: the view's own colours, a thin line around it (the generic input is a filled box in
-   the text colour, which is the loudest thing in a view of text) */
-.layoutArea .contentViewContainer .contentViewContents .transcriptSearchInput {
-    width: calc(100% - 16px);
+/* The field stands above what scrolls: the view is a grid of two rows, the field and below it the contents with their scrollbar (ContentView.updateContent; fitExtent counts the field's row). */
+.layoutArea .contentViewContainer[data-type="Transcript"].withSearch.active {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.layoutArea .contentViewContainer[data-type="Transcript"].withSearch > :is(.contentViewScroll, .contentViewScrollbar) {
+    grid-row: 2;
+    grid-column: 1;
+}
+
+/* A quiet field: the view's own colours, a thin line around it (the generic input is a filled box in the text colour, which is the loudest thing in a view of text). Its line lies 4px from the view's edges, as the transcript's box does, and what is typed in it starts where the transcript's lines start, 11px in; the transcript's first line is 11px below it. */
+.layoutArea .contentViewContainer > .transcriptSearchInput {
+    grid-row: 1;
+    grid-column: 1;
+    width: calc(100% - 8px);
     box-sizing: border-box;
-    margin: 6px 8px 0 8px;
-    padding: 3px 8px;
+    margin: 4px 4px 0 4px;
+    padding: 3px 6px;
     background: transparent;
     color: var(--primary-fg-color);
     border: 1px solid var(--semi-transparent-fg-color);
 }
 
-.layoutArea .contentViewContainer .contentViewContents .transcriptSearchInput::placeholder {
+.layoutArea .contentViewContainer > .transcriptSearchInput::placeholder {
     color: var(--primary-fg-color);
     opacity: 0.5;
 }
 
-.layoutArea .contentViewContainer .contentViewContents .transcriptSearchInput:focus {
+.layoutArea .contentViewContainer > .transcriptSearchInput:focus {
     border-color: var(--accent-color);
     background: color-mix(in srgb, var(--primary-bg-color) 60%, transparent);
 }

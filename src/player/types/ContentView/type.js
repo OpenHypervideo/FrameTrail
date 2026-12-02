@@ -55,6 +55,9 @@ FrameTrail.defineType(
         // The rows a Timelines view shows per size in the top and bottom areas before it scrolls (see fitExtent)
         var FIT_TIMELINE_ROWS = { small: 2, medium: 4, large: 8 };
 
+        // What scrolls by itself inside a view's contents (the view's own .contentViewScroll aside): the box of a Custom HTML or Transcript view, the rows of a Timelines view. Where any of them goes on beyond an edge, it fades out there (updateScrollEdges).
+        var INNER_SCROLLER = '.contentViewContents > .customhtmlContainer, .contentViewContents > .transcriptContainer, .contentViewContents .timelineZoomWrapper';
+
         return {
             constructor: function (contentViewData, whichArea) {
 
@@ -534,6 +537,11 @@ FrameTrail.defineType(
                         if (quizSummary) { quizSummary.remove(); }
                     }
 
+                    // So does a transcript's search field, which stands above what scrolls
+                    if (self.contentViewData.type !== 'Transcript') {
+                        self._removeTranscriptSearch();
+                    }
+
                     // Sync cssClass on container: the names it holds that can be class names (it may hold several,
                     // and one with a space or a quote made classList throw, which stopped the whole player)
                     if (self._prevCssClass && self._prevCssClass !== self.contentViewData.cssClass) {
@@ -704,12 +712,16 @@ FrameTrail.defineType(
                             _cvContents2.innerHTML = '';
                             _cvContents2.appendChild(transcriptContainer);
 
+                            // The search field stands above what scrolls (a child of the view, its first row: style.css), so it never scrolls away and the text never runs under it
+                            self._removeTranscriptSearch();
+
                             if (self.contentViewData.showTranscriptSearch) {
                                 var transcriptSearchInput = document.createElement('input');
                                 transcriptSearchInput.type = 'text';
                                 transcriptSearchInput.className = 'transcriptSearchInput';
                                 transcriptSearchInput.placeholder = self.labels['TranscriptSearchPlaceholder'];
-                                _cvContents2.insertBefore(transcriptSearchInput, transcriptContainer);
+                                self.contentViewContainer.insertBefore(transcriptSearchInput, self.contentViewContainer.querySelector(':scope > .contentViewScroll'));
+                                self.contentViewContainer.classList.add('withSearch');
 
                                 transcriptSearchInput.addEventListener('input', function() {
                                     var query = this.value.trim().toLowerCase(),
@@ -832,6 +844,21 @@ FrameTrail.defineType(
                         }, 50);
                     }
 
+                    self._watchInnerScroller();
+
+                },
+
+
+                /**
+                 * I take a transcript's search field away (it is a child of my container, above what scrolls).
+                 *
+                 * @method _removeTranscriptSearch
+                 * @private
+                 */
+                _removeTranscriptSearch: function() {
+                    var field = this.contentViewContainer.querySelector(':scope > .transcriptSearchInput');
+                    if (field) { field.remove(); }
+                    this.contentViewContainer.classList.remove('withSearch');
                 },
 
 
@@ -1302,12 +1329,27 @@ FrameTrail.defineType(
                         // contents grow or shrink, i.e. whenever the scroll state can change.
                         this.scrollbarObserver = new ResizeObserver(function() {
                             self.updateScrollbarCompensation();
+                            self._transcriptColumnsEnd();
                             self.updateScrollbar();
+                            self._scrollEdges(self.contentViewContainer.querySelector(INNER_SCROLLER));
                         });
                         this.scrollbarObserver.observe(scrollContainer);
                         this.scrollbarObserver.observe(contentViewContainer.querySelector('.contentViewContents'));
 
                         this.initScrollbar(contentViewContainer);
+
+                        // What scrolls inside my contents is made anew with each rendering: its scrolling reaches me in the capture phase. So do the pictures that load late, which make what scrolls longer without changing any box I observe, and so do the fonts.
+                        contentViewContainer.addEventListener('scroll', function(evt) {
+                            if (evt.target !== scrollContainer && evt.target.matches && evt.target.matches(INNER_SCROLLER)) {
+                                self._scrollEdges(evt.target);
+                            }
+                        }, { capture: true, passive: true });
+                        contentViewContainer.addEventListener('load', function() {
+                            self._requestScrollEdges();
+                        }, true);
+                        if (document.fonts && document.fonts.ready) {
+                            document.fonts.ready.then(function() { self._requestScrollEdges(); });
+                        }
 
                         scrollContainer.addEventListener('scroll', function() {
                             if (self._isProgrammaticScroll) return;
@@ -1361,6 +1403,11 @@ FrameTrail.defineType(
                     if (this.scrollbarObserver) {
                         this.scrollbarObserver.disconnect();
                         this.scrollbarObserver = null;
+                    }
+                    this._innerWatched = null;
+                    if (this._scrollEdgesFrame) {
+                        window.cancelAnimationFrame(this._scrollEdgesFrame);
+                        this._scrollEdgesFrame = null;
                     }
 
                     if (this._fitObserver) {
@@ -1552,6 +1599,127 @@ FrameTrail.defineType(
 
 
                 /**
+                 * Where what scrolls in me goes on beyond an edge, it stops at my air there and fades out (style.css, "Edges of What Scrolls"). For that I mark each side of an element that scrolls that has more beyond it: moreAbove, moreBelow, moreLeft, moreRight. I look at my .contentViewScroll and at what scrolls by itself inside my contents (INNER_SCROLLER).
+                 *
+                 * I am called where what scrolls can change: a scroll, a new size of the boxes (scrollbarObserver), a rendering (_watchInnerScroller), pictures and fonts that load late. Not on timeupdate: nothing in it changes a size, and reading the sizes there would force a layout on every tick.
+                 *
+                 * @method updateScrollEdges
+                 */
+                updateScrollEdges: function() {
+                    if (!this.contentViewContainer) { return; }
+                    this._transcriptColumnsEnd();
+                    this._scrollEdges(this.contentViewContainer.querySelector('.contentViewScroll'));
+                    this._scrollEdges(this.contentViewContainer.querySelector(INNER_SCROLLER));
+                },
+
+
+                /**
+                 * A transcript's columns in the top and bottom areas end with the air they start with. The columns that do not fit are the overflow of the text's box, and what scrolls ends at the last column's edge (the box's padding and margin do not come after them, nor does a padding of what scrolls), so an empty element of the contents stands there, as wide as that air (::after, style.css): I place it at the last column's edge (--transcript-end). Not where the text is one column that scrolls downwards (a narrow player), nor in the other areas.
+                 *
+                 * @method _transcriptColumnsEnd
+                 * @private
+                 */
+                _transcriptColumnsEnd: function() {
+
+                    var contents = this.contentViewContainer && this.contentViewContainer.querySelector('.contentViewContents'),
+                        text     = contents && contents.querySelector(':scope > .transcriptContainer');
+
+                    if (!contents) { return; }
+
+                    if (!text || !this.isHorizontalArea() || window.getComputedStyle(text).columnWidth === 'auto') {
+                        contents.style.removeProperty('--transcript-end');
+                        return;
+                    }
+
+                    var end = Math.round(text.offsetLeft + text.scrollWidth) + 'px';
+                    if (contents.style.getPropertyValue('--transcript-end') !== end) {
+                        contents.style.setProperty('--transcript-end', end);
+                    }
+
+                },
+
+
+                /**
+                 * I update the edges once in the next frame, however often I am asked before it (pictures that load one by one).
+                 *
+                 * @method _requestScrollEdges
+                 * @private
+                 */
+                _requestScrollEdges: function() {
+                    var self = this;
+                    if (self._scrollEdgesFrame) { return; }
+                    self._scrollEdgesFrame = window.requestAnimationFrame(function() {
+                        self._scrollEdgesFrame = null;
+                        self.updateScrollEdges();
+                    });
+                },
+
+
+                /**
+                 * I mark the sides of one element that has more beyond them, only along an axis it scrolls on (overflow auto or scroll: not a box that hides what overflows, not the ring), and never on the phone's slideshow, whose neighbours beyond the edges are not more of the same card. While a side is marked, I publish the size of a native scrollbar, which the mask leaves alone (--ft-scrollbar-y, --ft-scrollbar-x; 0 where the scrollbar lies over the content or is hidden). The marks change no layout, so the observer that calls me is not called again by them.
+                 *
+                 * @method _scrollEdges
+                 * @private
+                 * @param {HTMLElement} el
+                 */
+                _scrollEdges: function(el) {
+
+                    if (!el) { return; }
+
+                    var style    = window.getComputedStyle(el),
+                        none     = el.classList.contains('contentViewScroll') && this.isSlideshow(),
+                        scrollsX = !none && /auto|scroll/.test(style.overflowX),
+                        scrollsY = !none && /auto|scroll/.test(style.overflowY),
+                        left     = scrollsX && el.scrollLeft > 1,
+                        right    = scrollsX && el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+                        above    = scrollsY && el.scrollTop > 1,
+                        below    = scrollsY && el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+
+                    el.classList.toggle('moreLeft', left);
+                    el.classList.toggle('moreRight', right);
+                    el.classList.toggle('moreAbove', above);
+                    el.classList.toggle('moreBelow', below);
+
+                    if (left || right || above || below) {
+                        var borderX = (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0),
+                            borderY = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0),
+                            barY    = Math.max(0, Math.round(el.offsetWidth - el.clientWidth - borderX)) + 'px',
+                            barX    = Math.max(0, Math.round(el.offsetHeight - el.clientHeight - borderY)) + 'px';
+                        if (el.style.getPropertyValue('--ft-scrollbar-y') !== barY) { el.style.setProperty('--ft-scrollbar-y', barY); }
+                        if (el.style.getPropertyValue('--ft-scrollbar-x') !== barX) { el.style.setProperty('--ft-scrollbar-x', barX); }
+                    }
+
+                },
+
+
+                /**
+                 * I watch what scrolls by itself inside my contents, which a rendering makes anew: the observer that keeps my scrollbar in step learns its size and that of its children (a Custom HTML view's content can grow, a timeline is zoomed), and the edges are updated at once.
+                 *
+                 * @method _watchInnerScroller
+                 * @private
+                 */
+                _watchInnerScroller: function() {
+
+                    var self     = this,
+                        inner    = self.contentViewContainer && self.contentViewContainer.querySelector(INNER_SCROLLER),
+                        observer = self.scrollbarObserver;
+
+                    if (observer) {
+                        (self._innerWatched || []).forEach(function(el) { observer.unobserve(el); });
+                        self._innerWatched = [];
+                        if (inner) {
+                            // (A transcript's children are its cues: lines of text, which an observer does not measure)
+                            self._innerWatched = inner.classList.contains('transcriptContainer') ? [inner] : [inner].concat(Array.from(inner.children));
+                            self._innerWatched.forEach(function(el) { observer.observe(el); });
+                        }
+                    }
+
+                    self.updateScrollEdges();
+
+                },
+
+
+                /**
                  * A native scrollbar takes its space from the content box of the
                  * .contentViewScroll element, which would shrink and shift all collection
                  * elements the moment it appears. Ours is an overlay (see style.css), but for
@@ -1601,6 +1769,8 @@ FrameTrail.defineType(
                     if (!scrollContainer || !scrollbar) {
                         return;
                     }
+
+                    this._scrollEdges(scrollContainer);
 
                     var thumb      = scrollbar.querySelector('.contentViewScrollbarThumb'),
                         horizontal = this.isHorizontalArea(),
@@ -2513,6 +2683,10 @@ FrameTrail.defineType(
                         case 'Transcript':
                             element = contents;
                             extent  = (contents && contents.firstElementChild) ? contents.offsetHeight : 0;
+                            // A transcript's search field stands above what scrolls, in a row of its own
+                            if (extent && container.querySelector(':scope > .transcriptSearchInput')) {
+                                extent += container.querySelector(':scope > .contentViewScroll').offsetTop;
+                            }
                             break;
 
                         case 'Timelines':
@@ -3421,16 +3595,20 @@ FrameTrail.defineType(
 
                     // --- Pre-check: if total width exceeds container, expand and hand off to slider ---
 
+                    // The air before the first item and after the last one: the gap in the top and bottom areas (as between the items, above and below them), none in the circular area's strip, which is inset by its gap already (FrameTrailRingLayout.strip)
+                    var edge = strip ? 0 : gap;
+
                     var totalWidth = 0;
                     for (var i = 0; i < items.length; i++) { totalWidth += items[i].width + gap; }
 
-                    if (totalWidth > containerWidth) {
+                    if (totalWidth + edge > containerWidth) {
                         // Reset to normal flow in case items were absolutely positioned from a previous run
                         Array.from(containerElement.children).forEach(function(el) {
                             el.style.position = '';
                             el.style.left = '';
                         });
-                        containerElement.style.width = totalWidth + 'px';
+                        // In the flow every item is followed by its gap; the contents' padding before the first one counts too, or what scrolls ends at the last item's edge
+                        containerElement.style.width = (totalWidth + (parseFloat(window.getComputedStyle(containerElement).paddingLeft) || 0)) + 'px';
                         return;
                     } else {
                         containerElement.style.width = '';
@@ -3457,7 +3635,8 @@ FrameTrail.defineType(
 
                     // --- Phase 2: Centre each group over its combined time span ---
 
-                    prevGroupRight = -gap;
+                    // (An item's left is measured from the contents' outer edge, the area's edge)
+                    var prevGroupRight = edge - gap;
 
                     for (var i = 0; i < groups.length; i++) {
                         var group = groups[i];
@@ -3473,8 +3652,7 @@ FrameTrail.defineType(
 
                     // --- Phase 3: Right-to-left sweep — clamp groups within container ---
 
-                    // The circular area's strip is inset by its gap already (FrameTrailRingLayout.strip).
-                    var rightBoundary = containerWidth - (strip ? 0 : 2 * gap);
+                    var rightBoundary = containerWidth - edge;
 
                     for (var i = groups.length - 1; i >= 0; i--) {
                         var group = groups[i];

@@ -819,6 +819,20 @@ With "Show tags above the titles" in a collection view's settings, every item ha
 
 A tag's id is shown in Manage Tags and stays the same when its label is changed.
 
+### Views That Scroll
+
+A view keeps the same air on all four sides, at rest, while it scrolls and at the end: 4px around a collection's items, chapters and quiz results (10px in a large view in the top and bottom areas), and 11px around the text of a Custom HTML or Transcript view (its box lies 4px from the view's edges, with 7px of padding). Where the content goes on beyond an edge, it stops at that air and fades out over the next 32px; a side with nothing more beyond it has no fade, and a view whose content fits has no mask at all. A transcript in columns in the top and bottom areas shows the first 24px of the next column in the fade on the right.
+
+The element that scrolls has the class `moreAbove`, `moreBelow`, `moreLeft` or `moreRight` while there is more on that side: the view's `.contentViewScroll`, or the box that scrolls by itself (`.customhtmlContainer`, `.transcriptContainer`, the rows of a Timelines view). `--scroll-fade` on a view sets the length of the fade (`0px` cuts cleanly at the air), and `mask-image: none` on the element turns it off:
+
+```css
+/* A shorter fade in one view, none in another */
+.layoutArea .contentViewContainer.notesView { --scroll-fade: 16px; }
+.layoutArea .contentViewContainer.plainView .contentViewScroll { mask-image: none; }
+```
+
+An element of a Custom HTML view's own markup that scrolls by itself does not fade. A transcript's search field stands above what scrolls, a child of the view (`.contentViewContainer > .transcriptSearchInput`), 4px from its edges.
+
 ## Extending the Backend
 
 ### Server Extensions
