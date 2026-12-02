@@ -1166,6 +1166,35 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
         return null;
     }
 
+    /**
+     * An oEmbed answer the browser may not read itself (the endpoint allows no other site: Bluesky, Flickr,
+     * SlideShare, Reddit), asked of the server (oembedProxy, which takes those hosts only), or null: without a
+     * server, for a guest, on an error. A POST, as every action that makes the server do something, and synchronous,
+     * as the other lookups of checkResourceInput (StorageManager.serverPost() answers after the resource is made).
+     * @method proxyGetJSON
+     * @param {String} url
+     * @return {Object|null}
+     * @private
+     */
+    function proxyGetJSON(url) {
+        if (FrameTrail.getState('storageMode') !== 'server') { return null; }
+        try {
+            var adapter = FrameTrail.module('StorageManager').getAdapter(),
+                xhr     = new XMLHttpRequest();
+            xhr.open('POST', FrameTrail.module('RouteNavigation').resolveServerURL('ajaxServer.php') || '_server/ajaxServer.php', false);
+            xhr.send(new URLSearchParams({
+                a:        'oembedProxy',
+                url:      url,
+                dataPath: (adapter && adapter.dataPathAbsolute) ? adapter.dataPathAbsolute : ''
+            }));
+            if (xhr.status < 200 || xhr.status >= 300) { return null; }
+            var data = JSON.parse(xhr.responseText);
+            return (data && data.status !== 'error' && !data.code) ? data : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
 
     /**
      * I perform some client-side validations on an URI input field
@@ -1364,23 +1393,8 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                         var fullUrl = "https://bsky.app/profile/" + res[1] + "/post/" + res[2];
                         var r = createResource(fullUrl, "urlpreview", name);
                         r.attributes.originalType = 'bluesky';
-                        // The server asks for it (Bluesky's oEmbed endpoint allows no other site to read it): a POST, as
-                        // every action that makes the server do something, and synchronous, as the other lookups here.
-                        // StorageManager.serverPost() answers later, when this resource has already been returned.
-                        var _bskyData = null;
-                        try {
-                            var _bskyAdapter = FrameTrail.module('StorageManager').getAdapter(),
-                                _bskyXhr     = new XMLHttpRequest();
-                            _bskyXhr.open('POST', FrameTrail.module('RouteNavigation').resolveServerURL('ajaxServer.php') || '_server/ajaxServer.php', false);
-                            _bskyXhr.send(new URLSearchParams({
-                                a:        'oembedProxy',
-                                url:      'https://embed.bsky.app/oembed?url=' + encodeURIComponent(fullUrl),
-                                dataPath: (_bskyAdapter && _bskyAdapter.dataPathAbsolute) ? _bskyAdapter.dataPathAbsolute : ''
-                            }));
-                            _bskyData = (_bskyXhr.status >= 200 && _bskyXhr.status < 300) ? JSON.parse(_bskyXhr.responseText) : null;
-                        } catch (e) {
-                            _bskyData = null;
-                        }
+                        // The server asks for it: Bluesky's oEmbed endpoint allows no other site to read it
+                        var _bskyData = proxyGetJSON('https://embed.bsky.app/oembed?url=' + encodeURIComponent(fullUrl));
                         if (_bskyData) {
                             if (_bskyData.html) {
                                 r.attributes.html = _bskyData.html;
@@ -1492,7 +1506,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                     if (res !== null) {
                         var r = createResource(src, "urlpreview", name);
                         r.attributes.originalType = 'slideshare';
-                        var _ssData = syncGetJSON("https://www.slideshare.net/api/oembed/2?url=" + encodeURIComponent(src) + "&format=json");
+                        var _ssData = proxyGetJSON("https://www.slideshare.net/api/oembed/2?url=" + encodeURIComponent(src) + "&format=json");
                         if (_ssData) {
                             if (_ssData.html) r.attributes.html = _ssData.html;
                             if (_ssData.thumbnail) r.thumb = _ssData.thumbnail;
@@ -1508,7 +1522,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                     if (res !== null) {
                         var r = createResource(src, "urlpreview", name);
                         r.attributes.originalType = 'reddit';
-                        var _rdData = syncGetJSON("https://www.reddit.com/oembed?url=" + encodeURIComponent(src));
+                        var _rdData = proxyGetJSON("https://www.reddit.com/oembed?url=" + encodeURIComponent(src));
                         if (_rdData) {
                             if (_rdData.html) r.attributes.html = _rdData.html;
                             if (_rdData.author_name && (!name || r.name.length < 3)) r.name = _rdData.author_name + "'s post";
@@ -1529,7 +1543,7 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                         if (res !== null) {
                             var r = createResource(src, "urlpreview", name);
                             r.attributes.originalType = 'flickr';
-                            var _flData = syncGetJSON("https://www.flickr.com/services/oembed/?url=" + encodeURIComponent(src) + "&format=json");
+                            var _flData = proxyGetJSON("https://www.flickr.com/services/oembed/?url=" + encodeURIComponent(src) + "&format=json");
                             if (_flData) {
                                 if (_flData.type === 'photo') {
                                     r.thumb = _flData.url;

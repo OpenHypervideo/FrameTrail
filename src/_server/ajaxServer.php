@@ -617,10 +617,11 @@ switch($ftAction) {
      #########################################*/
 
     case "oembedProxy":
-        // Proxy oEmbed requests for endpoints that don't support CORS (e.g. Bluesky).
-        // For signed-in users (the dialog that adds a resource asks), https only,
-        // the hosts listed here only — also after redirects —, fetched as every
-        // address a user names is (ftFetchPublic()), and no more than 1 MB.
+        // Proxy oEmbed requests for endpoints that allow no other site to read them
+        // (Bluesky, Flickr, SlideShare, Reddit). For signed-in users (the dialog that
+        // adds a resource asks), https only, the hosts listed here only — also after
+        // redirects —, fetched as every address a user names is (ftFetchPublic()),
+        // and no more than 1 MB.
         include_once("user.php");
         if ($err = requireLogin()) {
             $return = $err;
@@ -629,7 +630,7 @@ switch($ftAction) {
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
-        $allowedHosts = array("embed.bsky.app");
+        $allowedHosts = array("embed.bsky.app", "www.flickr.com", "www.slideshare.net", "www.reddit.com");
         $oembedUrl = (isset($_REQUEST["url"]) && is_string($_REQUEST["url"])) ? $_REQUEST["url"] : "";
         $oembedAllowed = function ($url) use ($allowedHosts) {
             $parts = parse_url($url);
