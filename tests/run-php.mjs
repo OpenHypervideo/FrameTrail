@@ -1380,5 +1380,20 @@ return array("actions" => array("fttestTouch" => "ftTestTouch"), "routes" => arr
         assert.equal((await serve('resources/.hidden')).status, 403);
     });
 
+    test('userRegister: past the twelve colours, a new user gets the colour the fewest have', async () => {
+        // A folder of its own, so that the others keep their three users
+        const many = await makeDataFolder(),
+              users = () => readJSON(path.join(many.dir, 'users.json')).user,
+              DEFAULT = ['597081', '339966', '16a09c', 'cd4436', '0073a6', '8b5180', '999933', 'CC3399', '7f8c8d', 'ae764d', 'cf910d', 'b85e02'];
+        assert.deepStrictEqual(Object.values(users()).map((u) => u.color), DEFAULT.slice(0, 3), 'the first three in order');
+        for (let n = 4; n <= 14; n++) {
+            const answer = await new Client(many).post({ a: 'userRegister', name: 'User ' + n, mail: 'user' + n + '@example.org', passwd: 'useruser' + n });
+            assert.equal(String(answer.code), '0', 'user ' + n + ': ' + JSON.stringify(answer));
+        }
+        const colors = Object.values(users()).map((u) => u.color);
+        assert.equal(colors.length, 14);
+        assert.deepStrictEqual(colors.slice(0, 12), DEFAULT, 'each colour once');
+        assert.deepStrictEqual(colors.slice(12), ['597081', '339966'], 'then the least used, in order');
+    });
 
 });

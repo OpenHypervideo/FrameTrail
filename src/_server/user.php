@@ -625,35 +625,52 @@ function requireLogin($role = false) {
     return null;
 }
 
+/**
+ * The colours of the users: the collection (config.json → userColorCollection, else the default twelve), each
+ * user's colour, and the colours a new user can get (freeColors, a list): those nobody has, or, once every colour is
+ * taken, those the fewest users have, in the collection's order.
+ *
+ * @return array { colorCollection, user, freeColors }
+ */
 function getUserColors() {
     global $conf;
     $defaultColors = array("597081", "339966", "16a09c", "cd4436", "0073a6", "8b5180", "999933", "CC3399", "7f8c8d", "ae764d", "cf910d", "b85e02");
-    $json = file_get_contents($conf["dir"]["data"]."/config.json");
-    $configDB = json_decode($json, true);
-    $return["colorCollection"] = (isset($configDB["userColorCollection"]) && is_array($configDB["userColorCollection"]))
-        ? $configDB["userColorCollection"]
+    $configDB = json_decode((string)@file_get_contents($conf["dir"]["data"]."/config.json"), true);
+    $collection = (isset($configDB["userColorCollection"]) && is_array($configDB["userColorCollection"]) && count($configDB["userColorCollection"]) > 0)
+        ? array_values($configDB["userColorCollection"])
         : $defaultColors;
 
-    $json = file_get_contents($conf["dir"]["data"]."/users.json");
-    $user = json_decode($json, true);
-    foreach ($user["user"] as $k => $u) {
-        $used[$k] = $u["color"];
-    }
-    $return["user"] = $used;
-
-    //because array_diff returns keys too.
-    $used = (is_array($used) ? $used : array());
-    foreach ($return["colorCollection"] as $c) {
-        if (!in_array($c, $used)) {
-            $return["freeColors"][] = $c;
+    // Before the first registration there is no users.json yet
+    $userDB = json_decode((string)@file_get_contents($conf["dir"]["data"]."/users.json"), true);
+    $used = array();
+    if (is_array($userDB) && isset($userDB["user"]) && is_array($userDB["user"])) {
+        foreach ($userDB["user"] as $k => $u) {
+            $used[$k] = (is_array($u) && isset($u["color"])) ? (string)$u["color"] : "";
         }
     }
 
-    if (count($return["freeColors"]) < 1) {
-        $return["freeColors"] = $return["colorCollection"][0];
+    $times = array();
+    foreach ($collection as $c) {
+        $times[$c] = 0;
+    }
+    foreach ($used as $c) {
+        if (isset($times[$c])) {
+            $times[$c]++;
+        }
+    }
+    $fewest = min($times);
+    $free = array();
+    foreach ($collection as $c) {
+        if ($times[$c] === $fewest) {
+            $free[] = $c;
+        }
     }
 
-    return $return;
+    return array(
+        "colorCollection" => $collection,
+        "user"            => $used,
+        "freeColors"      => $free
+    );
 }
 
 
@@ -740,8 +757,7 @@ function ftPrincipalUpsert($identity) {
         if ($identity["color"] !== "") {
             $record["color"] = $identity["color"];
         } else {
-            $colors = getUserColors();
-            $record["color"] = is_array($colors["freeColors"]) ? $colors["freeColors"][0] : $colors["freeColors"];
+            $record["color"] = getUserColors()["freeColors"][0];
         }
     }
 
