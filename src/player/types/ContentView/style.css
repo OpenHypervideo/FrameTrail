@@ -131,16 +131,18 @@
 
 /* Content View Item Sizes */
 
-/* The picture of a medium item: 160px wide (a row 110px high at the sides, a card in a 120px strip at the top and
-   bottom), and 120px at the same ratio in a player 1200px wide or less and on a phone. From 1200px down a medium side
-   area is at its narrowest (264px), where a 160px picture left the title less than 100px; and where the side areas are
-   rows above and below the video (768px and less) the larger items took most of their height. The strip's height is
-   set with the other sizes by type of view (ViewVideo/style.css). Custom CSS sets --row-height and --row-picture.
-   --ft-row-lines is the most lines of title a row has room for with air above and below (a 13px title's line is about
-   20px), --ft-row-lines-tagged the same under a line of tag labels. */
+/* The sizes of medium items. A card in the 120px strip of the top and bottom areas is 160px wide, and 120px in a player
+   1200px wide or less and on a phone. From 1200px down a medium side area is at its narrowest (264px), where a 160px
+   picture left the title less than 100px; and where the side areas are rows above and below the video (768px and less)
+   the larger items took most of their height. The strip's height is set with the other sizes by type of view
+   (ViewVideo/style.css).
+   A row of a medium side view is as high as the lines of title it shows: --ft-row-lines of 19.5px (13px at a line
+   height of 1.5), 8px of air above and below them and the row's 1px border, so 4 lines in a 96px row and 3 in a 77px
+   one (they were 110px and 82px, with air that only a long title filled); --ft-row-lines-tagged under a line of tag
+   labels. Its picture is 3:2 inside the border. Custom CSS sets --row-height and --row-picture. */
 .layoutArea {
-    --ft-row-height: 110px;
-    --ft-row-picture: 160px;
+    --ft-row-height: 96px;
+    --ft-row-picture: 141px;
     --ft-row-lines: 4;
     --ft-row-lines-tagged: 3;
     --ft-card-width: 160px;
@@ -148,8 +150,8 @@
 
 @container ft-root (max-width: 1200px) {
     .layoutArea {
-        --ft-row-height: 82px;
-        --ft-row-picture: 120px;
+        --ft-row-height: 77px;
+        --ft-row-picture: 112px;
         --ft-row-lines: 3;
         --ft-row-lines-tagged: 2;
         --ft-card-width: 120px;
@@ -157,8 +159,8 @@
 }
 
 .companionMode .layoutArea {
-    --ft-row-height: 82px;
-    --ft-row-picture: 120px;
+    --ft-row-height: 77px;
+    --ft-row-picture: 112px;
     --ft-row-lines: 3;
     --ft-row-lines-tagged: 2;
     --ft-card-width: 120px;
@@ -214,7 +216,7 @@
 
 /* A medium view of the left and right areas is a list of rows: the picture, and the title beside it. Custom CSS
    sets a row's height and its picture's width with --row-height and --row-picture (on the area, a view or a row),
-   at every player width: without them a row is 110px high with a 160px picture, or 82px with 120px (see above). The title lies beside the picture, not on it, so it is text of the content, on the item's ground in the theme's
+   at every player width: without them a row is 96px high with a 141px picture, or 77px with 112px (see above). The title lies beside the picture, not on it, so it is text of the content, on the item's ground in the theme's
    colours, as a text card is: the dark strip and white text of --thumb-title-* are for a title over a picture. They
    were used here too, which made every row but the text cards a grey pane with white text in a light theme. */
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement, .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement {
@@ -280,6 +282,7 @@
     flex: 0 0 auto;
     text-align: left;
     font-size: 13px;
+    line-height: 1.5;
     padding: 0 10px;
     position: static;
     background: transparent;
