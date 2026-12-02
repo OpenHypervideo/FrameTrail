@@ -129,6 +129,7 @@
                     "cssClass": "about",
                     "contentSize": "medium",
                     "initClosed": true,
+                    "hideWhenPaired": true,
                     "html": "<p>Custom HTML with a <span class=\"timebased\" data-start=\"20\" data-end=\"40\">time-based</span> part.</p>"
                 }
             ],

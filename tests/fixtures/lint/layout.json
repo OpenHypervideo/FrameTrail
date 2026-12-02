@@ -277,6 +277,41 @@
             "findings": []
         },
         {
+            "name": "a view for paired phones that is set to be hidden while a phone is paired",
+            "rules": ["hide-when-paired-unused"],
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/hypervideo/config/layoutArea/areaCompanion",
+                    "value": [{ "type": "Chapters", "contentSize": "medium", "hideWhenPaired": true }]
+                }
+            ],
+            "findings": [
+                {
+                    "rule": "hide-when-paired-unused",
+                    "severity": "warning",
+                    "kind": "hypervideo",
+                    "message": "A view for paired phones is set to be hidden while a phone is paired (hideWhenPaired). That does nothing there: the setting is for the player's views, which make way for what the phones show."
+                }
+            ]
+        },
+        {
+            "name": "a view of the player that is hidden while a phone is paired",
+            "patch": [
+                {
+                    "op": "replace",
+                    "path": "/hypervideo/config/layoutArea/areaBottom",
+                    "value": [{ "type": "TimedContent", "name": "Notes", "contentSize": "medium", "hideWhenPaired": true }]
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/config/layoutArea/areaCompanion",
+                    "value": [{ "type": "TimedContent", "contentSize": "large" }]
+                }
+            ],
+            "findings": []
+        },
+        {
             "name": "only the rules asked for",
             "rules": ["chapter-order", "missing-license"],
             "patch": [

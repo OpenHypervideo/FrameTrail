@@ -807,6 +807,10 @@ describe('FrameTrailSerializer', () => {
         assert.equal(view.html, '<span class="timebased" data-start="1" data-end="2">Hello &lt;world&gt; </span>');
         assert.equal(view.contentSize, 'large');
         assert.equal(model.layout.areaRight[0].type, 'Transcript', 'the model is not changed by an export');
+        assert.equal('hideWhenPaired' in view, false, 'a key the view does not have is not added');
+        model.layout.areaRight[0].hideWhenPaired = true;
+        const hidden = Serializer.serializeHypervideo(model, { now: 1, purpose: 'export', subtitles }).config.layoutArea.areaRight[0];
+        assert.equal(hidden.hideWhenPaired, true, 'a view that makes way for paired phones still does as CustomHTML');
     });
 
     test('an export fills a Transcript view naming no transcript, or a missing one, from the first subtitles', () => {

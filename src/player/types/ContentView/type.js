@@ -314,6 +314,18 @@ FrameTrail.defineType(
 
 
                 /**
+                 * Whether the player hides me while a phone is paired (contentViewData.hideWhenPaired): a view of any type whose content the phones show. Not a phone's own view. ViewLayout.updatePairedViews() hides and shows me.
+                 *
+                 * @method hidesWhenPaired
+                 * @return {Boolean}
+                 */
+                hidesWhenPaired: function() {
+                    return this.contentViewData.hideWhenPaired === true
+                        && this.whichArea != 'companion';
+                },
+
+
+                /**
                  * I move a phone's large collection by one annotation (step 1: the next, -1: the previous).
                  *
                  * @method slideBy
@@ -563,6 +575,15 @@ FrameTrail.defineType(
                         self.getLayoutAreaContainer().classList.toggle('closed', initClosed);
                     }
                     self._initClosed = initClosed;
+
+                    // "Hide when phone paired" applies at once when the setting changes (its dialog, an undo). Not at my
+                    // first rendering: I am not in ViewLayout's lists yet, and whoever makes or moves me asks it then.
+                    var hidesWhenPaired = self.hidesWhenPaired();
+                    if (self._hidesWhenPaired !== undefined && self._hidesWhenPaired !== hidesWhenPaired) {
+                        self._hidesWhenPaired = hidesWhenPaired;
+                        FrameTrail.module('ViewLayout').updatePairedViews();
+                    }
+                    self._hidesWhenPaired = hidesWhenPaired;
 
                     switch (this.contentViewData.type) {
 
@@ -4265,14 +4286,16 @@ FrameTrail.defineType(
                         // The switches' texts are labels of their own, so they name their inputs to toggle them.
                         idPrefix = 'contentView-' + Math.random().toString(36).slice(2, 10),
                         // The ring around the video holds one collection of thumbnails: small or medium.
-                        circular = self.isCircularArea();
+                        circular = self.isCircularArea(),
+                        // "Hide when phone paired" where the Layout Editor shows the phone (pairing set up, or views for it), never on the phone itself; where it is not offered, the view keeps what it had (see getDataFromEditingUI).
+                        pairedOffered = self.whichArea != 'companion' && FrameTrail.module('ViewLayout').showsCompanionArea();
                     editingUI.className = 'contentViewEditingUI';
                     editingUI.innerHTML = '    <div class="layoutRow">'
-                                    +'        <div class="generic column-4">'
+                                    +'        <div class="generic '+ (pairedOffered ? 'column-3' : 'column-4') +'">'
                                     +'            <label>'+ self.labels['GenericName'] +':</label>'
                                     +'            <input type="text" class="contentViewData" data-property="name" value="'+ Markup.escapeAttribute(contentViewData.name) +'" placeholder="('+ self.labels['GenericOptional'] +')">'
                                     +'        </div>'
-                                    +'        <div class="generic column-4">'
+                                    +'        <div class="generic '+ (pairedOffered ? 'column-2' : 'column-4') +'">'
                                     +'            <label>Icon:</label>'
                                     +'            <div class="iconInputRow">'
                                     +'                <span class="iconPreview '+ Markup.classTokens(contentViewData.icon) +'"></span>'
@@ -4287,6 +4310,11 @@ FrameTrail.defineType(
                                     +'            <label for="'+ idPrefix +'-initClosed">'+ self.labels['SettingsStartCollapsed'] +':</label>'
                                     +'            <div class="checkboxRow"><label class="switch"><input type="checkbox" id="'+ idPrefix +'-initClosed" class="contentViewData" data-property="initClosed" '+ (contentViewData.initClosed ? 'checked' : '') +'><span class="slider round"></span></label></div>'
                                     +'        </div>'
+                                    + (pairedOffered ?
+                                     '        <div class="generic column-3">'
+                                    +'            <label for="'+ idPrefix +'-hideWhenPaired">'+ self.labels['SettingsHideWhenPaired'] +':</label>'
+                                    +'            <div class="checkboxRow"><label class="switch"><input type="checkbox" id="'+ idPrefix +'-hideWhenPaired" class="contentViewData" data-property="hideWhenPaired" '+ (contentViewData.hideWhenPaired === true ? 'checked' : '') +'><span class="slider round"></span></label></div>'
+                                    +'        </div>' : '')
                                     +'    </div>'
                                     +'    <hr>'
                                     +'    <div class="layoutRow">'
@@ -4983,6 +5011,16 @@ FrameTrail.defineType(
                              || (!hadGap && (newDataObject.openWhenActive !== true || newDataObject.openGap === window.FrameTrailAreaOpening.DEFAULT_GAP)) ) {
                             delete newDataObject.openGap;
                         }
+                    }
+
+                    // "Hide when phone paired", for every type: written once it is on (or was stored before). Where it is not offered (no phone in the Layout Editor, a phone's view), the view keeps what it had.
+                    var hideOffered = !!editingUIContainer.querySelector('.contentViewData[data-property="hideWhenPaired"]'),
+                        hadHide     = Object.prototype.hasOwnProperty.call(oldData, 'hideWhenPaired');
+
+                    if ( !hideOffered ) {
+                        if (hadHide) { newDataObject.hideWhenPaired = oldData.hideWhenPaired; } else { delete newDataObject.hideWhenPaired; }
+                    } else if ( newDataObject.hideWhenPaired !== true && !hadHide ) {
+                        delete newDataObject.hideWhenPaired;
                     }
 
                     // A size the type does not have in my area (see offersSize)

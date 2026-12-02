@@ -708,6 +708,33 @@
             ]
         },
         {
+            "name": "view whose switch for hiding it while a phone is paired is no switch",
+            "schema": "hypervideo.schema.json",
+            "data": {
+                "meta": {
+                    "name": "Lecture"
+                },
+                "config": {
+                    "layoutArea": {
+                        "areaLeft": [
+                            {
+                                "type": "CustomHTML",
+                                "html": "<p>Notes</p>",
+                                "hideWhenPaired": "yes"
+                            }
+                        ]
+                    }
+                },
+                "clips": []
+            },
+            "errors": [
+                {
+                    "path": "/config/layoutArea/areaLeft/0/hideWhenPaired",
+                    "message": "must be boolean, is string"
+                }
+            ]
+        },
+        {
             "name": "collection whose items have a shape it does not know",
             "schema": "hypervideo.schema.json",
             "data": {

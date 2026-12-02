@@ -56,6 +56,11 @@
     transition-duration: 40ms;
 }
 
+/* A view the player hides while a phone is paired (ViewLayout.syncPairedTabs) */
+.layoutArea .layoutAreaTabs .contentViewTab[hidden] {
+    display: none;
+}
+
 .layoutArea .layoutAreaTabs .contentViewTab.active {
     height: 36px;
     cursor: default;

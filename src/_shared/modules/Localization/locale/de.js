@@ -775,6 +775,7 @@ window.FrameTrail_L10n['de'] = {
     "SettingsAutohideControls": "Steuerung bei Inaktivität ausblenden",
     "SettingsAutoplay": "Automatisch abspielen",
     "SettingsGlobalCSS": "Globales CSS",
+    "SettingsHideWhenPaired": "Bei Kopplung ausblenden",
     "SettingsHTMLEditor": "HTML Editor",
     "SettingsHypervideoTransition": "Übergang zwischen Hypervideos",
     "SettingsHotspotCurve": "Kurve",

@@ -1833,6 +1833,21 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     }
 
     /**
+     * Whether an editing mode hides a layout area now: the modes other than Preview hide the areas (initEditMode), the
+     * Layout Editor, which lies over them, their details. A change of an area's visibility (a view added by the Edit
+     * API, a phone that pairs while views make way for it) shows none there; leaveEditMode shows them as their states say.
+     *
+     * @method hiddenWhileEditing
+     * @private
+     * @param {Boolean} [isDetails] the details of the top or bottom area
+     * @return {Boolean}
+     */
+    function hiddenWhileEditing(isDetails) {
+        var editMode = FrameTrail.getState('editMode');
+        return !!editMode && editMode !== 'preview' && (editMode !== 'layout' || !!isDetails);
+    }
+
+    /**
      * I am called when the global state "hv_config_areaTopVisible" changes.
      *
      * This is a configuration option (saved in the hypervideo's index.json entry).
@@ -1842,11 +1857,9 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
      * @param {Boolean} oldState
      */
     function toggleConfig_areaTopVisible(newState, oldState) {
-        if (newState == true) {
-            domElement.querySelectorAll('.areaTopContainer, .areaTopDetails').forEach(function(el) { el.style.display = ''; });
-        } else {
-            domElement.querySelectorAll('.areaTopContainer, .areaTopDetails').forEach(function(el) { el.style.display = 'none'; });
-        }
+        domElement.querySelectorAll('.areaTopContainer, .areaTopDetails').forEach(function(el) {
+            el.style.display = (newState == true && !hiddenWhileEditing(el.classList.contains('areaTopDetails'))) ? '' : 'none';
+        });
         if ( FrameTrail.getState('slidePosition') != 'middle' ) {
             FrameTrail.changeState('slidePosition', 'middle');
         }
@@ -1863,11 +1876,9 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
      * @param {Boolean} oldState
      */
     function toggleConfig_areaBottomVisible(newState, oldState) {
-        if (newState == true) {
-            domElement.querySelectorAll('.areaBottomContainer, .areaBottomDetails').forEach(function(el) { el.style.display = ''; });
-        } else {
-            domElement.querySelectorAll('.areaBottomContainer, .areaBottomDetails').forEach(function(el) { el.style.display = 'none'; });
-        }
+        domElement.querySelectorAll('.areaBottomContainer, .areaBottomDetails').forEach(function(el) {
+            el.style.display = (newState == true && !hiddenWhileEditing(el.classList.contains('areaBottomDetails'))) ? '' : 'none';
+        });
         if ( FrameTrail.getState('slidePosition') != 'middle' ) {
             FrameTrail.changeState('slidePosition', 'middle');
         }
@@ -1884,11 +1895,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
      * @param {Boolean} oldState
      */
     function toggleConfig_areaLeftVisible(newState, oldState) {
-        if (newState == true) {
-            AreaLeftContainer.style.display = '';
-        } else {
-            AreaLeftContainer.style.display = 'none';
-        }
+        AreaLeftContainer.style.display = (newState == true && !hiddenWhileEditing()) ? '' : 'none';
         updateLayoutAreasButtonVisibility();
     };
 
@@ -1902,11 +1909,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
      * @param {Boolean} oldState
      */
     function toggleConfig_areaRightVisible(newState, oldState) {
-        if (newState == true) {
-            AreaRightContainer.style.display = '';
-        } else {
-            AreaRightContainer.style.display = 'none';
-        }
+        AreaRightContainer.style.display = (newState == true && !hiddenWhileEditing()) ? '' : 'none';
         updateLayoutAreasButtonVisibility();
     };
 
@@ -1923,7 +1926,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         if (oldState !== undefined && newState !== oldState) {
             glideVideo();
         }
-        AreaCircularContainer.style.display = (newState == true) ? '' : 'none';
+        AreaCircularContainer.style.display = (newState == true && !hiddenWhileEditing()) ? '' : 'none';
         updateLayoutAreasButtonVisibility();
         if (FrameTrail.getState('viewMode') == 'video') {
             adjustHypervideo();
@@ -2609,6 +2612,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         adjustLayout:                   adjustLayout,
         adjustHypervideo:               adjustHypervideo,
         setLayoutAreaOpen:              setLayoutAreaOpen,
+        glideVideo:                     glideVideo,
         closeControlMenus:              closeControlMenus,
         updateCircularProgress:         updateCircularProgress,
         toggleNativeFullscreenState:    toggleNativeFullscreenState,

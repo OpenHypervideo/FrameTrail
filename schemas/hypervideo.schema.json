@@ -41,6 +41,11 @@
                             "type": "boolean",
                             "default": false
                         },
+                        "hideWhenPaired": {
+                            "description": "The player hides this view while a phone is paired with it (at least one connected) and shows it again once none is: its tab goes, and its layout area with it when no other view is left there. Where it was the tab that is shown, the tab beside it is shown instead, and it is shown again when it comes back, unless the viewer picked another tab meanwhile. For a view whose content the phones show, so it is not seen twice. Not for the views of paired phones (areaCompanion).",
+                            "type": "boolean",
+                            "default": false
+                        },
                         "description": {
                             "description": "Not used.",
                             "type": "string"
@@ -158,6 +163,11 @@
                             "type": "boolean",
                             "default": false
                         },
+                        "hideWhenPaired": {
+                            "description": "The player hides this view while a phone is paired with it (at least one connected) and shows it again once none is: its tab goes, and its layout area with it when no other view is left there. Where it was the tab that is shown, the tab beside it is shown instead, and it is shown again when it comes back, unless the viewer picked another tab meanwhile. For a view whose content the phones show, so it is not seen twice. Not for the views of paired phones (areaCompanion).",
+                            "type": "boolean",
+                            "default": false
+                        },
                         "description": {
                             "description": "Not used.",
                             "type": "string"
@@ -252,6 +262,11 @@
                         },
                         "initClosed": {
                             "description": "Start with the layout area collapsed.",
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "hideWhenPaired": {
+                            "description": "The player hides this view while a phone is paired with it (at least one connected) and shows it again once none is: its tab goes, and its layout area with it when no other view is left there. Where it was the tab that is shown, the tab beside it is shown instead, and it is shown again when it comes back, unless the viewer picked another tab meanwhile. For a view whose content the phones show, so it is not seen twice. Not for the views of paired phones (areaCompanion).",
                             "type": "boolean",
                             "default": false
                         },
@@ -360,6 +375,11 @@
                             "type": "boolean",
                             "default": false
                         },
+                        "hideWhenPaired": {
+                            "description": "The player hides this view while a phone is paired with it (at least one connected) and shows it again once none is: its tab goes, and its layout area with it when no other view is left there. Where it was the tab that is shown, the tab beside it is shown instead, and it is shown again when it comes back, unless the viewer picked another tab meanwhile. For a view whose content the phones show, so it is not seen twice. Not for the views of paired phones (areaCompanion).",
+                            "type": "boolean",
+                            "default": false
+                        },
                         "description": {
                             "description": "Not used.",
                             "type": "string"
@@ -454,6 +474,11 @@
                         },
                         "initClosed": {
                             "description": "Start with the layout area collapsed.",
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "hideWhenPaired": {
+                            "description": "The player hides this view while a phone is paired with it (at least one connected) and shows it again once none is: its tab goes, and its layout area with it when no other view is left there. Where it was the tab that is shown, the tab beside it is shown instead, and it is shown again when it comes back, unless the viewer picked another tab meanwhile. For a view whose content the phones show, so it is not seen twice. Not for the views of paired phones (areaCompanion).",
                             "type": "boolean",
                             "default": false
                         },
@@ -552,6 +577,11 @@
                         },
                         "initClosed": {
                             "description": "Start with the layout area collapsed.",
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "hideWhenPaired": {
+                            "description": "The player hides this view while a phone is paired with it (at least one connected) and shows it again once none is: its tab goes, and its layout area with it when no other view is left there. Where it was the tab that is shown, the tab beside it is shown instead, and it is shown again when it comes back, unless the viewer picked another tab meanwhile. For a view whose content the phones show, so it is not seen twice. Not for the views of paired phones (areaCompanion).",
                             "type": "boolean",
                             "default": false
                         },

@@ -775,6 +775,7 @@ window.FrameTrail_L10n['en'] = {
     "SettingsAutohideControls": "Auto-hide controls when inactive",
     "SettingsAutoplay": "Autoplay",
     "SettingsGlobalCSS": "Global CSS",
+    "SettingsHideWhenPaired": "Hide when phone paired",
     "SettingsHTMLEditor": "HTML Editor",
     "SettingsHypervideoTransition": "Transition between hypervideos",
     "SettingsHotspotCurve": "Curve",

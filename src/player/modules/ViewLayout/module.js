@@ -337,10 +337,29 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
         return !!(config && config.pairingBrokerURL) || contentViews.companion.length > 0;
     }
 
-    // The view the ring around the video shows: the circular area's first, if it is a collection (TimedContent).
+    // The view the ring around the video shows: the circular area's first, if it is a collection (TimedContent) and not hidden while a phone is paired.
     function circularView() {
         var view = contentViews.circular[0];
-        return (view && view.contentViewData.type === 'TimedContent') ? view : null;
+        return (view && view.contentViewData.type === 'TimedContent' && !hiddenWhilePaired(view)) ? view : null;
+    }
+
+
+    /* Views that make way for paired phones (a view's hideWhenPaired, ContentView.hidesWhenPaired) */
+
+    // Whether a phone is connected to the player: the test of the pairing button and the PauseController. A phone whose connection dropped does not count.
+    function phonesPaired() {
+        var pairing = FrameTrail.getState('pairing');
+        return !!pairing && pairing.connected > 0;
+    }
+
+    // Whether the player hides a view now
+    function hiddenWhilePaired(contentView) {
+        return contentView.hidesWhenPaired() && phonesPaired();
+    }
+
+    // The views of an area the player shows: all but those hidden while a phone is paired. The Layout Editor shows them all.
+    function shownViews(whichArea) {
+        return contentViews[whichArea].filter(function(contentView) { return !hiddenWhilePaired(contentView); });
     }
 
 
@@ -442,6 +461,11 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
             contentViews.circular[0].activateContentView();
         }
 
+        // While a phone is paired, the views that make way for it are hidden from the start (this module is made again with each hypervideo: what it knew of the pairing starts here)
+        pairedTabs   = {};
+        pairedBefore = phonesPaired();
+        syncPairedTabs();
+
         updateLayoutAreaVisibility();
 
         updateHiddenTabs();
@@ -460,15 +484,27 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
     }
 
 
+    // Which layout areas the player shows: those with views it shows (see shownViews)
+    function areaVisibility() {
+        return {
+            top:      shownViews('top').length != 0,
+            bottom:   shownViews('bottom').length != 0,
+            left:     shownViews('left').length != 0,
+            // On the phone the right area's container holds the companion area's views.
+            right:    shownViews('right').length != 0 || (!!FrameTrail.getState('companion') && contentViews.companion.length != 0),
+            circular: !FrameTrail.getState('companion') && !!circularView()
+        };
+    }
+
     function updateLayoutAreaVisibility() {
 
-        FrameTrail.changeState('hv_config_areaTopVisible', (contentViews.top.length != 0));
-        FrameTrail.changeState('hv_config_areaBottomVisible', (contentViews.bottom.length != 0));
-        FrameTrail.changeState('hv_config_areaLeftVisible', (contentViews.left.length != 0));
-        // On the phone the right area's container holds the companion area's views.
-        FrameTrail.changeState('hv_config_areaRightVisible', (contentViews.right.length != 0)
-            || (!!FrameTrail.getState('companion') && contentViews.companion.length != 0));
-        FrameTrail.changeState('hv_config_areaCircularVisible', !FrameTrail.getState('companion') && !!circularView());
+        var visible = areaVisibility();
+
+        FrameTrail.changeState('hv_config_areaTopVisible', visible.top);
+        FrameTrail.changeState('hv_config_areaBottomVisible', visible.bottom);
+        FrameTrail.changeState('hv_config_areaLeftVisible', visible.left);
+        FrameTrail.changeState('hv_config_areaRightVisible', visible.right);
+        FrameTrail.changeState('hv_config_areaCircularVisible', visible.circular);
 
     }
 
@@ -477,24 +513,153 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
 
         var ViewVideo = FrameTrail.module('ViewVideo');
 
+        // One view without name and icon has no tab bar: in the player of the views it shows (an area whose views are all hidden is hidden, and keeps its bar as it is with them), in the Layout Editor of all
+        function oneBareView(views) {
+            return views.length === 1 && !views[0].contentViewData.name && !views[0].contentViewData.icon;
+        }
+
         AREAS.forEach(function(area) {
-            var views = contentViews[area.name],
-                container = ViewVideo['Area' + area.cap + 'Container'];
-            var shouldHide = (views.length === 1
-                && !views[0].contentViewData.name
-                && !views[0].contentViewData.icon);
+            var container = ViewVideo['Area' + area.cap + 'Container'],
+                shown     = shownViews(area.name);
 
             if (container) {
-                container.classList.toggle('hiddenTabs', shouldHide);
+                container.classList.toggle('hiddenTabs', oneBareView(shown.length ? shown : contentViews[area.name]));
             }
 
             // Also update layout editor preview area
             var previewArea = HypervideoLayoutContainer.querySelector('.layoutArea[data-area="' + area.key + '"]');
             if (previewArea) {
-                previewArea.classList.toggle('hiddenTabs', shouldHide);
+                previewArea.classList.toggle('hiddenTabs', oneBareView(contentViews[area.name]));
             }
         });
 
+    }
+
+
+    // Per area, the view whose tab was shown when the player hid it, and the view it shows instead: { view, instead }
+    var pairedTabs = {};
+
+    // The view in an area's shown tab, hidden or not (activeView leaves out a hidden one)
+    function tabShownIn(whichArea) {
+        var views = contentViews[whichArea];
+        for (var i = 0; i < views.length; i++) {
+            if (views[i].isActiveView()) { return views[i]; }
+        }
+        return null;
+    }
+
+    /**
+     * I give the tabs of the player's areas to the views it shows (see shownViews): a hidden view's tab is hidden, and
+     * where it was the tab shown, the tab beside it (before it, else after it, of those shown) is shown instead. When
+     * the view is shown again, its tab is the one shown again, unless the viewer picked another tab meanwhile. In an
+     * area whose views are all hidden the tab stays (the area is hidden). Not the phone's views, never hidden, and not
+     * the ring, which has no tabs (circularView).
+     *
+     * @method syncPairedTabs
+     * @private
+     */
+    function syncPairedTabs() {
+
+        AREAS.forEach(function(area) {
+
+            if (area.name === 'companion' || area.name === 'circular') { return; }
+
+            var views  = contentViews[area.name],
+                active = tabShownIn(area.name),
+                memo   = pairedTabs[area.name];
+
+            views.forEach(function(contentView) {
+                if (contentView.contentViewTab) { contentView.contentViewTab.hidden = hiddenWhilePaired(contentView); }
+            });
+
+            if (active && hiddenWhilePaired(active)) {
+
+                var index   = views.indexOf(active),
+                    instead = null,
+                    i;
+                for (i = index - 1; i >= 0 && !instead; i--) {
+                    if (!hiddenWhilePaired(views[i])) { instead = views[i]; }
+                }
+                for (i = index + 1; i < views.length && !instead; i++) {
+                    if (!hiddenWhilePaired(views[i])) { instead = views[i]; }
+                }
+
+                pairedTabs[area.name] = { view: memo ? memo.view : active, instead: instead };
+
+                if (instead) { instead.activateContentView(); }
+
+            } else if (memo && !hiddenWhilePaired(memo.view)) {
+
+                delete pairedTabs[area.name];
+
+                if (active === memo.instead && views.indexOf(memo.view) >= 0) { memo.view.activateContentView(); }
+
+            }
+
+        });
+
+    }
+
+    /**
+     * I hide the views of the player that make way for paired phones (ContentView.hidesWhenPaired) while a phone is
+     * paired, and show them again once none is: their tabs (syncPairedTabs), and an area, or the ring, with no view
+     * left that the player shows (an editing mode keeps the areas hidden all the same). The Layout Editor shows every view. Called when the pairing changes, and when a
+     * view's setting changes (ContentView.updateContent); whoever makes or moves views calls syncPairedTabs.
+     *
+     * @method updatePairedViews
+     * @param {Boolean} [glide] a change the viewer sees: the video glides where an area appears or goes
+     */
+    function updatePairedViews(glide) {
+
+        var visible  = areaVisibility(),
+            editMode = FrameTrail.getState('editMode'),
+            changed  = ['Top', 'Bottom', 'Left', 'Right', 'Circular'].some(function(cap) {
+                return !!FrameTrail.getState('hv_config_area' + cap + 'Visible') !== visible[cap.toLowerCase()];
+            });
+
+        // An area appears or goes at once (display): the video glides to its new place (ViewVideo.glideVideo)
+        if (glide && changed && (!editMode || editMode === 'preview')) {
+            FrameTrail.module('ViewVideo').glideVideo();
+        }
+
+        syncPairedTabs();
+
+        // Only where an area changes: a change of these states also sends open details back (slidePosition)
+        if (changed) { updateLayoutAreaVisibility(); }
+
+        updateHiddenTabs();
+
+    }
+
+    // Whether a phone was paired when the views last followed the pairing state
+    var pairedBefore = false;
+
+    function onPairingChanged() {
+
+        var paired = phonesPaired();
+
+        if (paired === pairedBefore) { return; }
+
+        pairedBefore = paired;
+
+        if (FrameTrail.getState('companion') || !allContentViews().some(function(contentView) { return contentView.hidesWhenPaired(); })) { return; }
+
+        updatePairedViews(true);
+
+        // The areas that open with their annotations follow the tabs shown now, and what is on screen has changed (pauses, quizzes)
+        var controller = FrameTrail.module('HypervideoController');
+        if (controller) { updateTimedStateOfContentViews(controller.currentTime); }
+
+    }
+
+
+    // A view made or moved into an area activates itself: one that the player hides there while a phone is paired gives the tab back to the view shown before, and syncPairedTabs hides its tab.
+    function keepShownTab(contentView, tabBefore) {
+        if (hiddenWhilePaired(contentView) && tabBefore && tabBefore !== contentView && !hiddenWhilePaired(tabBefore)
+            && contentViews[contentView.whichArea].indexOf(tabBefore) >= 0) {
+            tabBefore.activateContentView();
+        }
+        syncPairedTabs();
     }
 
 
@@ -503,11 +668,15 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
         cancelLayoutDrag();
 
         var area = areaByName(whichArea),
-            arrayOfContentViews = contentViews[area.name];
+            arrayOfContentViews = contentViews[area.name],
+            tabBefore = tabShownIn(area.name);
 
         var newContentView = new FrameTrail.newObject('ContentView', templateContentViewData, whichArea)
 
         arrayOfContentViews.push(newContentView);
+
+        // A view the player hides while a phone is paired (an undo of a deletion) does not take the area's tab
+        keepShownTab(newContentView, tabBefore);
 
         // The companion area is often not stored yet: its first view makes it.
         if (!Array.isArray(configLayoutArea[area.key])) {
@@ -544,7 +713,11 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
 
         var list           = contentViews[contentView.whichArea],
             index          = list.indexOf(contentView),
+            // The Layout Editor shows every view; the player shows the tab of a view it does not hide while a phone is paired, if it has one (see shownViews)
+            shownList      = list.filter(function(other) { return other === contentView || !hiddenWhilePaired(other); }),
+            shownIndex     = shownList.indexOf(contentView),
             neighbour      = list[index - 1] || list[index + 1] || null,
+            shownNeighbour = shownList[shownIndex - 1] || shownList[shownIndex + 1] || neighbour,
             shown          = contentView.isActiveView(),
             shownInPreview = !!(contentView.contentViewPreviewElement && contentView.contentViewPreviewElement.classList.contains('active'));
 
@@ -555,7 +728,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
 
         return function() {
             if (!neighbour) { return; }
-            if (shown)          { neighbour.activateContentView(); }
+            if (shown)          { shownNeighbour.activateContentView(); }
             if (shownInPreview) { neighbour.activateContentViewPreview(); }
         };
 
@@ -654,16 +827,9 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
 
         var editMode = FrameTrail.getState('editMode');
 
+        // The other editing modes keep the areas hidden (ViewVideo's hv_config_area…Visible handlers)
         if (editMode === 'layout') {
             initLayoutEditor();
-        } else if (editMode && editMode !== 'preview') {
-            // The other editors hide the layout areas; a change of an area's visibility must not show it.
-            var ViewVideo = FrameTrail.module('ViewVideo');
-            [ViewVideo.AreaTopContainer, ViewVideo.AreaTopDetails, ViewVideo.AreaBottomContainer,
-             ViewVideo.AreaBottomDetails, ViewVideo.AreaLeftContainer, ViewVideo.AreaRightContainer,
-             ViewVideo.AreaCircularContainer].forEach(function(element) {
-                if (element) { element.style.display = 'none'; }
-            });
         }
 
         updateTimedStateOfContentViews(FrameTrail.module('HypervideoController').currentTime);
@@ -790,6 +956,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
             fromContainer = ViewVideo['Area' + areaByName(fromArea).cap + 'Container'],
             startsClosed  = function(view) { return !!view.contentViewData.initClosed && !view.opensWhenActive(); },
             closedByIt    = startsClosed(contentView),
+            tabBefore     = tabShownIn(toArea),
             afterLeaving  = leaveTabs(contentView);
 
         from.splice(fromIndex, 1);
@@ -813,6 +980,9 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
         orderAreaDOM(toArea);
 
         afterLeaving();
+
+        // A view the player hides in its new area while a phone is paired (from the phone, say) leaves the area's tab as it was
+        keepShownTab(contentView, tabBefore);
 
         // The area it left starts as its other views say, as after a reload ("Start collapsed")
         if (closedByIt && fromContainer && !from.some(startsClosed)) {
@@ -1137,7 +1307,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
      */
     function openingViews(whichArea) {
 
-        var views = (whichArea === 'circular') ? (circularView() ? [circularView()] : []) : contentViews[whichArea];
+        var views = (whichArea === 'circular') ? (circularView() ? [circularView()] : []) : shownViews(whichArea);
 
         return views.filter(function(contentView) { return contentView.opensWhenActive(); });
 
@@ -1156,13 +1326,10 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
 
         if (whichArea === 'circular') { return circularView(); }
 
-        var views = contentViews[whichArea];
+        var view = tabShownIn(whichArea);
 
-        for (var i = 0; i < views.length; i++) {
-            if (views[i].contentViewContainer && views[i].contentViewContainer.classList.contains('active')) { return views[i]; }
-        }
-
-        return null;
+        // A view hidden while a phone is paired is the shown tab only where all of its area's views are, and the area is hidden
+        return (view && !hiddenWhilePaired(view)) ? view : null;
 
     }
 
@@ -1307,6 +1474,8 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
     }
 
     function isOnScreen(contentView) {
+
+        if (hiddenWhilePaired(contentView)) { return false; }
 
         if (contentView.whichArea === 'circular' && contentView !== circularView()) { return false; }
 
@@ -1902,10 +2071,11 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
      * @param {Function} onView
      * @return {HTMLElement}
      */
-    function renderDiagramArea(name, onView) {
+    function renderDiagramArea(name, onView, live) {
 
         var area   = areaByName(name),
-            views  = contentViews[name],
+            // The player as it is: without the views it hides while a phone is paired
+            views  = live ? shownViews(name) : contentViews[name],
             areaEl = document.createElement('div');
 
         areaEl.className = 'layoutDiagramArea' + (views.length ? '' : ' empty');
@@ -1971,9 +2141,10 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
             video   = document.createElement('div');
 
         ['top', 'left', 'right', 'bottom', 'circular'].forEach(function(name) {
+            var views = options.live ? shownViews(name) : contentViews[name];
             // No empty ring: it would only add a frame around the video.
-            if (!contentViews[name].length && (name === 'circular' || options.unused === 'hide')) { return; }
-            areas[name] = renderDiagramArea(name, options.onView);
+            if (!views.length && (name === 'circular' || options.unused === 'hide')) { return; }
+            areas[name] = renderDiagramArea(name, options.onView, options.live);
         });
 
         diagram.className = 'layoutDiagram';
@@ -2264,6 +2435,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
             sidebarOpen:     toggleSidebarOpen,
             viewMode:        toggleViewMode,
             slidePosition:   onChangeSlidePosition,
+            pairing:         onPairingChanged,
             // A drag in the Layout Editor ends with the editor, and when the edit API starts to change the hypervideo
             editMode:        function(editMode) {
                 if (editMode !== 'layout') {
@@ -2319,6 +2491,8 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
         areaTakes:           areaTakes,
 
         updateHiddenTabs: updateHiddenTabs,
+        updatePairedViews: updatePairedViews,
+        showsCompanionArea: showsCompanionArea,
 
         getLayoutAreaData: getLayoutAreaData,
 

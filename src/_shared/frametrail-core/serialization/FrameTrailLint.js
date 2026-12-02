@@ -121,6 +121,11 @@
             "description": "A collection view (TimedContent) opens its layout area only while one of its annotations is active (openWhenActive), but that never happens or does nothing: the hypervideo has no annotations, so the area stays closed, or the view is in the area for paired phones (areaCompanion), where there is no area to open. Which annotations a view's filter lets through is not looked at."
         },
         {
+            "id": "hide-when-paired-unused",
+            "severity": "warning",
+            "description": "A view in the area for paired phones (areaCompanion) is set to be hidden while a phone is paired (hideWhenPaired). That does nothing there: the setting is for the player's views, which make way for what the phones show."
+        },
+        {
             "id": "keyframe-points-uneven",
             "severity": "error",
             "description": "A freeform hotspot has outlines on its keyframes (points in frametrail:keyframes) that do not fit together: a keyframe has none, they have different numbers of points, or fewer than three. The outline then does not change over time: the player shows the outline of the attributes (points) all the time."
@@ -763,6 +768,18 @@
                     }
 
                 });
+            });
+
+        },
+
+        'hide-when-paired-unused': function(data, report) {
+
+            var layout = isObject(data.hypervideo.config) && isObject(data.hypervideo.config.layoutArea) ? data.hypervideo.config.layoutArea : {};
+
+            objects(layout.areaCompanion).forEach(function(view) {
+                if (view.hideWhenPaired === true) {
+                    report({ kind: 'hypervideo' }, 'A view for paired phones is set to be hidden while a phone is paired (hideWhenPaired). That does nothing there: the setting is for the player\'s views, which make way for what the phones show.');
+                }
             });
 
         },

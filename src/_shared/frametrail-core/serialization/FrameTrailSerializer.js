@@ -1162,7 +1162,7 @@
                         + String(cue.text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                         + ' </span>';
                 }
-                return {
+                var custom = {
                     type:               'CustomHTML',
                     name:               view.name,
                     icon:               view.icon,
@@ -1175,6 +1175,9 @@
                     filterAspect:       view.filterAspect,
                     zoomControls:       view.zoomControls
                 };
+                // Written only once on, as in the view
+                if (view.hideWhenPaired !== undefined) { custom.hideWhenPaired = view.hideWhenPaired; }
+                return custom;
             });
         });
 

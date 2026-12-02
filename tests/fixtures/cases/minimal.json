@@ -289,6 +289,48 @@
             }
         },
         {
+            "name": "hypervideo whose views in the player make way while a phone is paired, which shows the same",
+            "schema": "hypervideo.schema.json",
+            "data": {
+                "meta": {
+                    "name": "Lecture"
+                },
+                "config": {
+                    "layoutArea": {
+                        "areaRight": [
+                            {
+                                "type": "TimedContent",
+                                "contentSize": "medium",
+                                "hideWhenPaired": true
+                            },
+                            {
+                                "type": "Transcript",
+                                "contentSize": "medium"
+                            }
+                        ],
+                        "areaBottom": [
+                            {
+                                "type": "Chapters",
+                                "contentSize": "small",
+                                "hideWhenPaired": true
+                            }
+                        ],
+                        "areaCompanion": [
+                            {
+                                "type": "TimedContent",
+                                "contentSize": "large"
+                            },
+                            {
+                                "type": "Chapters",
+                                "contentSize": "medium"
+                            }
+                        ]
+                    }
+                },
+                "clips": []
+            }
+        },
+        {
             "name": "hypervideo with small collections of round items: below the video and in the ring",
             "schema": "hypervideo.schema.json",
             "data": {
