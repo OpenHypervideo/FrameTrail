@@ -786,7 +786,7 @@ In a player 768px wide or less (a phone held upright) the left area, the video a
 
 ### Lists of Annotations
 
-A medium collection view in the left or right area is a list: a row per annotation with its picture and its title beside it, and a text as a card with its title and its whole text. A row is 110px high with a picture 160px wide; in a player 1200px wide or less, and on a paired phone, it is 82px high with a picture 120px wide, and its title ends after three lines (the cards of a medium collection view in the top and bottom areas are 120px wide there too, in a strip of 92px instead of 120px). Three custom properties size it at every width, set on the area, on a view (through the view's CSS class) or on single rows:
+A medium collection view in the left or right area is a list: a row per annotation with its picture and its title beside it, and a text as a card with its title and its whole text. A row is 110px high with a picture 160px wide, and its title ends after four lines; in a player 1200px wide or less, and on a paired phone, it is 82px high with a picture 120px wide, and its title ends after three lines (the cards of a medium collection view in the top and bottom areas are 120px wide there too, in a strip of 92px instead of 120px). Under a line of tag labels a title has one line less. Tag labels and title are centred in the row with at least 8px above and below them; in a row lower than they are, they start 8px below its top. Three custom properties size it at every width, set on the area, on a view (through the view's CSS class) or on single rows:
 
 ```css
 /* Lower rows with a smaller picture, and text cards that are cut after 180px */

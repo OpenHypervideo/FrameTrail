@@ -135,10 +135,14 @@
    bottom), and 120px at the same ratio in a player 1200px wide or less and on a phone. From 1200px down a medium side
    area is at its narrowest (264px), where a 160px picture left the title less than 100px; and where the side areas are
    rows above and below the video (768px and less) the larger items took most of their height. The strip's height is
-   set with the other sizes by type of view (ViewVideo/style.css). Custom CSS sets --row-height and --row-picture. */
+   set with the other sizes by type of view (ViewVideo/style.css). Custom CSS sets --row-height and --row-picture.
+   --ft-row-lines is the most lines of title a row has room for with air above and below (a 13px title's line is about
+   20px), --ft-row-lines-tagged the same under a line of tag labels. */
 .layoutArea {
     --ft-row-height: 110px;
     --ft-row-picture: 160px;
+    --ft-row-lines: 4;
+    --ft-row-lines-tagged: 3;
     --ft-card-width: 160px;
 }
 
@@ -146,6 +150,8 @@
     .layoutArea {
         --ft-row-height: 82px;
         --ft-row-picture: 120px;
+        --ft-row-lines: 3;
+        --ft-row-lines-tagged: 2;
         --ft-card-width: 120px;
     }
 }
@@ -153,6 +159,8 @@
 .companionMode .layoutArea {
     --ft-row-height: 82px;
     --ft-row-picture: 120px;
+    --ft-row-lines: 3;
+    --ft-row-lines-tagged: 2;
     --ft-card-width: 120px;
 }
 
@@ -223,6 +231,33 @@
     background-color: transparent;
 }
 
+/* Beside the picture, the tag labels and the title are a column in the middle of the row, with 8px of air above and
+   below it. The air is the row's padding and the column is centred "safe", so a column higher than the row starts
+   below the air: centred in the plain way, it lay over the row's top edge, or, where the title gave way to the tag
+   line, filled the row from its very top. The title ends with an ellipsis after the lines the row has room for (see
+   above). It never gives way: in a row that custom CSS makes lower than its text, the text keeps the air above it
+   and runs on into the air below (cut there, a row that misses its air by a few pixels would lose half a line). Not
+   the types that show their text instead of their title (text, html, entity). In :where(), so that custom CSS for
+   these rows wins. */
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"])) {
+    flex-direction: column;
+    justify-content: safe center;
+    align-items: stretch;
+    padding-block: 8px;
+}
+
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"])) > .resourceTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--ft-row-lines);
+    line-clamp: var(--ft-row-lines);
+}
+
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"]):has(> .resourceTags)) > .resourceTitle {
+    -webkit-line-clamp: var(--ft-row-lines-tagged);
+    line-clamp: var(--ft-row-lines-tagged);
+}
+
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb::before,
 .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb::before {
     content: '';
@@ -242,10 +277,10 @@
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb .resourceTitle,
 .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceTitle {
-    flex: 1;
+    flex: 0 0 auto;
     text-align: left;
     font-size: 13px;
-    padding: 4px 10px;
+    padding: 0 10px;
     position: static;
     background: transparent;
     max-height: none;
@@ -382,7 +417,8 @@
     display: none;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"]):has(> .resourceTags) {
+/* (the rows with a picture are a column anyway, see above) */
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:is([data-type="html"], [data-type="entity"]):has(> .resourceTags) {
     flex-direction: column;
     justify-content: center;
     align-items: stretch;
@@ -397,7 +433,6 @@
 }
 
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:has(> .resourceTags) > .resourceTitle {
-    flex: 0 1 auto;
     padding-top: 0;
     padding-bottom: 0;
     max-height: none;
@@ -409,26 +444,6 @@
 
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] > .resourceTags ~ :is(.resourceTextPreviewTitle, .resourceTextPreview) {
     padding-top: 0;
-}
-
-/* A compact row (82px, see "Content View Item Sizes") has room for three lines of title, under a tag line too: a
-   longer title ends there with an ellipsis instead of being cut in the middle of its fourth line. Not the types that
-   show their text instead of their title (text, html, entity: their title is hidden, and display here showed it over
-   their text) */
-@container ft-root (max-width: 1200px) {
-    .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"], [data-type="html"], [data-type="entity"]) > .resourceTitle {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 3;
-        line-clamp: 3;
-    }
-}
-
-.companionMode .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:not([data-type="text"], [data-type="html"], [data-type="entity"]) > .resourceTitle {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
 }
 
 /* A small view of the left and right areas in a narrow player (768px and less, where the side areas are rows above and
