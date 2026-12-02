@@ -32,10 +32,15 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
      * @param {Boolean} thumbnail - Draw a single representative item instead of a full set
      * @param {Number} maxCards - Optional upper bound on the number of items drawn
      * @param {String} [variant] - How a Chapters view displays its chapters: 'steps' (dots on a line), anything else the cards;
-     *                             a small collection's items: 'circle' draws them round (ContentView.itemShape)
+     *                             a small collection's items: 'circle' draws them round (ContentView.itemShape);
+     *                             a Quiz Results view's rows (quizRows): 'questions', anything else by chapters
      * @return {HTMLElement}
      */
     function generateSchematic(type, size, axis, thumbnail, maxCards, variant) {
+        // Made-up shares of the running time for chapter cards drawn as wide as their chapters (flex-grow)
+        function chapterSharesOf(i) {
+            return [3, 2, 4, 2, 3, 2][i % 6];
+        }
         var isHorizontal = (axis === 'x'),
             schematic = document.createElement('div');
         schematic.className = 'schematicPreview';
@@ -179,17 +184,23 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
                 // text) in the horizontal areas, a list row (thumb beside it) in the
                 // vertical ones. "vertical" is the card's own box in the schematic
                 // (full width rather than floated); "rowLayout" is its inner direction.
+                // In the horizontal areas a small or medium card is as wide as its chapter's share of the running
+                // time, so the cards fill the strip (schematicChapterStrip; a share per card, as flex-grow); a large
+                // one is as wide as its thumbnail.
                 var chapterClass = 'schematicChapterCard'
                     + ((thumbnail || !isHorizontal) ? ' vertical' : '')
                     + (isHorizontal ? '' : ' rowLayout');
                 var chapterCount = thumbnail ? 1 : (isHorizontal
-                    ? ((size == 'small') ? 4 : (size == 'medium') ? 3 : 2)
+                    ? ((size == 'small') ? 6 : (size == 'medium') ? 5 : 6)
                     : ((size == 'small') ? 6 : (size == 'medium') ? 4 : 3));
+                var chapterStrip  = isHorizontal && !thumbnail && size != 'large';
                 if (maxCards) chapterCount = Math.min(chapterCount, maxCards);
+                if (chapterStrip) schematic.classList.add('schematicChapterStrip');
                 for (var i = 0; i < chapterCount; i++) {
                     var chapterCard = document.createElement('div');
                     chapterCard.className = chapterClass;
                     chapterCard.setAttribute('data-size', size);
+                    if (chapterStrip) chapterCard.style.flexGrow = chapterSharesOf(i);
                     if (size == 'medium' || size == 'large') {
                         chapterCard.insertAdjacentHTML('beforeend', '<div class="schematicChapterThumb"></div>');
                     }
@@ -207,18 +218,23 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
                 // The view as it looks: the Chapters view's rows without thumbnails, each with the state of
                 // its question at its end, as the view draws it (ContentView._setQuizDotState): right, not
                 // right yet, open. In the vertical areas and as a thumbnail these are full-width rows, in
-                // the horizontal areas cards side by side. As the type's emblem (the palette's tile and the
-                // settings' type card, which ask for maxCards) it is always the list of rows, whatever the
-                // axis: that list with its marks is what tells the view from the others.
+                // the horizontal areas cards side by side (the state in a card's bottom right corner, at the
+                // end of a small card's line) and the summary at the end of the strip: at small and medium
+                // the rows fill the strip, by chapters as wide as their chapters' shares of the time (as the
+                // Chapters view's), by questions all alike; large ones are as wide as a card. As the type's emblem (the palette's
+                // tile and the settings' type card, which ask for maxCards) it is always the list of rows,
+                // whatever the axis: that list with its marks is what tells the view from the others.
                 var quizEmblem = !!maxCards && !thumbnail,
-                    quizList   = thumbnail || !isHorizontal || quizEmblem;
+                    quizList   = thumbnail || !isHorizontal || quizEmblem,
+                    quizShares = !quizList && size != 'large';
                 var quizClass = 'schematicChapterCard schematicQuizRow'
                     + (quizList ? ' vertical rowLayout' : '');
                 var quizCount = thumbnail ? 1 : (quizList
                     ? ((size == 'small') ? 6 : (size == 'medium') ? 4 : 3)
-                    : ((size == 'small') ? 4 : (size == 'medium') ? 3 : 2));
+                    : ((size == 'small') ? 5 : (size == 'medium') ? 4 : 5));
                 if (maxCards) quizCount = Math.min(quizCount, maxCards);
                 if (quizEmblem) schematic.classList.add('schematicQuizEmblem');
+                if (!quizList) schematic.classList.add('schematicChapterStrip', 'schematicQuizStrip');
                 var quizStates = [
                     { state: 'right',   icon: 'icon-ok-circled' },
                     { state: 'wrong',   icon: 'icon-cancel-circled2' },
@@ -238,8 +254,25 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
                       + '    <div class="schematicChapterTitle"></div>'
                       + '</div>'
                       + '<span class="schematicQuizIcon ' + quizState.icon + '" data-state="' + quizState.state + '"></span>');
+                    if (quizShares) {
+                        quizRow.classList.add('shared');
+                        quizRow.style.flexGrow = (variant === 'questions') ? 1 : chapterSharesOf(i);
+                    }
                     if (thumbnail || i === ((isHorizontal && !quizList) ? 1 : 0)) quizRow.classList.add('active');
                     schematic.appendChild(quizRow);
+                }
+                // The summary: the score, and below it the legend where the size has room for it
+                if (!quizList) {
+                    var quizSummary = document.createElement('div');
+                    quizSummary.className = 'schematicQuizSummary';
+                    quizSummary.setAttribute('data-size', size);
+                    quizSummary.innerHTML = '<div class="schematicQuizScore"></div>'
+                        + ((size == 'small') ? '' : '<div class="schematicQuizScoreText"></div><div class="schematicQuizLegend">'
+                            + '<span class="schematicQuizIcon icon-ok-circled" data-state="right"></span>'
+                            + '<span class="schematicQuizIcon icon-ok-circled2" data-state="retried"></span>'
+                            + '<span class="schematicQuizIcon icon-cancel-circled2" data-state="wrong"></span>'
+                            + '</div>');
+                    schematic.appendChild(quizSummary);
                 }
                 break;
         }

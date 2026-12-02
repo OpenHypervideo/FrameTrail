@@ -3064,12 +3064,15 @@
     min-width: 0;
 }
 
-/* Like the real cards, the thumb takes a fixed height and derives its width,
-   so it can never grow to swallow the text. */
+/* Like the real cards, the thumb is a picture of the video (16:9): it takes a height and derives its width, so it
+   can never grow to swallow the text. It keeps to its own width (align-self): the card is a flex column, whose
+   stretching made it a band across the whole card. */
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard .schematicChapterThumb {
     background: rgba(127,127,127,0.2);
     aspect-ratio: 16 / 9;
     width: auto;
+    max-width: 100%;
+    align-self: flex-start;
     flex-shrink: 0;
     border-radius: 1px;
 }
@@ -3084,6 +3087,19 @@
 
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard:not(.rowLayout) .schematicChapterThumb {
     margin-bottom: 3px;
+}
+
+/* A card of the top and bottom areas: at medium the picture at its top left, more than half its height, the time
+   and the title below it; at large as wide as the card (the card is as wide as its thumbnail, 210 × 108 in the
+   player) */
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard:not(.rowLayout)[data-size="medium"] .schematicChapterThumb {
+    height: 55%;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard:not(.rowLayout)[data-size="large"] .schematicChapterThumb {
+    align-self: stretch;
+    height: auto;
+    aspect-ratio: 210 / 108;
 }
 
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard .schematicChapterTime {
@@ -3138,6 +3154,28 @@
     margin-top: 4px;
 }
 
+/* In the top and bottom areas small and medium cards fill the strip, each as wide as its chapter's share of the
+   time (generateSchematic gives the share as flex-grow), as the view's cards are */
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicPreview.schematicChapterStrip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* A small card is one line, as high as the strip's items at most: also where the schematic is higher than a small
+   strip (the palette's tile) */
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterStrip > .schematicChapterCard[data-size="small"] {
+    max-height: 28px;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterStrip > .schematicChapterCard {
+    float: none;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    margin-right: 0;
+}
+
 /* Vertical chapter card overrides */
 
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard.vertical {
@@ -3158,31 +3196,41 @@
     height: 36px;
 }
 
+/* The one card a size card draws for the top and bottom areas (a thumbnail, not a row): as high as such a card is
+   for its width, the picture above the text (at large as high as the card is wide makes it) */
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard.vertical:not(.rowLayout)[data-size="medium"] {
+    height: 56px;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicChapterCard.vertical:not(.rowLayout)[data-size="large"] {
+    height: auto;
+}
+
 /* Quiz Results: the Chapters rows and cards without a thumbnail, each with the state of its
    question where the view has its dots: at the end of a row, below the text of a card. The state
    is an icon of the icon font (a check in a full circle, a cross, an empty circle) in the colours
    the view gives the states, large enough to be seen at a glance: it is what tells this view
    from a chapter list. */
 
-:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow .schematicQuizIcon {
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) :is(.schematicQuizRow, .schematicQuizSummary) .schematicQuizIcon {
     flex-shrink: 0;
     font-size: 13px;
     line-height: 1;
     color: rgba(127,127,127,0.8);
 }
 
-:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow .schematicQuizIcon::before {
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) :is(.schematicQuizRow, .schematicQuizSummary) .schematicQuizIcon::before {
     display: block;
     width: auto;
     margin: 0;
 }
 
-:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow .schematicQuizIcon[data-state="right"],
-:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow .schematicQuizIcon[data-state="retried"] {
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) :is(.schematicQuizRow, .schematicQuizSummary) .schematicQuizIcon[data-state="right"],
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) :is(.schematicQuizRow, .schematicQuizSummary) .schematicQuizIcon[data-state="retried"] {
     color: #7fb832;
 }
 
-:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow .schematicQuizIcon[data-state="wrong"] {
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) :is(.schematicQuizRow, .schematicQuizSummary) .schematicQuizIcon[data-state="wrong"] {
     color: #d77c7c;
 }
 
@@ -3207,6 +3255,7 @@
 
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow:not(.rowLayout) .schematicQuizIcon {
     margin-top: auto;
+    align-self: flex-end;
 }
 
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow:not(.rowLayout)[data-size="small"] {
@@ -3222,6 +3271,70 @@
 
 :is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizRow:not(.rowLayout)[data-size="small"] .schematicQuizIcon {
     margin-top: 0;
+}
+
+/* The strip of a horizontal area (schematicChapterStrip): at small and medium the rows fill it (.shared: by chapters
+   as wide as their chapters' shares, by questions alike), large ones are as wide as a card; the summary ends the strip,
+   as in the view */
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizStrip > .schematicQuizRow:not(.shared) {
+    flex: none;
+    width: 100px;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizStrip > .schematicQuizRow:not(.shared)[data-size="large"] {
+    width: 150px;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizSummary {
+    flex: 0 0 18%;
+    margin-left: auto;
+    box-sizing: border-box;
+    height: calc(100% - 4px);
+    padding: 3px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    border: 1px solid var(--primary-fg-color);
+    overflow: hidden;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizSummary[data-size="small"] {
+    flex-basis: 44px;
+    max-height: 28px;
+    align-items: center;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizSummary[data-size="large"] {
+    height: calc(100% - 8px);
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizScore {
+    width: 40%;
+    height: 6px;
+    background: var(--primary-fg-color);
+    border-radius: 1px;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizScoreText {
+    width: 75%;
+    height: 4px;
+    margin-top: -1px;
+    background: rgba(127,127,127,0.45);
+    border-radius: 1px;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizSummary[data-size="small"] .schematicQuizScore {
+    width: 70%;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizLegend {
+    display: flex;
+    gap: 4px;
+}
+
+:is(.layoutEditor .contentViewPreview, .contentViewOptionThumb) .schematicQuizSummary .schematicQuizIcon {
+    font-size: 11px;
 }
 
 /* The type's emblem (the palette's tile, the settings' type card): three rows of the list fit it */

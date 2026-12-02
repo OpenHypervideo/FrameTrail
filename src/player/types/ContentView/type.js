@@ -2513,7 +2513,7 @@ FrameTrail.defineType(
                 generateSchematicPreview: function() {
                     var axis = this.isCircularArea() ? 'ring' : (this.isHorizontalArea() ? 'x' : 'y');
                     var data    = this.contentViewData,
-                        variant = (data.type == 'TimedContent') ? this.itemShape() : data.chapterStyle;
+                        variant = (data.type == 'TimedContent') ? this.itemShape() : (data.type == 'QuizResults') ? data.quizRows : data.chapterStyle;
                     return _generateSchematic(data.type, data.contentSize, axis, false, undefined, variant);
                 },
 
