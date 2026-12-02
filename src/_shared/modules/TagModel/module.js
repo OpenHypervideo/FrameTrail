@@ -524,6 +524,13 @@
         arrayOfContentTypes // frametrail:type
     ) {
 
+        // "_currentUser" stands for whoever is signed in (nobody: it matches no one). Resolved into a list of my
+        // own: the one given is a view's stored filter, which must keep saying "_currentUser".
+        var currentUserID = String(FrameTrail.module('UserManagement').userID || ''),
+            userIDs = (arrayOfUserIDsForAnnotations || []).map(function(id) {
+                return (id === '_currentUser' && currentUserID.length > 0) ? currentUserID : String(id);
+            });
+
         return FrameTrail.module('HypervideoModel').annotations.filter(function (annotationItem) {
 
             var match = false,
@@ -540,15 +547,9 @@
                 }
             }
 
-            // empty arrayOfUserIDsForAnnotations means no filtering by user ids
-            if (arrayOfUserIDsForAnnotations.length > 0) {
-                if (arrayOfUserIDsForAnnotations.indexOf('_currentUser') != -1
-                    && FrameTrail.module('UserManagement').userID.length > 0) {
-                    arrayOfUserIDsForAnnotations[arrayOfUserIDsForAnnotations.indexOf('_currentUser')] = FrameTrail.module('UserManagement').userID;
-                }
-                if (arrayOfUserIDsForAnnotations.map(String).indexOf(String(annotationData.creatorId)) < 0) {
-                    match = false;
-                }
+            // no user ids means no filtering by user
+            if (userIDs.length > 0 && userIDs.indexOf(String(annotationData.creatorId)) < 0) {
+                match = false;
             }
 
             // empty arrayOfContentTypes means no filtering by content types
