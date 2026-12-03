@@ -13,6 +13,11 @@
  * shows such ids at the end, as "not defined", with Define to make them tags
  * again. An id never changes.
  *
+ * Tags may form a scheme of codes (TagModel.getScheme): the list is in its
+ * order, each group's values beneath it, and a line under each tag sets its
+ * colour, the group it is a value of, its rank and, for a group, its scale;
+ * written at once, like the text. A group adds a value with its +.
+ *
  * I used to be a tab in the admin settings dialog. I write
  * tagdefinitions.json rather than config.json and I write it at once, so the
  * soft lock guarding that dialog's Apply has nothing to do with me. My writes
@@ -45,6 +50,10 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
         newRow            = false,
         // The id of a tag no longer defined that is being defined again.
         defining          = null,
+        // The group a row for a new value is open in.
+        newValueFor       = null,
+        // The tag whose colour is being chosen (one picker at a time, beneath its row).
+        colorFor          = null,
         // The list is being drawn again: its fields' blur is not an edit.
         rendering         = false;
 
@@ -77,6 +86,8 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
         usageMap  = null;
         newRow    = false;
         defining  = null;
+        newValueFor = null;
+        colorFor  = null;
 
         var _tdw = document.createElement('div');
         _tdw.innerHTML = '<div class="tagDefinitionsContainer">'
@@ -188,7 +199,11 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
         var text = {
             labelEmpty:   labels['TagErrorLabelEmpty'],
             labelTooLong: labels['TagErrorLabelTooLong'],
-            labelTaken:   labels['TagErrorLabelTaken']
+            labelTaken:   labels['TagErrorLabelTaken'],
+            groupInvalid: labels['TagErrorGroupInvalid'],
+            colorInvalid: labels['TagErrorColorInvalid'],
+            scaleInvalid: labels['TagErrorSaveFailed'],
+            rankInvalid:  labels['TagErrorRankInvalid']
         }[error && error.code];
         if (!text) console.warn('FrameTrail: the tag could not be saved:', error && error.message);
         showMessage(text || labels['TagErrorSaveFailed'], true);
@@ -295,8 +310,11 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
     }
 
     /**
-     * I draw the list again: a new tag's row, the tags, the ids no longer
-     * defined, all filtered by the search field.
+     * I draw the list again: a new tag's row, the tags in the order of their
+     * scheme (each group's values beneath it, a new value's row last), the
+     * ids no longer defined, all filtered by the search field: a group shows
+     * when it or one of its values matches, with all its values or the
+     * matching ones.
      *
      * @method renderTagList
      * @param {Object} [options] focus: { key, field, select } to put the
@@ -322,10 +340,27 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
             list.appendChild(editableRow({ key: 'new', label: '', description: '', meta: '' }));
         }
 
-        TagModel().listTags().filter(function(tag) {
-            return TagModel().matches(tag, query);
-        }).forEach(function(tag) {
-            list.appendChild(editableRow({ key: 'tag:' + tag.id, id: tag.id, label: tag.label, description: tag.description, meta: metaText(tag.id) }));
+        var tagRow = function(tag, isValue) {
+            list.appendChild(editableRow({ key: 'tag:' + tag.id, id: tag.id, label: tag.label, description: tag.description, meta: metaText(tag.id), value: isValue }));
+            if (colorFor === tag.id) list.appendChild(colorRow(tag.id));
+        };
+
+        TagModel().getScheme().rows.forEach(function(row) {
+
+            var group   = TagModel().getTag(row.id),
+                values  = row.values.map(function(value) { return TagModel().getTag(value.id); }),
+                matched = TagModel().matches(group, query),
+                shown   = matched ? values : values.filter(function(tag) { return TagModel().matches(tag, query); });
+
+            if (!matched && !shown.length && newValueFor !== row.id) return;
+
+            tagRow(group, false);
+            shown.forEach(function(tag) { tagRow(tag, true); });
+
+            if (newValueFor === row.id) {
+                list.appendChild(editableRow({ key: 'newvalue:' + row.id, label: '', description: '', meta: '', value: true }));
+            }
+
         });
 
         undefinedIds().filter(function(id) {
@@ -387,7 +422,8 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
             desc    = field('tagDescriptionInput', 'description', spec.description, labels['TagDescriptionPlaceholder'], labels['TagDescription']),
             meta    = document.createElement('div');
 
-        row.className = 'tagListItem' + (spec.key === 'new' || spec.key.indexOf('define:') === 0 ? ' pendingTag' : '');
+        row.className = 'tagListItem' + (spec.key === 'new' || spec.key.indexOf('define:') === 0 || spec.key.indexOf('newvalue:') === 0 ? ' pendingTag' : '')
+                      + (spec.value ? ' tagValueItem' : '');
         row.dataset.key = spec.key;
         info.className = 'tagListInfo';
         actions.className = 'tagListActions';
@@ -402,6 +438,16 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
         info.appendChild(meta);
 
         if (spec.key.indexOf('tag:') === 0) {
+            info.appendChild(fieldsLine(spec.id, row));
+            // A tag without a group may get values: a row for a new one opens beneath its others
+            if (!spec.value) {
+                var addValue = button('addTagValueButton', 'icon-plus', labels['TagAddValue']);
+                addValue.addEventListener('click', function() {
+                    newValueFor = spec.id;
+                    renderTagList({ focus: { key: 'newvalue:' + spec.id, field: 'label' } });
+                });
+                actions.appendChild(addValue);
+            }
             var del = button('deleteTagButton', 'icon-trash', labels['GenericDelete']);
             del.addEventListener('click', function() { confirmDelete(spec.id); });
             actions.appendChild(del);
@@ -438,10 +484,11 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
 
         });
 
-        // A new tag's row left empty goes away.
+        // A new tag's (or value's) row left empty goes away.
         row.addEventListener('focusout', function(evt) {
-            if (rendering || row.dataset.key !== 'new' || row.contains(evt.relatedTarget)) return;
-            if (!label.value.trim() && !desc.value.trim() && !row._writing) dropPending('new');
+            var key = row.dataset.key;
+            if (rendering || (key !== 'new' && key.indexOf('newvalue:') !== 0) || row.contains(evt.relatedTarget)) return;
+            if (!label.value.trim() && !desc.value.trim() && !row._writing) dropPending(key);
         });
 
         row.appendChild(info);
@@ -487,8 +534,191 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
 
     function dropPending(key) {
         if (key === 'new') newRow = false;
+        if (key.indexOf('newvalue:') === 0) newValueFor = null;
         if (key.indexOf('define:') === 0) defining = null;
         renderTagList();
+    }
+
+
+    /**
+     * The line beneath a tag's text: its colour (a button showing it, which opens the colour picker beneath the
+     * row), the group it is a value of (a tag that has values cannot become one: its number of values instead, and
+     * the scale they form), its rank. Each written when it is changed.
+     *
+     * @method fieldsLine
+     * @param {String} id
+     * @param {HTMLElement} row
+     * @return {HTMLElement}
+     */
+    function fieldsLine(id, row) {
+
+        var tag  = TagModel().getTag(id),
+            line = document.createElement('div');
+
+        line.className = 'tagListFields';
+
+        // Colour: its own, or (dashed) the palette's for a value of a group
+        var color  = button('tagColorButton', 'tagColorSwatch', labels['TagColor']),
+            swatch = color.querySelector('.tagColorSwatch'),
+            drawn  = TagModel().colorOf(id);
+        if (drawn) swatch.style.setProperty('--tag-color', drawn);
+        color.classList.toggle('ownColor', !!tag.color);
+        color.classList.toggle('noColor', !drawn);
+        color.setAttribute('aria-expanded', colorFor === id ? 'true' : 'false');
+        color.addEventListener('click', function() {
+            colorFor = (colorFor === id) ? null : id;
+            renderTagList();
+        });
+        line.appendChild(color);
+
+        if (tag.hasValues) {
+
+            var count = document.createElement('span');
+            count.className = 'tagListValues';
+            count.textContent = labels['TagValuesCount'].replace('%s', String(TagModel().getScheme().tags[id].levels));
+            line.appendChild(count);
+
+            line.appendChild(fieldSelect('scale', labels['TagScale'], [
+                { value: 'nominal', label: labels['TagScaleNominal'] },
+                { value: 'ordinal', label: labels['TagScaleOrdinal'] }
+            ], tag.scale, function(value) { writeFields(id, row, { scale: value }); }));
+
+        } else {
+
+            // The groups are listed when the field is first used: a scheme may have hundreds of tags
+            var groups = fieldSelect('group', labels['TagGroup'], [
+                { value: '', label: labels['TagGroupNone'] }
+            ].concat(tag.group ? [{ value: tag.group, label: tag.groupLabel }] : []), tag.group || '', function(value) {
+                writeFields(id, row, { group: value });
+            });
+            var select = groups.querySelector('select'),
+                filled = false,
+                fill   = function() {
+                    if (filled) return;
+                    filled = true;
+                    TagModel().getScheme().rows.forEach(function(other) {
+                        if (other.id === id || other.id === tag.group) return;
+                        var option = document.createElement('option');
+                        option.value = other.id;
+                        option.textContent = other.label;
+                        select.appendChild(option);
+                    });
+                };
+            select.addEventListener('focus', fill);
+            select.addEventListener('mousedown', fill);
+            line.appendChild(groups);
+
+        }
+
+        var rank = document.createElement('input');
+        rank.type = 'number';
+        rank.step = 'any';
+        rank.className = 'tagRankInput';
+        rank.dataset.field = 'rank';
+        rank.value = (tag.rank === null) ? '' : String(tag.rank);
+        rank.dataset.saved = rank.value;
+        rank.placeholder = labels['TagRank'];
+        rank.title = labels['TagRankTitle'];
+        rank.setAttribute('aria-label', labels['TagRank']);
+        rank.addEventListener('change', function() {
+            if (rank.value.trim() === rank.dataset.saved) return;
+            writeFields(id, row, { rank: rank.value.trim() });
+        });
+        rank.addEventListener('keydown', function(evt) {
+            if (evt.key === 'Escape') {
+                evt.preventDefault();
+                evt.stopPropagation();
+                rank.value = rank.dataset.saved;
+                rank.blur();
+            }
+        });
+        line.appendChild(rank);
+
+        return line;
+
+    }
+
+    function fieldSelect(name, label, choices, value, onChange) {
+        var wrapper = document.createElement('div'),
+            select  = document.createElement('select');
+        wrapper.className = 'custom-select tagField' + name.charAt(0).toUpperCase() + name.slice(1);
+        select.dataset.field = name;
+        select.setAttribute('aria-label', label);
+        select.title = label;
+        choices.forEach(function(choice) {
+            var option = document.createElement('option');
+            option.value = choice.value;
+            option.textContent = choice.label;
+            select.appendChild(option);
+        });
+        select.value = value;
+        select.addEventListener('change', function() { onChange(select.value); });
+        wrapper.appendChild(select);
+        return wrapper;
+    }
+
+    // The colour picker of the tag colorFor names, in a row of its own beneath it
+    function colorRow(id) {
+
+        var row    = document.createElement('div'),
+            tag    = TagModel().getTag(id),
+            Picker = FrameTrail.module('ColorPicker');
+
+        row.className = 'tagListItem tagColorRow' + (tag.group ? ' tagValueItem' : '');
+        row.dataset.key = 'color:' + id;
+
+        if (!Picker) {
+            // (the resource manager has no colour picker: a colour is typed there)
+            var input = document.createElement('input');
+            input.type = 'text';
+            input.value = tag.color || '';
+            input.placeholder = labels['TagColorDefault'];
+            input.setAttribute('aria-label', labels['TagColor']);
+            input.addEventListener('change', function() { writeFields(id, null, { color: input.value.trim() }); });
+            row.appendChild(input);
+            return row;
+        }
+
+        row.appendChild(Picker.create({
+            value:     tag.color,
+            fallback:  '#888888',
+            none:      true,
+            noneLabel: labels['TagColorDefault'],
+            label:     labels['TagColor'],
+            onChange:  function(value) { writeFields(id, null, { color: value }); }
+        }));
+
+        return row;
+
+    }
+
+    /**
+     * I write fields of a tag (setTag), with the label and description its row shows (they may have changed and be
+     * on their way), and draw the list again: its order may have changed.
+     *
+     * @method writeFields
+     * @param {String} id
+     * @param {HTMLElement|null} row
+     * @param {Object} fields
+     */
+    function writeFields(id, row, fields) {
+
+        var tag   = TagModel().getTag(id),
+            label = row ? row.querySelector('.tagLabelInput').value.trim() : '',
+            desc  = row ? row.querySelector('.tagDescriptionInput').value.trim() : tag.description;
+
+        if (!label) { label = tag.label; }
+        if (row) { row.classList.add('saving'); }
+
+        TagModel().setTag(id, label, desc, fields).then(function() {
+            noteChange();
+            showMessage(labels['TagSaved']);
+            renderTagList();
+        }, function(error) {
+            showFailure(error);
+            renderTagList();
+        });
+
     }
 
 
@@ -514,16 +744,17 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
 
         if (row._writing) return;
 
-        if (key === 'new' || key.indexOf('define:') === 0) {
+        if (key === 'new' || key.indexOf('define:') === 0 || key.indexOf('newvalue:') === 0) {
 
             if (!label) {
                 if (then) showMessage(labels['TagErrorLabelEmpty'], true);
                 return;
             }
 
-            var id = (key === 'new') ? null : key.slice('define:'.length);
+            var id    = (key.indexOf('define:') === 0) ? key.slice('define:'.length) : null,
+                group = (key.indexOf('newvalue:') === 0) ? key.slice('newvalue:'.length) : undefined;
 
-            if (TagModel().findByLabel(label)) {
+            if (TagModel().findByLabel(label, group)) {
                 showMessage(labels['TagErrorLabelTaken'], true);
                 return;
             }
@@ -532,10 +763,12 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
             row.classList.add('saving');
 
             var write = id ? TagModel().setTag(id, label, description).then(function() { return id; })
-                           : TagModel().addTag(label, description);
+                           : TagModel().addTag(label, description, group ? { group: group } : undefined);
 
             write.then(function(written) {
-                if (key === 'new') newRow = false; else defining = null;
+                if (key === 'new') newRow = false;
+                else if (group) newValueFor = null;
+                else defining = null;
                 noteChange();
                 showMessage(labels['TagSaved']);
                 renderTagList({ remap: { from: key, to: 'tag:' + written } });
@@ -604,6 +837,10 @@ FrameTrail.defineModule('ManageTagsDialog', function(FrameTrail){
             message = labels['TagDeleteConfirmUsed'].replace('{uses}', usesText(use)).replace('{hypervideos}', hypervideosText(use));
         } else {
             message = labels['TagDeleteConfirmUnused'];
+        }
+
+        if (tag.hasValues) {
+            message += ' ' + labels['TagDeleteGroupNote'];
         }
 
         ConfirmDialog({

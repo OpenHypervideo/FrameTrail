@@ -4,7 +4,9 @@ require_once("./config.php");
 require_once("./user.php");
 
 /**
- * Tags: _data/tagdefinitions.json, { "<id>": { "label": …, "description": … } }.
+ * Tags: _data/tagdefinitions.json, { "<id>": { "label": …, "description": … } },
+ * and for a tag in a scheme of codes "group" (the id of the tag it is a value
+ * of), "scale" ("ordinal"), "rank" (a number) and "color".
  *
  * Any signed-in user may add a tag (tagAdd), so whoever tags an annotation can
  * make the tag they need; only admins change or delete one (tagSet, tagDelete)
@@ -54,6 +56,98 @@ function ftTagText($label, $description) {
     }
 
     return [ "label" => $label, "description" => $description ];
+
+}
+
+/**
+ * The fields of a tag beyond its text, as a request gives them: color, group,
+ * scale, rank. A field the request does not have is left out (kept by
+ * tagSet), "" stands for removing it; "nominal" is the default scale and
+ * removes it too. Gives [ "fields" => [ name => value or null ] ] or the
+ * answer refusing them (code 4).
+ *
+ * @param array $request
+ * @return array
+ */
+function ftTagFields($request) {
+
+    $fields = [];
+    $fail   = function($text) { return [ "status" => "fail", "code" => 4, "string" => $text ]; };
+
+    if (isset($request["color"])) {
+        $color = trim((string)$request["color"]);
+        if ($color === "") {
+            $fields["color"] = null;
+        } elseif (mb_strlen($color, "UTF-8") <= 100 && preg_match('/^[A-Za-z0-9#(),.%:\- \/]+$/', $color)) {
+            $fields["color"] = $color;
+        } else {
+            return $fail("The colour is not valid");
+        }
+    }
+
+    if (isset($request["group"])) {
+        $group = (string)$request["group"];
+        if ($group === "") {
+            $fields["group"] = null;
+        } elseif (ftTagIdValid($group)) {
+            $fields["group"] = $group;
+        } else {
+            return $fail("The group is not a valid tag id");
+        }
+    }
+
+    if (isset($request["scale"])) {
+        $scale = (string)$request["scale"];
+        if ($scale === "" || $scale === "nominal") {
+            $fields["scale"] = null;
+        } elseif ($scale === "ordinal") {
+            $fields["scale"] = "ordinal";
+        } else {
+            return $fail("The scale is ordinal or nominal");
+        }
+    }
+
+    if (isset($request["rank"])) {
+        $rank = trim((string)$request["rank"]);
+        if ($rank === "") {
+            $fields["rank"] = null;
+        } elseif (is_numeric($rank) && is_finite((float)$rank)) {
+            $fields["rank"] = 0 + $rank;
+        } else {
+            return $fail("The rank is a number");
+        }
+    }
+
+    return [ "fields" => $fields ];
+
+}
+
+/**
+ * A tag's entry after a change: $old as stored when it is a one-label entry
+ * (its other keys kept; a legacy entry is replaced), with the new text and
+ * fields (null removes one).
+ *
+ * @param mixed $old
+ * @param array $text
+ * @param array $fields
+ * @return stdClass
+ */
+function ftTagEntry($old, $text, $fields) {
+
+    $entry = (is_object($old) && isset($old->label) && is_string($old->label)) ? clone $old : new stdClass();
+
+    $entry->label       = $text["label"];
+    $entry->description = $text["description"];
+
+    foreach ($fields as $name => $value) {
+        if ($value === null) {
+            unset($entry->{$name});
+        } else {
+            $entry->{$name} = $value;
+        }
+    }
+
+    return $entry;
 
 }
 
@@ -109,16 +203,17 @@ function ftTagDefinitionsFile() {
  * @param string $tagName the new tag's id
  * @param string $label
  * @param string $description
+ * @param array $request the request, for the fields beyond the text (ftTagFields)
  * @return array
  *
  * Returning Code:
  * 0       =   Success. In $return["response"] you will find the tag definitions.
  * 1       =   failed. User is not logged in.
  * 3       =   failed. The id is not valid.
- * 4       =   failed. The label or the description is not valid.
+ * 4       =   failed. The label, the description or a field is not valid.
  * 5       =   failed. A tag with this id exists. In $return["response"] you will find the tag definitions.
  */
-function tagAdd($tagName, $label, $description) {
+function tagAdd($tagName, $label, $description, $request = []) {
 
     if ($err = requireLogin()) return $err;
 
@@ -128,6 +223,9 @@ function tagAdd($tagName, $label, $description) {
 
     $text = ftTagText($label, $description);
     if (isset($text["status"])) return $text;
+
+    $fields = ftTagFields($request);
+    if (isset($fields["status"])) return $fields;
 
     $file = ftTagDefinitionsFile();
     $t    = ftTagDefinitionsRead($file);
@@ -142,7 +240,7 @@ function tagAdd($tagName, $label, $description) {
         ];
     }
 
-    $t->{$tagName} = (object)[ "label" => $text["label"], "description" => $text["description"] ];
+    $t->{$tagName} = ftTagEntry(null, $text, $fields["fields"]);
 
     return [
         "status"   => "success",
@@ -155,22 +253,25 @@ function tagAdd($tagName, $label, $description) {
 
 
 /**
- * Set a tag's label and description, adding the tag when it is not there
- * (defining an id items already name, an import). A tag with a label per
+ * Set a tag's label and description, and the fields beyond them the request
+ * names (color, group, scale, rank: "" removes one, a missing one is kept),
+ * adding the tag when it is not there (defining an id items already name, an
+ * import). Everything else the entry holds is kept. A tag with a label per
  * language is written in the one-label form.
  *
  * @param string $tagName
  * @param string $label
  * @param string $description
+ * @param array $request the request, for the fields beyond the text (ftTagFields)
  * @return array
  *
  * Returning Code:
  * 0       =   Success. In $return["response"] you will find the tag definitions.
  * 1       =   failed. User is not logged in as admin.
  * 3       =   failed. The id is not valid.
- * 4       =   failed. The label or the description is not valid.
+ * 4       =   failed. The label, the description or a field is not valid.
  */
-function tagSet($tagName, $label, $description) {
+function tagSet($tagName, $label, $description, $request = []) {
 
     if ($err = requireLogin("admin")) return $err;
 
@@ -181,10 +282,13 @@ function tagSet($tagName, $label, $description) {
     $text = ftTagText($label, $description);
     if (isset($text["status"])) return $text;
 
+    $fields = ftTagFields($request);
+    if (isset($fields["status"])) return $fields;
+
     $file = ftTagDefinitionsFile();
     $t    = ftTagDefinitionsRead($file);
 
-    $t->{$tagName} = (object)[ "label" => $text["label"], "description" => $text["description"] ];
+    $t->{$tagName} = ftTagEntry(property_exists($t, $tagName) ? $t->{$tagName} : null, $text, $fields["fields"]);
 
     return [
         "status"   => "success",

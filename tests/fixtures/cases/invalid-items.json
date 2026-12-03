@@ -2198,6 +2198,62 @@
                     "message": "must be one of \"ltr\", \"rtl\""
                 }
             ]
+        },
+        {
+            "name": "annotation with a relation of its values that is neither evolving nor contrasting",
+            "schema": "annotation-file.schema.json",
+            "data": [
+                {
+                    "@context": [
+                        "http://www.w3.org/ns/anno.jsonld",
+                        "https://frametrail.org/ns/context.jsonld"
+                    ],
+                    "creator": {
+                        "nickname": "demo",
+                        "type": "Person",
+                        "id": "1"
+                    },
+                    "created": "2026-10-07T09:32:00.000Z",
+                    "type": "Annotation",
+                    "frametrail:type": "Annotation",
+                    "frametrail:tags": [
+                        "size-cu",
+                        "size-ls"
+                    ],
+                    "frametrail:tagRelation": "sequence",
+                    "frametrail:uri": null,
+                    "target": {
+                        "type": "Video",
+                        "source": "video.mp4",
+                        "selector": {
+                            "conformsTo": "http://www.w3.org/TR/media-frags/",
+                            "type": "FragmentSelector",
+                            "value": "t=2,6"
+                        }
+                    },
+                    "body": {
+                        "type": "Text",
+                        "frametrail:type": "wikipedia",
+                        "format": "text/html",
+                        "value": "https://en.wikipedia.org/wiki/DNA",
+                        "frametrail:name": "DNA",
+                        "frametrail:thumb": null,
+                        "frametrail:licenseType": null,
+                        "frametrail:licenseAttribution": null,
+                        "frametrail:resourceId": "13",
+                        "frametrail:attributes": {
+                            "wikiLang": "en",
+                            "dir": "ltr"
+                        }
+                    }
+                }
+            ],
+            "errors": [
+                {
+                    "path": "/0/frametrail:tagRelation",
+                    "message": "must be one of \"evolving\", \"contrasting\", null"
+                }
+            ]
         }
     ]
 }

@@ -43,7 +43,7 @@
         },
         "tagdefinitions": {
             "$ref": "tagdefinitions.schema.json",
-            "description": "The definitions of the tags the hypervideo's items name, as in tagdefinitions.json. Omitted inside a project bundle, which carries all of them."
+            "description": "The definitions of the tags the hypervideo's items name, and of the groups those tags are values of, as in tagdefinitions.json. Omitted inside a project bundle, which carries all of them."
         },
         "subtitles": {
             "description": "The subtitle files as WebVTT text, keyed by srclang.",

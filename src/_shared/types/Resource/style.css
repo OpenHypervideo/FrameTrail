@@ -521,6 +521,28 @@ body > .resourceThumb .resourceTitle {
     min-width: 0;
 }
 
+/* Beneath them, where two or more of its tags are values of one group: how those values relate (tagRelation) */
+.editPropertiesContainer .annotationTags:has(> .annotationTagRelation:not([hidden])) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+.editPropertiesContainer .annotationTags > .annotationTagRelation {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.editPropertiesContainer .annotationTags > .annotationTagRelation[hidden] {
+    display: none;
+}
+
+.editPropertiesContainer .annotationTagRelation .custom-select {
+    width: auto;
+    margin: 0;
+}
+
 .editPropertiesContainer .annotationOptionsWrapper {
     flex: 1 1 auto;
     min-height: 0;

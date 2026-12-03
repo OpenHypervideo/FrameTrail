@@ -12,5 +12,45 @@
             "label": "Vorlesung",
             "description": "Im Hörsaal aufgezeichnet."
         }
+    },
+    "fieldsize": {
+        "label": "Field Size",
+        "description": "How much of the scene a shot shows, from far to near.",
+        "scale": "ordinal",
+        "rank": 1
+    },
+    "fieldsize-long": {
+        "label": "long shot",
+        "group": "fieldsize",
+        "rank": 1
+    },
+    "fieldsize-medium": {
+        "label": "medium shot",
+        "group": "fieldsize",
+        "rank": 2
+    },
+    "fieldsize-close": {
+        "label": "close-up",
+        "group": "fieldsize",
+        "rank": 3,
+        "color": "#cf3239"
+    },
+    "mood": {
+        "label": "Music Mood",
+        "rank": 2,
+        "color": "theme:accent"
+    },
+    "mood-calm": {
+        "label": "calm",
+        "group": "mood"
+    },
+    "mood-tense": {
+        "label": "tense",
+        "description": "Music that builds up tension.",
+        "group": "mood"
+    },
+    "remark": {
+        "label": "Remark",
+        "description": "A tag without values."
     }
 }

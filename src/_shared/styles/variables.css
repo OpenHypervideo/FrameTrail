@@ -51,6 +51,35 @@ body > .contentViewPreview,
 
     --input-border-radius: 3px;
     --input-border-width: 1px;
+
+    /* Tags drawn in colour (the bars and legends of a Timelines view by tags, the dots of the tag pickers): a tag's
+       own colour, else for a value of a group one of these by its place (TagModel.paletteColor). A nominal group
+       takes --tag-palette-1 to -12 in turn; an ordinal one spreads its values over the steps --tag-scale-1 (its
+       first value) to -12 (its last). */
+    --tag-palette-1: #d1b86e;
+    --tag-palette-2: #ef967c;
+    --tag-palette-3: #b8dcc7;
+    --tag-palette-4: #af50ff;
+    --tag-palette-5: #75a5d9;
+    --tag-palette-6: #ffce54;
+    --tag-palette-7: #77b49c;
+    --tag-palette-8: #ea80ff;
+    --tag-palette-9: #93a8b6;
+    --tag-palette-10: #eca96e;
+    --tag-palette-11: #bcc887;
+    --tag-palette-12: #872a2f;
+    --tag-scale-1: #75a5d9;
+    --tag-scale-2: #93a8b6;
+    --tag-scale-3: #b8dcc7;
+    --tag-scale-4: #77b49c;
+    --tag-scale-5: #bcc887;
+    --tag-scale-6: #d1b86e;
+    --tag-scale-7: #ffce54;
+    --tag-scale-8: #eca96e;
+    --tag-scale-9: #ef967c;
+    --tag-scale-10: #e86464;
+    --tag-scale-11: #cf3239;
+    --tag-scale-12: #872a2f;
 }
 
 /* What a theme derives from its own colours. A custom property that refers to another one is worked out

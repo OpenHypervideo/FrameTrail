@@ -55,7 +55,7 @@
                             "type": "object",
                             "properties": {
                                 "tags": {
-                                    "description": "Only annotations with one of these tags.",
+                                    "description": "Only annotations with one of these tags. A tag that is a group (tagdefinitions.json) also lets the annotations with one of its values through.",
                                     "type": "array",
                                     "items": { "type": "string" },
                                     "default": []
@@ -346,7 +346,7 @@
                     "required": ["type"],
                     "properties": {
                         "type": {
-                            "description": "Annotation timelines, one per user (or per filterAspect).",
+                            "description": "Annotation timelines: rows of bars over the hypervideo's time, one row per user, per type of annotation or per tag (filterAspect).",
                             "const": "Timelines"
                         },
                         "name": {
@@ -389,7 +389,7 @@
                             "type": "object",
                             "properties": {
                                 "tags": {
-                                    "description": "Only annotations with one of these tags.",
+                                    "description": "Only annotations with one of these tags. A tag that is a group (tagdefinitions.json) also lets the annotations with one of its values through.",
                                     "type": "array",
                                     "items": { "type": "string" },
                                     "default": []
@@ -416,7 +416,7 @@
                             }
                         },
                         "filterAspect": {
-                            "description": "What the view has a row for: `creatorId`, one per user (the timelines of the others: the signed-in user's own annotations have no row), or `type`, one per type of annotation. Any other property of the annotations gives a row per value it has; annotations without it have none.",
+                            "description": "What the view has a row for: `creatorId`, one per user (the timelines of the others: the signed-in user's own annotations have no row); `type`, one per type of annotation; or `tags`, one per tag without a group (tagdefinitions.json), in order of rank, then label, each with a legend of its group's values: an annotation lies in the row of every such tag it names, directly or through one of its values, drawn in its value's colour, on an ordinal scale as high as the value's place, and as a slope or side by side where its frametrail:tagRelation says the values evolve or contrast. With collectionFilter.tags only the rows of the tags named there (a value names its group's row). Any other property of the annotations gives a row per value it has; annotations without it have none.",
                             "type": "string",
                             "default": "creatorId"
                         },

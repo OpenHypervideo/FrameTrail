@@ -739,7 +739,8 @@
                                 "start":      startTime,
                                 "end":        endTime,
                                 "attributes": JSON.parse(JSON.stringify(resourceData.attributes || {})),
-                                "tags":       JSON.parse(JSON.stringify(resourceData.tags || []))
+                                "tags":       JSON.parse(JSON.stringify(resourceData.tags || [])),
+                                "tagRelation": resourceData.tagRelation || null
                             });
                         } else {
                             newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
@@ -928,172 +929,409 @@
 
     }
 
+    // Every rendering of timelines in this instance: { scroller, playhead, interactable }. Their playheads are moved by
+    // one listener (a rendering does not add one of its own, which would stay behind after the rows are gone); one
+    // that was in the page and is not any more is let go, and its bars' drag setup with it.
+    var timelineRenders = [],
+        playheadsListening = false;
+
+    function pruneTimelineRenders() {
+        timelineRenders = timelineRenders.filter(function(render) {
+            if (render.scroller.isConnected) { render.wasConnected = true; return true; }
+            if (!render.wasConnected) { return true; }
+            if (render.interactable) { render.interactable.unset(); }
+            return false;
+        });
+    }
+
+    function movePlayheads() {
+        pruneTimelineRenders();
+        var duration = FrameTrail.module('HypervideoModel').duration;
+        if (!duration) return;
+        var left = ((FrameTrail.module('HypervideoController').currentTime / duration) * 100) + '%';
+        timelineRenders.forEach(function(render) { render.playhead.style.left = left; });
+    }
+
+    function addTimelineRender(render) {
+        pruneTimelineRenders();
+        timelineRenders.push(render);
+        if (!playheadsListening) {
+            playheadsListening = true;
+            FrameTrail.addEventListener('timeupdate', movePlayheads);
+        }
+    }
+
+    // The annotations of a collection: an array, or an object of them (the editor's)
+    function collectionItems(collection) {
+        return Object.keys(collection || {}).map(function(key) { return collection[key]; }).filter(function(item) {
+            return item && item.data;
+        });
+    }
+
     /**
-     * I render a list of annotation timelines.
-     * //TODO: Improve documentation
-     * @method renderAnnotationTimelines
-     * @param {Array} annotationCollection
-     * @param {HTMLElement} targetElement
-     * @param {String} filterAspect
-     * @param {String} sortBy
-     * @param {Boolean} zoomControls
+     * The rows of a Timelines rendering by a field of the annotations: creatorId (one per user, in the user's colour,
+     * named by the user), type (one per type of annotation, named as the type filter names it, in the theme's accent
+     * colour: a row's annotations can be by several users), or any other field (one per value it has). An annotation
+     * without a value for the field has no row.
+     *
+     * @method rowsByField
+     * @param {Array} annotations
+     * @param {String} aspect
+     * @param {String} sortBy a property of the rows (label)
+     * @return {Array} [{ id, label, color, icon, userID, annotations }]
      */
-    function renderAnnotationTimelines(annotationCollection, targetElement, filterAspect, sortBy, zoomControls) {
-        
-        var collectedAnnotationsPerAspect = [];
+    function rowsByField(annotations, aspect, sortBy) {
 
-        //console.log(FrameTrail.module('Database').users);
-        if (!filterAspect) {
-            var filterAspect = 'creatorId';
-        }
-        if (!sortBy) {
-            var sortBy = 'label';
-        }
+        var byId  = Object.create(null),
+            list  = [],
+            users = FrameTrail.module('Database').users || {};
 
-        for (var anno in annotationCollection) {
-            
-            //console.log(annotationCollection[anno].data);
+        annotations.forEach(function(annotation) {
 
-            //var currentAspectID = annotationCollection[anno].data[filterAspect];
-            switch (filterAspect) {
-                case 'annotationType':
-                    var currentAspectID;
-                    if (annotationCollection[anno].data.source.url.body) {
-                        if (Array.isArray(annotationCollection[anno].data.source.url.body)) {
-                            currentAspectID = annotationCollection[anno].data.source.url.body[0][filterAspect];
-                        } else {
-                            currentAspectID = annotationCollection[anno].data.source.url.body[filterAspect] ;
-                        }
-                        
-                    } else {
-                        currentAspectID = null;
-                    } 
-                    break;
-                default:  
-                    var currentAspectID = annotationCollection[anno].data[filterAspect];
-                    break;
-            }
+            var id = annotation.data[aspect];
+            if (!id) return;
 
-            //console.log(currentAspectID);
-
-            // An annotation without a value for the aspect has no row; the others keep theirs
-            if (!currentAspectID) {
-                continue;
-            }
-            
-            if (!collectedAnnotationsPerAspect[currentAspectID]) {
-                
-                var userInDatabase = FrameTrail.module('Database').users[annotationCollection[anno].data.creatorId];
-
-                //console.log(annotationCollection[anno]);
-                switch (filterAspect) {
-
-                    case 'annotationType':
-                        
-                        collectedAnnotationsPerAspect[currentAspectID] = {
-                            'userID': annotationCollection[anno].data.source.url.creator,
-                            'label': annotationCollection[anno].data.source.url["advene:type_title"],
-                            'color' : (annotationCollection[anno].data.source.url["advene:type_color"]) ? annotationCollection[anno].data.source.url["advene:type_color"] : '444444',
-                            'annotations': []
-                        };
-
-                        break;
-
-                    case 'creatorId': 
-                        
-                        collectedAnnotationsPerAspect[currentAspectID] = {
-                            'userID': annotationCollection[anno].data.creatorId,
-                            'label': annotationCollection[anno].data.creator,
-                            'color' : (userInDatabase) ? '#'+ userInDatabase.color : '#444444',
-                            'annotations': []
-                        };
-
-                        break;
-
-                    // A row per type of annotation (a Timelines view's "One per type"): named as the type filter names
-                    // it, in the theme's accent colour (its annotations can be by several users)
-                    case 'type':
-
-                        collectedAnnotationsPerAspect[currentAspectID] = {
-                            'userID': annotationCollection[anno].data.creatorId,
-                            'label': FrameTrail.module('Localization').typeName(currentAspectID),
-                            'color' : 'var(--accent-color)',
-                            'annotations': []
-                        };
-
-                        break;
-
-                    default: 
-                        
-                        collectedAnnotationsPerAspect[currentAspectID] = {
-                            'userID': annotationCollection[anno].data.creatorId,
-                            'label': currentAspectID,
-                            'color' : (userInDatabase) ? '#'+ userInDatabase.color : '#444444',
-                            'annotations': []
-                        };
-
-                        break;
-
-                }
-
-                if (typeof getAnnotationTypeValues !== 'undefined') {
-                    collectedAnnotationsPerAspect[currentAspectID]['annotationTypeValues'] = getAnnotationTypeValues(currentAspectID);
-                }
-                
-            }
-
-            collectedAnnotationsPerAspect[currentAspectID]['annotations'].push(annotationCollection[anno]);
-        }
-
-        collectedAnnotationsPerAspectData = [];
-        for (var obj in collectedAnnotationsPerAspect) {
-            collectedAnnotationsPerAspectData.push(collectedAnnotationsPerAspect[obj]);
-        }
-
-        if (sortBy) {
-            collectedAnnotationsPerAspectData.sort(function(a, b) {
-                if (a[sortBy] < b[sortBy])
-                    return -1;
-                if (a[sortBy] > b[sortBy])
-                    return 1;
-                if (a[sortBy] == b[sortBy]) {
-                    if (a.label < b.label) 
-                        return -1;
-                    if (a.label > b.label)
-                        return 1;
-                    return 0;
-                }
-            });
-        }
-
-        var customTimelineOrder = null;
-        if (typeof prioritizedAnnotationTypes !== 'undefined' && prioritizedAnnotationTypes.length != 0) {
-            customTimelineOrder = [];
-            for (var i = 0; i < prioritizedAnnotationTypes.length; i++) {
-                customTimelineOrder.push(prioritizedAnnotationTypes[i].label);
-            }
-        }
-        if (customTimelineOrder) {
-            collectedAnnotationsPerAspectData.sort(function(a, b) {
-                if (customTimelineOrder.indexOf(b.label) != -1) {
-                    return 1;
+            if (!byId[id]) {
+                var user = users[annotation.data.creatorId],
+                    row  = { id: String(id), userID: annotation.data.creatorId, annotations: [] };
+                if (aspect === 'type') {
+                    row.label = FrameTrail.module('Localization').typeName(id);
+                    row.color = 'var(--accent-color)';
+                    row.icon  = 'icon-category';
                 } else {
-                    return -1;
+                    row.label = (aspect === 'creatorId') ? annotation.data.creator : String(id);
+                    // The colour comes from data: set as a property, it can only be a colour
+                    row.color = user ? '#' + user.color : '#444444';
+                    row.icon  = (aspect === 'creatorId') ? 'icon-user' : 'icon-tag';
                 }
+                byId[id] = row;
+                list.push(row);
+            }
+
+            byId[id].annotations.push(annotation);
+
+        });
+
+        list.sort(function(a, b) {
+            var x = String(a[sortBy] == null ? '' : a[sortBy]),
+                y = String(b[sortBy] == null ? '' : b[sortBy]);
+            return (x < y) ? -1 : (x > y) ? 1 : ((a.label < b.label) ? -1 : (a.label > b.label) ? 1 : 0);
+        });
+
+        return list;
+
+    }
+
+    /**
+     * The rows of a Timelines rendering by tags (filterAspect "tags"): one per tag without a group
+     * (TagModel.getScheme: in order of rank, then label), then one per tag no definition names (by id). An annotation
+     * lies in the row of each such tag it names, directly or through one of its values. With rowTags (a view's
+     * collectionFilter.tags) only their rows: a value names the row of its group.
+     *
+     * @method rowsByTags
+     * @param {Array} annotations
+     * @param {Array} [rowTags]
+     * @return {Array} [{ id, label, description, color, icon, scale, levels, values, annotations, known }]
+     */
+    function rowsByTags(annotations, rowTags) {
+
+        var TagModel = FrameTrail.module('TagModel'),
+            scheme   = TagModel.getScheme(),
+            places   = scheme.tags,
+            rowOf    = function(tag) { return places[tag] ? places[tag].row : String(tag); },
+            only     = (Array.isArray(rowTags) && rowTags.length) ? rowTags.map(rowOf) : null,
+            byId     = Object.create(null),
+            list     = [];
+
+        annotations.forEach(function(annotation) {
+            var seen = [];
+            (Array.isArray(annotation.data.tags) ? annotation.data.tags : []).forEach(function(tag) {
+                if (typeof tag !== 'string' || !tag) return;
+                var row = rowOf(tag);
+                if (seen.indexOf(row) !== -1 || (only && only.indexOf(row) === -1)) return;
+                seen.push(row);
+                (byId[row] = byId[row] || []).push(annotation);
             });
-            collectedAnnotationsPerAspectData.sort(function(a, b) {
-                if (customTimelineOrder.indexOf(a.label) != -1 && customTimelineOrder.indexOf(b.label) != -1) {
-                    if (customTimelineOrder.indexOf(a.label) < customTimelineOrder.indexOf(b.label)) {
-                        return -1;
-                    }
-                    if (customTimelineOrder.indexOf(a.label) > customTimelineOrder.indexOf(b.label)) {
-                        return 1;
-                    }
-                } else {
-                    return 0;
-                }
+        });
+
+        var tagRow = function(row, rowAnnotations, known) {
+            return {
+                id:          row.id,
+                label:       row.label,
+                description: row.description,
+                color:       TagModel.colorOf(row.id) || 'var(--accent-color)',
+                icon:        'icon-tag',
+                scale:       (row.values.length && row.scale === 'ordinal') ? 'ordinal' : 'nominal',
+                levels:      row.values.length,
+                values:      row.values,
+                annotations: rowAnnotations,
+                known:       known
+            };
+        };
+
+        scheme.rows.forEach(function(row) {
+            if (!byId[row.id]) return;
+            list.push(tagRow(row, byId[row.id], true));
+            delete byId[row.id];
+        });
+
+        Object.keys(byId).sort().forEach(function(id) {
+            list.push(tagRow({ id: id, label: id, description: '', scale: 'nominal', values: [] }, byId[id], false));
+        });
+
+        return list;
+
+    }
+
+    /**
+     * The values of a row an annotation names (tags that are values of the row's group), in their order in its tags,
+     * and how they relate (frametrail:tagRelation: "evolving" or "contrasting", when it names two or more; else null).
+     *
+     * @method valuesInRow
+     * @param {Object} annotation
+     * @param {Object} row a row of rowsByTags
+     * @return {Object} { values: [ids], relation }
+     */
+    function valuesInRow(annotation, row) {
+
+        var places = FrameTrail.module('TagModel').getScheme().tags,
+            values = [];
+
+        (Array.isArray(annotation.data.tags) ? annotation.data.tags : []).forEach(function(tag) {
+            var place = places[tag];
+            if (place && place.row === row.id && place.level > 0 && values.indexOf(tag) === -1) { values.push(tag); }
+        });
+
+        var relation = annotation.data.tagRelation;
+
+        return { values: values, relation: (values.length > 1 && (relation === 'evolving' || relation === 'contrasting')) ? relation : null };
+
+    }
+
+    /**
+     * A CSS colour (a custom property of the theme, a colour mixed by the browser) as the browser draws it, for a canvas:
+     * worked out on a probe in the player, where the theme's properties are.
+     *
+     * @method resolvedColor
+     * @param {String} css
+     * @return {String}
+     */
+    function resolvedColor(css) {
+        var target = FrameTrail.getState('target');
+        if (typeof target === 'string') { target = document.querySelector(target); }
+        var scope = (target && (target.querySelector('.mainContainer') || target)) || document.body,
+            probe = document.createElement('span');
+        probe.style.cssText = 'position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden;';
+        probe.style.color = css;
+        scope.appendChild(probe);
+        var drawn = window.getComputedStyle(probe).color;
+        probe.remove();
+        return drawn || '#888888';
+    }
+
+    // A piece of a bar's drawing: from bottom, as high as height (percent of the row), in colour.
+    function tagValuePiece(box, color, bottom, height) {
+        var piece = document.createElement('div');
+        piece.className = 'tagValue';
+        piece.style.bottom = bottom + '%';
+        piece.style.height = height + '%';
+        if (color) piece.style.setProperty('--tag-color', color);
+        box.appendChild(piece);
+        return piece;
+    }
+
+    /**
+     * I draw what an annotation's bar in a row by tags shows: its values in their colours (TagModel.colorOf; the
+     * row's colour where it names only the group). On an ordinal scale a value is as high as its level among the
+     * values. One value: a bar; several at once: equal shares one above the other (as high as the highest of them);
+     * contrasting: on an ordinal scale bars of their own heights in front of each other (the lowest in front), else
+     * shares with a line between them; evolving: one shape that goes from each value's height and colour to the next
+     * (clip-path and a gradient).
+     *
+     * @method drawTagValues
+     * @param {HTMLElement} element the bar (renderCompareTimelineItem)
+     * @param {Object} annotation
+     * @param {Object} row a row of rowsByTags
+     */
+    function drawTagValues(element, annotation, row) {
+
+        var TagModel = FrameTrail.module('TagModel'),
+            places   = TagModel.getScheme().tags,
+            found    = valuesInRow(annotation, row),
+            values   = found.values,
+            relation = found.relation,
+            ordinal  = row.scale === 'ordinal',
+            height   = function(tag) { return ordinal ? (100 * places[tag].level / places[tag].levels) : 100; },
+            color    = function(tag) { return TagModel.colorOf(tag) || row.color; },
+            box      = document.createElement('div');
+
+        box.className = 'tagValues';
+        if (relation) { element.setAttribute('data-relation', relation); }
+
+        // A graph (frametrail:graphdata) is drawn in the colour of its value, or its row, on the row's ground: as high
+        // as each of its numbers, where a coloured bar behind it would show the opposite
+        var graph = element.querySelector(':scope > .graphDataContainer');
+        if (graph) {
+            var ink = resolvedColor(values.length ? color(values[0]) : row.color);
+            graph.querySelectorAll('canvas').forEach(function(canvas) {
+                var context = canvas.getContext('2d');
+                context.globalCompositeOperation = 'source-in';
+                context.fillStyle = ink;
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.globalCompositeOperation = 'source-over';
             });
+            return;
         }
+
+        if (!values.length) {
+
+            tagValuePiece(box, row.color, 0, 100);
+
+        } else if (relation === 'evolving') {
+
+            var shape  = tagValuePiece(box, null, 0, 100),
+                points = values.map(function(tag, i) {
+                    return (100 * i / (values.length - 1)) + '% ' + (100 - height(tag)) + '%';
+                });
+            shape.classList.add('evolving');
+            shape.style.clipPath = 'polygon(' + points.join(', ') + ', 100% 100%, 0% 100%)';
+            shape.style.background = 'linear-gradient(to right, ' + values.map(color).join(', ') + ')';
+
+        } else if (relation === 'contrasting' && ordinal) {
+
+            values.slice().sort(function(a, b) { return height(b) - height(a); }).forEach(function(tag) {
+                tagValuePiece(box, color(tag), 0, height(tag)).classList.add('contrasting', 'overlapping');
+            });
+
+        } else {
+
+            var top   = ordinal ? Math.max.apply(null, values.map(height)) : 100,
+                share = top / values.length;
+            values.forEach(function(tag, i) {
+                var piece = tagValuePiece(box, color(tag), i * share, share);
+                if (relation === 'contrasting') { piece.classList.add('contrasting'); }
+            });
+
+        }
+
+        // Beneath a graph of the annotation (frametrail:graphdata), which is drawn over its values
+        element.insertBefore(box, element.querySelector(':scope > .graphDataContainer'));
+
+    }
+
+    /**
+     * I put the legend of a row by tags into its label: each value of the row's group that its annotations name, in
+     * the group's order, with its colour (the description as tooltip), then "→" and "vs" where some of them evolve or
+     * contrast. Hovering or focusing an entry fades the bars that do not have it (see legendHighlight).
+     *
+     * @method renderTagLegend
+     * @param {HTMLElement} container
+     * @param {Object} row a row of rowsByTags
+     */
+    function renderTagLegend(container, row) {
+
+        var TagModel  = FrameTrail.module('TagModel'),
+            used      = Object.create(null),
+            relations = Object.create(null);
+
+        row.annotations.forEach(function(annotation) {
+            var found = valuesInRow(annotation, row);
+            found.values.forEach(function(tag) { used[tag] = true; });
+            if (found.relation) { relations[found.relation] = true; }
+        });
+
+        var entry = function(text, title, color, key, value) {
+            var el = document.createElement('span');
+            el.className = 'timelineLegendLabel';
+            el.tabIndex = 0;
+            el.setAttribute(key, value);
+            if (title) { el.title = title; }
+            var swatch = document.createElement('span');
+            swatch.className = 'timelineLegendSwatch';
+            if (color) { swatch.style.setProperty('--tag-color', color); }
+            el.appendChild(swatch);
+            el.appendChild(document.createTextNode(text));
+            container.appendChild(el);
+            return el;
+        };
+
+        row.values.forEach(function(value) {
+            if (used[value.id]) { entry(value.label, value.description, TagModel.colorOf(value.id) || row.color, 'data-tag', value.id); }
+        });
+        if (relations.evolving) {
+            entry('→', labels['TimelinesValuesEvolving'], null, 'data-relation', 'evolving').classList.add('relationEntry');
+        }
+        if (relations.contrasting) {
+            entry('vs', labels['TimelinesValuesContrasting'], null, 'data-relation', 'contrasting').classList.add('relationEntry');
+        }
+
+    }
+
+    /**
+     * I let the legends of a rendering of timelines highlight what they name: while an entry is hovered or has the
+     * focus, its row's bars that have the value (or the relation) stay and the others fade.
+     *
+     * @method legendHighlight
+     * @param {HTMLElement} scroller the rendering's .timelineZoomScroller
+     */
+    function legendHighlight(scroller) {
+
+        var on = function(entry) {
+            var wrapper = entry.closest('.userTimelineWrapper');
+            if (!wrapper) return;
+            var tag      = entry.getAttribute('data-tag'),
+                relation = entry.getAttribute('data-relation');
+            wrapper.classList.add('legendFocus');
+            entry.classList.add('active');
+            wrapper.querySelectorAll('.compareTimelineElement').forEach(function(bar) {
+                var match = tag ? (bar._tagIds || []).indexOf(tag) !== -1 : bar.getAttribute('data-relation') === relation;
+                bar.classList.toggle('legendMatch', match);
+            });
+        };
+
+        var off = function(entry) {
+            var wrapper = entry.closest('.userTimelineWrapper');
+            if (!wrapper) return;
+            wrapper.classList.remove('legendFocus');
+            entry.classList.remove('active');
+            wrapper.querySelectorAll('.legendMatch').forEach(function(bar) { bar.classList.remove('legendMatch'); });
+        };
+
+        var crossing = function(evt, enter) {
+            var entry = evt.target.closest('.timelineLegendLabel');
+            if (!entry || (evt.relatedTarget && entry.contains(evt.relatedTarget))) return;
+            if (enter) { on(entry); } else { off(entry); }
+        };
+
+        scroller.addEventListener('mouseover', function(evt) { crossing(evt, true); });
+        scroller.addEventListener('mouseout',  function(evt) { crossing(evt, false); });
+        scroller.addEventListener('focusin',   function(evt) { crossing(evt, true); });
+        scroller.addEventListener('focusout',  function(evt) { crossing(evt, false); });
+
+    }
+
+    /**
+     * I render a list of annotation timelines: a row of bars over the hypervideo's time per user, per type of
+     * annotation, per tag or per value of another field of the annotations (filterAspect), with the row's name, a
+     * CSV export of its annotations and, by tags, a legend; a playhead; rows that can be dragged into another order;
+     * a preview on hovering a bar, a seek on clicking it, and bars that can be dragged (onto the editor's annotation
+     * timeline, which copies them).
+     *
+     * @method renderAnnotationTimelines
+     * @param {Array|Object} annotationCollection
+     * @param {HTMLElement} targetElement
+     * @param {String} filterAspect creatorId (default), type, tags, or another field
+     * @param {String} sortBy a property of the rows by a field (label); rows by tags keep their scheme's order
+     * @param {Boolean} zoomControls
+     * @param {Array} [rowTags] by tags: only these tags' rows (a view's collectionFilter.tags)
+     */
+    function renderAnnotationTimelines(annotationCollection, targetElement, filterAspect, sortBy, zoomControls, rowTags) {
+
+        var aspect      = filterAspect || 'creatorId',
+            byTags      = aspect === 'tags',
+            annotations = collectionItems(annotationCollection),
+            rows        = byTags ? rowsByTags(annotations, rowTags) : rowsByField(annotations, aspect, sortBy || 'label'),
+            ownUserID   = FrameTrail.module('UserManagement').userID;
 
         var timelineZoomWrapper = document.createElement('div');
         timelineZoomWrapper.className = 'timelineZoomWrapper';
@@ -1101,6 +1339,7 @@
         timelineZoomScroller.className = 'timelineZoomScroller';
 
         timelineZoomWrapper.appendChild(timelineZoomScroller);
+        targetElement.classList.toggle('rowsByTags', byTags);
 
         // Keep userLabels visible when scrolling horizontally
         timelineZoomWrapper.addEventListener('scroll', function(evt) {
@@ -1141,155 +1380,67 @@
             targetElement.appendChild(zoomControlsWrapper);
         }
 
-        for (var i=0; i<collectedAnnotationsPerAspectData.length; i++) {
+        var movieTitle = String(FrameTrail.module('HypervideoModel').hypervideoName || '').replace(/<\/?[^>]+(>|$)/g, "");
 
-            if (filterAspect === 'creatorId' && collectedAnnotationsPerAspectData[i].userID === FrameTrail.module('UserManagement').userID) {
-                continue;
+        rows.forEach(function(row) {
+
+            if (aspect === 'creatorId' && row.userID === ownUserID) {
+                return;
             }
-                        
-            var aspectLabel =  collectedAnnotationsPerAspectData[i].label,
-                aspectColor = collectedAnnotationsPerAspectData[i].color,
-                aspectValues = collectedAnnotationsPerAspectData[i].annotationTypeValues;
 
-            //console.log(aspectLabel);
-
-            var iconClass = (filterAspect == 'creatorId') ? 'icon-user' : (filterAspect == 'type') ? 'icon-category' : 'icon-tag';
-            
-            var movieTitle = FrameTrail.module('HypervideoModel').hypervideoName.replace(/<\/?[^>]+(>|$)/g, "");
-            var exportFileName = movieTitle +'_' + aspectLabel;
-            if (filterAspect == 'creatorId') {
-                exportFileName += '_' + collectedAnnotationsPerAspectData[i].userID;
+            var exportFileName = movieTitle + '_' + row.label;
+            if (aspect === 'creatorId') {
+                exportFileName += '_' + row.userID;
             }
             exportFileName = exportFileName.replace(/[\s:]/g, '-').replace(/[|&;:$%@<>()+,]/g, '').replace(/__/g, '_').replace(/--/g, '-');
-            var exportData = getAnnotationDataAsCSV(collectedAnnotationsPerAspectData[i].annotations);
-            var exportButtonString = '<a class="exportTimelineDataButton" title="'+ labels['MessageAnnotationExportAsCSV'] +'" download="'+ FrameTrailMarkup.escapeAttribute(exportFileName) +'.csv" href="'+ FrameTrailMarkup.escapeAttribute(exportData) +'">'+ labels['GenericExportData'] +' (CSV)</a>';
 
             var _utw = document.createElement('div');
             _utw.innerHTML = '<div class="userTimelineWrapper">'
                             +   '    <div class="userLabel">'
-                            +   '        <span class="'+ iconClass +'"></span>'
-                            +   '        <span>'+ FrameTrailMarkup.escapeText(aspectLabel) + '</span>'+exportButtonString
+                            +   '        <span class="'+ row.icon +'"></span>'
+                            +   '        <span class="userLabelText"></span>'
+                            +   '        <a class="exportTimelineDataButton" href="#" title="'+ labels['MessageAnnotationExportAsCSV'] +'" download="'+ FrameTrailMarkup.escapeAttribute(exportFileName) +'.csv">'+ labels['GenericExportData'] +' (CSV)</a>'
                             +   '        <div class="timelineValues"></div>'
                             +   '    </div>'
                             +   '    <div class="userTimeline"></div>'
                             +   '</div>';
             var userTimelineWrapper = _utw.firstElementChild,
-                legendContainer = userTimelineWrapper.querySelector('.timelineValues'),
-                userTimeline = userTimelineWrapper.querySelector('.userTimeline');
+                labelElement        = userTimelineWrapper.querySelector('.userLabel'),
+                legendContainer     = userTimelineWrapper.querySelector('.timelineValues'),
+                userTimeline        = userTimelineWrapper.querySelector('.userTimeline');
 
-            // The colour comes from data (a user's, an annotation type's): set as a property, it can only be a colour
-            userTimelineWrapper.querySelector('.userLabel').style.color = aspectColor;
+            labelElement.querySelector('.userLabelText').textContent = row.label;
+            if (row.description) { labelElement.querySelector('.userLabelText').title = row.description; }
 
-            if (aspectValues && aspectValues.values.length != 0) {
-                
-                var evolvingValuesLegendElement = document.createElement('span');
-                evolvingValuesLegendElement.className = 'timelineLegendLabel';
-                evolvingValuesLegendElement.setAttribute('data-origin-type', 'ao:EvolvingValuesAnnotationType');
-                evolvingValuesLegendElement.title = 'Evolving Values';
-                evolvingValuesLegendElement.style.color = '#777';
-                evolvingValuesLegendElement.textContent = 'TO';
-                var contrastingValuesLegendElement = document.createElement('span');
-                contrastingValuesLegendElement.className = 'timelineLegendLabel';
-                contrastingValuesLegendElement.setAttribute('data-origin-type', 'ao:ContrastingValuesAnnotationType');
-                contrastingValuesLegendElement.title = 'Contrasting Values';
-                contrastingValuesLegendElement.style.color = '#777';
-                contrastingValuesLegendElement.textContent = 'VS';
+            // The colour comes from data (a user's, a tag's): set as a property, it can only be a colour
+            labelElement.style.color = row.color;
 
-                evolvingValuesLegendElement.addEventListener('mouseenter', function(evt) {
-                    var thisOriginType = this.getAttribute('data-origin-type');
-                    Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = '0.2'; });
-                    this.style.opacity = '1';
-                    var _tl = this.closest('.userLabel').nextElementSibling;
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type]), [data-timeline-color]').forEach(function(el) { el.classList.remove('opaque'); });
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type])').forEach(function(el) { el.classList.add('transparentBackground'); });
-                    _tl.querySelectorAll('.compareTimelineElement[data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"]), [data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"])').forEach(function(el) { el.classList.add('opaque'); });
-                });
-                evolvingValuesLegendElement.addEventListener('mouseleave', function(evt) {
-                    Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = ''; });
-                    var _tl = this.closest('.userLabel').nextElementSibling;
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type]), [data-origin-type]').forEach(function(el) { el.classList.remove('opaque'); });
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type])').forEach(function(el) { el.classList.remove('transparentBackground'); });
-                });
-                contrastingValuesLegendElement.addEventListener('mouseenter', function(evt) {
-                    var thisOriginType = this.getAttribute('data-origin-type');
-                    Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = '0.2'; });
-                    this.style.opacity = '1';
-                    var _tl = this.closest('.userLabel').nextElementSibling;
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type]), [data-timeline-color]').forEach(function(el) { el.classList.remove('opaque'); });
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type])').forEach(function(el) { el.classList.add('transparentBackground'); });
-                    _tl.querySelectorAll('.compareTimelineElement[data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"]), [data-origin-type]:not([data-origin-type="'+ CSS.escape(String(thisOriginType)) +'"])').forEach(function(el) { el.classList.add('opaque'); });
-                });
-                contrastingValuesLegendElement.addEventListener('mouseleave', function(evt) {
-                    Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = ''; });
-                    var _tl = this.closest('.userLabel').nextElementSibling;
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type]), [data-origin-type]').forEach(function(el) { el.classList.remove('opaque'); });
-                    _tl.querySelectorAll('.compareTimelineElement:not([data-origin-type])').forEach(function(el) { el.classList.remove('transparentBackground'); });
-                });
-                legendContainer.append(evolvingValuesLegendElement, contrastingValuesLegendElement);
+            userTimelineWrapper._row = row;
+            userTimelineWrapper.dataset.rowId = row.id;
 
-                for (var v=0; v<aspectValues.values.length; v++) {
-                    var numericRatio = aspectValues.values[v].elementNumericValue / aspectValues.maxNumericValue,
-                        relativeHeight = 100 * (numericRatio),
-                        timelineColor = (aspectValues.maxNumericValue) ? Math.round(numericRatio * 12) : v*1 + 1;
-                    var valueLegendElement = document.createElement('span');
-                    valueLegendElement.className = 'timelineLegendLabel';
-                    valueLegendElement.setAttribute('data-numeric-value', aspectValues.values[v].elementNumericValue);
-                    if (aspectLabel.indexOf('Colour Range') != -1 || aspectLabel.indexOf('Colour Accent') != -1) {
-                        valueLegendElement.setAttribute('data-timeline-color', aspectValues.values[v].name);
-                        valueLegendElement.style.color = aspectValues.values[v].name;
-                    } else {
-                        valueLegendElement.setAttribute('data-timeline-color', timelineColor);
-                    }
-                    valueLegendElement.textContent = aspectValues.values[v].name;
-                    valueLegendElement.addEventListener('mouseenter', function(evt) {
-                        var thisColor = this.getAttribute('data-timeline-color');
-                        Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = '0.2'; });
-                        this.style.opacity = '1';
-                        var _tl = this.closest('.userLabel').nextElementSibling;
-                        _tl.querySelectorAll('.compareTimelineElement:not([data-timeline-color]), [data-timeline-color]').forEach(function(el) { el.classList.remove('opaque'); });
-                        _tl.querySelectorAll('.compareTimelineElement:not([data-timeline-color])').forEach(function(el) { el.classList.add('transparentBackground'); });
-                        _tl.querySelectorAll('.compareTimelineElement[data-timeline-color]:not([data-timeline-color="'+ CSS.escape(String(thisColor)) +'"]), [data-timeline-color]:not([data-timeline-color="'+ CSS.escape(String(thisColor)) +'"])').forEach(function(el) { el.classList.add('opaque'); });
-                    });
-                    valueLegendElement.addEventListener('mouseleave', function(evt) {
-                        Array.from(this.parentElement.children).forEach(function(c) { c.style.opacity = ''; });
-                        var _tl = this.closest('.userLabel').nextElementSibling;
-                        _tl.querySelectorAll('.compareTimelineElement:not([data-timeline-color]), [data-timeline-color]').forEach(function(el) { el.classList.remove('opaque'); });
-                        _tl.querySelectorAll('.compareTimelineElement:not([data-timeline-color])').forEach(function(el) { el.classList.remove('transparentBackground'); });
-                    });
-                    legendContainer.appendChild(valueLegendElement);
+            if (byTags) {
+                renderTagLegend(legendContainer, row);
+                userTimelineWrapper.style.setProperty('--tag-row-color', row.color);
+                if (row.scale === 'ordinal') {
+                    userTimeline.classList.add('ordinalRow');
+                    userTimeline.style.setProperty('--tag-levels', String(row.levels));
                 }
             }
 
-            var firstAnnotation = (collectedAnnotationsPerAspectData[i].annotations[0]) ? collectedAnnotationsPerAspectData[i].annotations[0] : null,
-                timelineMaxValue = 1;
-            if (firstAnnotation && firstAnnotation.data.source.url.body && firstAnnotation.data.source.url.body.maxNumericValue && firstAnnotation.data.source.url['advene:type'] != 'ShotDuration') {
-                timelineMaxValue = firstAnnotation.data.source.url.body.maxNumericValue;
-                //console.log(gridLevels);
-                for (var gl=1; gl<timelineMaxValue; gl++) {
-                    var bottomValue = 100 * (gl / timelineMaxValue);
-                    userTimeline.insertAdjacentHTML('beforeend', '<div class="horizontalGridLine" style="bottom: '+ bottomValue +'%;"></div>');
-                }
-            }
-
-            userTimelineWrapper.dataset.timelineMaxValue = timelineMaxValue;
-            userTimelineWrapper.dataset.typeLabel = aspectLabel;
-            
             var overlapLeft = false,
                 overlapRight = false;
 
-            for (var idx in collectedAnnotationsPerAspectData[i].annotations) {
-                var compareTimelineItem = collectedAnnotationsPerAspectData[i].annotations[idx].renderCompareTimelineItem();
+            row.annotations.forEach(function(annotation) {
+                var compareTimelineItem = annotation.renderCompareTimelineItem();
                 if (compareTimelineItem.classList.contains('overlapLeft')) overlapLeft = true;
                 if (compareTimelineItem.classList.contains('overlapRight')) overlapRight = true;
-                //TODO: Fix conflict between aspectColor and value (in same element)
-                compareTimelineItem.style.backgroundColor = aspectColor;
-                if (compareTimelineItem.getAttribute('data-origin-type') == 'ao:EvolvingValuesAnnotationType') {
-                    var _path = compareTimelineItem.querySelector('path');
-                    if (_path) { _path.setAttribute('fill', aspectColor); }
+                if (byTags) {
+                    drawTagValues(compareTimelineItem, annotation, row);
+                } else {
+                    compareTimelineItem.style.backgroundColor = row.color;
                 }
-
                 userTimeline.appendChild(compareTimelineItem);
-            }
+            });
 
             if (overlapLeft) {
                 userTimeline.insertAdjacentHTML('beforeend', '<div class="overlapIndicatorLeft"><span class="icon-angle-double-left"></span></div>');
@@ -1300,24 +1451,39 @@
 
             timelineZoomScroller.appendChild(userTimelineWrapper);
 
-        }
+        });
 
         // Add playhead indicator
         var playhead = document.createElement('div');
         playhead.className = 'timelinePlayhead';
         timelineZoomScroller.appendChild(playhead);
 
-        // Update playhead position on timeupdate
-        FrameTrail.addEventListener('timeupdate', function() {
-            var duration = FrameTrail.module('HypervideoModel').duration;
-            if (duration === 0) return;
-            var currentTime = FrameTrail.module('HypervideoController').currentTime;
-            playhead.style.left = ((currentTime / duration) * 100) + '%';
+        // A row's CSV is made when it is asked for, as a file the link then downloads
+        timelineZoomScroller.addEventListener('click', function(evt) {
+            var link = evt.target.closest('.exportTimelineDataButton');
+            if (!link) return;
+            var wrapper = link.closest('.userTimelineWrapper');
+            if (!wrapper || !wrapper._row) { evt.preventDefault(); return; }
+            if (link._objectURL) { URL.revokeObjectURL(link._objectURL); }
+            link._objectURL = getAnnotationDataAsCSV(wrapper._row.annotations, byTags ? wrapper._row : null);
+            link.href = link._objectURL;
         });
+
+        // A click on a bar goes to its start
+        timelineZoomScroller.addEventListener('click', function(evt) {
+            var bar = evt.target.closest('.compareTimelineElement');
+            if (!bar || !timelineZoomScroller.contains(bar)) return;
+            FrameTrail.module('HypervideoController').currentTime = parseFloat(bar.getAttribute('data-start')) + 0.05;
+        });
+
+        if (byTags) {
+            legendHighlight(timelineZoomScroller);
+        }
 
         targetElement.appendChild(timelineZoomWrapper);
 
         makeTimelinesSortable(timelineZoomScroller);
+        addTimelineRender({ scroller: timelineZoomScroller, playhead: playhead, interactable: makeTimelineItemsDraggable(timelineZoomScroller) });
 
         // Set up preview popup (detach to body on hover to escape overflow clipping)
         FrameTrail.module('TimelineController').setupPreviewPopup(timelineZoomWrapper, '.compareTimelineElement');
@@ -1325,32 +1491,96 @@
     }
 
     /**
-     * I prepare the annotationData for the CSV File Export.
-     * @method getAnnotationDataAsCSV
-     * @param {Array} annotationData
+     * I let the bars of a rendering of timelines be dragged, all through one setup: a copy of the bar follows the
+     * pointer up and down, and the editor's annotation timeline takes it as a copy of the annotation (see
+     * makeTimelineDroppable).
+     *
+     * @method makeTimelineItemsDraggable
+     * @param {HTMLElement} scroller
+     * @return {Object} the interactable (unset once the rows are gone)
      */
-    function getAnnotationDataAsCSV(annotationData) {
-        var csvString = 'StartTime\tEndTime\tValue\n';
+    function makeTimelineItemsDraggable(scroller) {
 
-        for (var i = 0; i < annotationData.length; i++) {
-            var annotationContent = annotationData[i].data.name;
-            if (annotationData[i].data.type == 'text' || annotationData[i].data.type == 'html') {
-                if (annotationData[i].data.attributes.text && annotationData[i].data.attributes.text.length != 0) {
-                    // Only its text: parsed in a document of its own, where nothing of it loads or runs
-                    var _t = document.implementation.createHTMLDocument('').createElement('div');
-                    _t.innerHTML = annotationData[i].data.attributes.text;
-                    annotationContent = _t.textContent;
-                } else {
-                    annotationContent = '';
+        var dragClone = null;
+
+        return interact('.compareTimelineElement', { context: scroller }).draggable({
+            listeners: {
+                start: function(e) {
+                    var rect = e.target.getBoundingClientRect();
+                    dragClone = e.target.cloneNode(true);
+                    dragClone.style.position = 'fixed';
+                    dragClone.style.zIndex = '1000';
+                    dragClone.style.pointerEvents = 'auto';
+                    dragClone.style.boxSizing = 'border-box';
+                    dragClone.style.width = rect.width + 'px';
+                    dragClone.style.height = rect.height + 'px';
+                    dragClone.style.left = rect.left + 'px';
+                    dragClone.style.top = rect.top + 'px';
+                    dragClone.classList.add('ft-drag-clone');
+                    document.body.appendChild(dragClone);
+                    e.target.classList.add('dragPlaceholder');
+                    document.body.classList.add('ft-dragging');
+                },
+                move: function(e) {
+                    if (dragClone) {
+                        dragClone.style.top = (parseFloat(dragClone.style.top) + e.dy) + 'px';
+                    }
+                },
+                end: function(e) {
+                    e.target.classList.remove('dragPlaceholder');
+                    if (dragClone) { dragClone.remove(); dragClone = null; }
+                    document.body.classList.remove('ft-dragging');
                 }
             }
-            if (annotationData[i].data.source.url.target && annotationData[i].data.source.url.target.selector["advene:end"]) {
-                var startTime = annotationData[i].data.source.url.target.selector["advene:begin"],
-                    endTime = annotationData[i].data.source.url.target.selector["advene:end"];
-                csvString += startTime +'\t' + endTime +'\t'+ annotationContent +'\n';
-            } else {
-                csvString += annotationData[i].data.start +'\t' + annotationData[i].data.end +'\t'+ annotationContent +'\n';
+        });
+
+    }
+
+    /**
+     * The text of a text, HTML or entity annotation as plain text: its HTML (stored escaped: getTextHTML), parsed in a
+     * document of its own, where nothing of it loads or runs.
+     *
+     * @method plainTextOf
+     * @param {Object} annotation
+     * @return {String}
+     */
+    function plainTextOf(annotation) {
+        var item = annotation.resourceItem,
+            html = (item && typeof item.getTextHTML === 'function') ? item.getTextHTML() : ((annotation.data.attributes && annotation.data.attributes.text) || '');
+        return new DOMParser().parseFromString(html || '', 'text/html').body.textContent;
+    }
+
+    // A field of a tab-separated line: its tabs and line breaks as spaces.
+    function csvField(value) {
+        return String(value == null ? '' : value).replace(/[\t\r\n]+/g, ' ');
+    }
+
+    /**
+     * I prepare the annotationData for the CSV File Export: start, end and what each annotation says (its name, or
+     * the text of a text or HTML annotation), separated by tabs. For a row by tags also its values there, joined by
+     * "→" where they evolve, "vs" where they contrast, "," otherwise.
+     *
+     * @method getAnnotationDataAsCSV
+     * @param {Array} annotationData
+     * @param {Object} [tagRow] a row of rowsByTags
+     * @return {String} an object URL of the file
+     */
+    function getAnnotationDataAsCSV(annotationData, tagRow) {
+
+        var TagModel  = FrameTrail.module('TagModel'),
+            csvString = tagRow ? 'StartTime\tEndTime\tValue\tText\n' : 'StartTime\tEndTime\tValue\n';
+
+        for (var i = 0; i < annotationData.length; i++) {
+            var data = annotationData[i].data,
+                annotationContent = (data.type == 'text' || data.type == 'html') ? plainTextOf(annotationData[i]) : data.name;
+            var line = [data.start, data.end];
+            if (tagRow) {
+                var found = valuesInRow(annotationData[i], tagRow),
+                    joint = (found.relation === 'evolving') ? ' → ' : (found.relation === 'contrasting') ? ' vs ' : ', ';
+                line.push(found.values.map(function(tag) { return TagModel.getTag(tag).label; }).join(joint));
             }
+            line.push(annotationContent);
+            csvString += line.map(csvField).join('\t') + '\n';
         }
 
         var csvBlob = new Blob([csvString], { type: "text/csv;charset=utf-8" });
@@ -1442,6 +1672,7 @@
         findTopMostActiveAnnotation: findTopMostActiveAnnotation,
         renderPropertiesControls:    renderPropertiesControls,
         renderAnnotationTimelines:   renderAnnotationTimelines,
+        plainTextOf:                 plainTextOf,
         selectAnnotation:            selectAnnotation,
 
         /**

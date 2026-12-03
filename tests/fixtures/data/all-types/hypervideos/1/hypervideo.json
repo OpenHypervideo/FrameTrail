@@ -55,6 +55,27 @@
                     "onClickContentItem": "",
                     "filterAspect": "creatorId",
                     "zoomControls": false
+                },
+                {
+                    "type": "Timelines",
+                    "name": "Codes",
+                    "description": "",
+                    "icon": "",
+                    "cssClass": "",
+                    "contentSize": "medium",
+                    "initClosed": false,
+                    "collectionFilter": {
+                        "tags": [
+                            "fieldsize",
+                            "mood",
+                            "remark"
+                        ],
+                        "types": [],
+                        "users": [],
+                        "text": ""
+                    },
+                    "filterAspect": "tags",
+                    "zoomControls": false
                 }
             ],
             "areaBottom": [

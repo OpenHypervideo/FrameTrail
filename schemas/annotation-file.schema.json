@@ -24,6 +24,11 @@
                 "created": { "$ref": "common.schema.json#/$defs/created" },
                 "generator": { "$ref": "common.schema.json#/$defs/generator" },
                 "frametrail:tags": { "$ref": "common.schema.json#/$defs/tags" },
+                "frametrail:tagRelation": {
+                    "description": "How two or more of the annotation's tags that are values of one group (tagdefinitions.json, group) relate, in their order in frametrail:tags. evolving: the value changes from the first to the last over the annotation's time span (a zoom from a medium shot to a close-up), drawn as a slope from one value's level to the next; contrasting: the values stand against each other at the same time (A versus B). Missing or null: the values all hold at once (day, exterior, urban). Applies to every group of which the annotation has two or more values.",
+                    "type": ["string", "null"],
+                    "enum": ["evolving", "contrasting", null]
+                },
                 "frametrail:pause": { "$ref": "common.schema.json#/$defs/pause" },
                 "frametrail:uri": {
                     "description": "IRI the annotation is about, e.g. a Linked Data entity.",

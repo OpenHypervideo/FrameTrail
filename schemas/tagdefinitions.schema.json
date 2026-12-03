@@ -2,24 +2,42 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://frametrail.org/schemas/1/tagdefinitions.schema.json",
     "title": "FrameTrail tag definitions",
-    "description": "Tag definitions: _data/tagdefinitions.json. Keys are tag ids, values the tag's label and description. Items refer to tags by id in frametrail:tags, and annotation thumbnails carry the ids as class names, so an id never changes once items use it.",
+    "description": "Tag definitions: _data/tagdefinitions.json. Keys are tag ids, values the tag's label and description, and where tags form a scheme of codes (a group and its values: Field Size and its close-up, medium shot, …) the group, scale, rank and colour. Items refer to tags by id in frametrail:tags, and annotation thumbnails and the bars of Timelines views carry the ids as class names, so an id never changes once items use it.",
     "oneOf": [
         {
             "type": "object",
             "additionalProperties": {
                 "oneOf": [
                     {
-                        "description": "A tag: one label and an optional description.",
+                        "description": "A tag: one label and an optional description; optionally a value of a group, with a place among its values and a colour.",
                         "type": "object",
                         "required": ["label"],
                         "properties": {
                             "label": {
-                                "description": "The tag's name, as editors see it in the tag pickers and in Manage Tags.",
+                                "description": "The tag's name, as editors see it in the tag pickers and in Manage Tags, and viewers in the rows and legends of a Timelines view by tags. Unique among the values of its group, and among the tags without a group.",
                                 "type": "string",
                                 "pattern": "\\S"
                             },
                             "description": {
-                                "description": "What the tag is for. Shown in Manage Tags.",
+                                "description": "What the tag is for. Shown in Manage Tags, and as the tooltip of its row and legend entry in a Timelines view by tags.",
+                                "type": "string"
+                            },
+                            "group": {
+                                "description": "The id of the tag this one is a value of: a scheme of codes, such as \"fieldsize-closeup\" in the group \"fieldsize\". The group is another defined tag without a group of its own (one level); otherwise this tag counts as one without a group. A Timelines view by tags (filterAspect tags) has a row per tag without a group and draws a group's values in its row, and a view's collectionFilter.tags that names a group also lets its values through. Missing: no group.",
+                                "type": "string"
+                            },
+                            "scale": {
+                                "description": "For a group: whether its values are ordered. ordinal: in a Timelines view by tags each value's bar is as high as its place among the values (in their order: rank, then label), over a grid of one line per value; nominal: every bar is as high as the row. Has no effect on a tag without values.",
+                                "type": "string",
+                                "enum": ["nominal", "ordinal"],
+                                "default": "nominal"
+                            },
+                            "rank": {
+                                "description": "The tag's place among the values of its group, or for a tag without a group among the rows of a Timelines view by tags: tags with a rank come first, the smaller first, then the others by label. Only the order counts, not the distance between ranks.",
+                                "type": "number"
+                            },
+                            "color": {
+                                "description": "The tag's colour where FrameTrail draws it: its bars and legend entry in a Timelines view by tags (a group's colour: its row's label, and bars of annotations that name only the group), and a dot beside its label in the tag pickers and with showTags. A CSS colour (#e3743a, rgb(…), a name) or a theme colour (theme:accent, theme:background, theme:text). Missing: a colour of the theme's palette for tags, by the value's place in its group (an ordinal scale runs from --tag-scale-low to --tag-scale-high, a nominal one takes --tag-palette-1 to --tag-palette-12 in turn).",
                                 "type": "string"
                             }
                         }

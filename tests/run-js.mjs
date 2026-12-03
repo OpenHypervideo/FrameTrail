@@ -1048,11 +1048,64 @@ describe('FrameTrailSerializer', () => {
         assert.notEqual(Serializer.tagLabelKey('Café'), Serializer.tagLabelKey('Cafe'));
     });
 
-    test('usedTagIds: the tags a hypervideo bundle\'s items name; a hypervideo bundle carries their definitions', () => {
+    test('usedTagIds: the tags a hypervideo bundle\'s items name; a hypervideo bundle carries their definitions and their groups', () => {
         const bundle = Serializer.readBundle(readDataFolder(path.join(FIXTURES, 'data', 'all-types')), 'folder', { bundle: 'hypervideo', id: '1' });
-        assert.deepStrictEqual(Serializer.usedTagIds(bundle), ['demo']);
-        assert.deepStrictEqual(Object.keys(bundle.tagdefinitions), ['demo'], 'only the tags it names');
+        assert.deepStrictEqual(Serializer.usedTagIds(bundle), ['demo', 'fieldsize-long', 'fieldsize-close', 'fieldsize-medium', 'mood-calm', 'mood-tense', 'remark']);
+        assert.deepStrictEqual(Object.keys(bundle.tagdefinitions).sort(), ['demo', 'fieldsize', 'fieldsize-close', 'fieldsize-long', 'fieldsize-medium', 'mood', 'mood-calm', 'mood-tense', 'remark'], 'only the tags it names, and their groups');
         assert.deepStrictEqual(Serializer.usedTagIds({ hypervideo: { contents: [{ 'frametrail:tags': ['a', 'b'] }] }, annotations: { files: { 1: [{ 'frametrail:tags': ['b', 'c', 5] }] } } }), ['a', 'b', 'c']);
+        assert.deepStrictEqual(Serializer.usedTagIds({ hypervideo: { contents: [{ 'frametrail:tags': ['v', 'x'] }] } }, { v: { label: 'V', group: 'g' }, g: { label: 'G' }, x: { label: 'X', group: 'gone' } }), ['v', 'x', 'g'], 'a group is added when it is defined');
+    });
+
+    test('tagFields, tagGroup: what a tag says beyond its text; a group counts when it is another defined tag without a group', () => {
+        assert.deepStrictEqual(Serializer.tagFields({ label: 'Close-up', group: 'size', scale: 'ordinal', rank: 8, color: ' #cf3239 ' }), { color: '#cf3239', group: 'size', scale: 'ordinal', rank: 8 });
+        assert.deepStrictEqual(Serializer.tagFields({ label: 'X', scale: 'interval', rank: '2', color: '', group: 5 }), { color: null, group: null, scale: 'nominal', rank: null }, 'what is not valid is as if missing');
+        assert.deepStrictEqual(Serializer.tagFields({ en: { label: 'Lecture', group: 'g' } }), { color: null, group: null, scale: 'nominal', rank: null }, 'a legacy entry has none');
+        assert.deepStrictEqual(Serializer.tagFields(undefined), { color: null, group: null, scale: 'nominal', rank: null });
+        const defs = { size: { label: 'Size' }, near: { label: 'near', group: 'size' }, deep: { label: 'deep', group: 'near' }, self: { label: 'Self', group: 'self' }, lost: { label: 'Lost', group: 'gone' } };
+        assert.equal(Serializer.tagGroup(defs, 'near'), 'size');
+        assert.equal(Serializer.tagGroup(defs, 'deep'), null, 'one level: a value of a value has no group');
+        assert.equal(Serializer.tagGroup(defs, 'self'), null);
+        assert.equal(Serializer.tagGroup(defs, 'lost'), null);
+        assert.equal(Serializer.tagGroup(defs, 'size'), null);
+        assert.equal(Serializer.tagGroup(defs, 'nothing'), null);
+    });
+
+    test('tagScheme: rows and their values by rank, then label; values have levels', () => {
+        const scheme = Serializer.tagScheme({
+            mood:      { label: 'Music Mood' },
+            'mood-b':  { label: 'tense', group: 'mood' },
+            'mood-a':  { label: 'calm', group: 'mood' },
+            size:      { label: 'Field Size', scale: 'ordinal', rank: 1 },
+            'size-n':  { label: 'neither', group: 'size' },
+            'size-cu': { label: 'close-up', group: 'size', rank: 8, color: '#f00' },
+            'size-ls': { label: 'long shot', group: 'size', rank: 3 },
+            constructor: { label: 'Aardvark' },
+            deep:      { label: 'deep', group: 'size-cu' }
+        }, 'en');
+        assert.deepStrictEqual(scheme.rows.map((row) => row.id), ['size', 'constructor', 'deep', 'mood'], 'ranked first, then by label');
+        assert.deepStrictEqual(scheme.rows[0].values.map((value) => [value.id, value.level]), [['size-ls', 1], ['size-cu', 2], ['size-n', 3]]);
+        assert.equal(scheme.rows[0].scale, 'ordinal');
+        assert.equal(scheme.rows[0].values[1].color, '#f00');
+        assert.deepStrictEqual(scheme.rows[3].values.map((value) => value.id), ['mood-a', 'mood-b']);
+        assert.deepStrictEqual(scheme.tags['size-cu'], { row: 'size', level: 2, levels: 3 });
+        assert.deepStrictEqual(scheme.tags.size, { row: 'size', level: 0, levels: 3 });
+        assert.deepStrictEqual(scheme.tags.deep, { row: 'deep', level: 0, levels: 0 }, 'a value of a value is a row of its own');
+        assert.deepStrictEqual(Serializer.tagScheme([]), { rows: [], tags: Object.create(null) });
+    });
+
+    test('frametrail:tagRelation is read, written next to the tags and kept', () => {
+        const stored = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'data', 'all-types', 'hypervideos', '1', 'annotations', '1.json'), 'utf8'))[0],
+              parsed = Serializer.parseAnnotation(stored);
+        assert.equal(parsed.tagRelation, 'evolving');
+        assert.deepStrictEqual(Serializer.serializeAnnotation(parsed), stored);
+        parsed.tagRelation = 'contrasting';
+        assert.equal(Serializer.serializeAnnotation(parsed)['frametrail:tagRelation'], 'contrasting');
+        parsed.tagRelation = null;
+        assert.ok(!('frametrail:tagRelation' in Serializer.serializeAnnotation(parsed)), 'none: not written');
+        // A new annotation (nothing stored to merge with): the relation right after the tags
+        const created = JSON.parse(JSON.stringify(Serializer.parseAnnotation(stored))),
+              keys    = Object.keys(Serializer.serializeAnnotation(created));
+        assert.equal(keys.indexOf('frametrail:tagRelation'), keys.indexOf('frametrail:tags') + 1);
     });
 
     test("DATA-MODEL.md's table of resource types matches the serializer and the schemas", () => {
@@ -3332,6 +3385,14 @@ describe('FrameTrailMarkup', () => {
             const property = Markup.cssColor(name).replace(/^var\((--[a-z-]+)\)$/, '$1');
             assert.ok(new RegExp('\\s' + property + ':').test(css), property);
         }
+    });
+
+    test('colorValue: a colour as cssColor writes it, a theme colour as its custom property', () => {
+        assert.equal(Markup.colorValue(' #cf3239 '), '#cf3239');
+        assert.equal(Markup.colorValue('theme:accent'), 'var(--accent-color)');
+        assert.equal(Markup.colorValue('theme:sparkle'), '');
+        assert.equal(Markup.colorValue(5), '');
+        assert.equal(Markup.colorValue(''), '');
     });
 
     test('lint knows the theme colours FrameTrailMarkup draws', () => {

@@ -1677,29 +1677,91 @@ FrameTrail.defineType(
                             return null;
                         }
 
-                        function setTag(target, tag, on) {
-                            if (!target) return;
-                            if (!Array.isArray(target.data.tags)) { target.data.tags = []; }
-                            var at = target.data.tags.indexOf(tag);
-                            if (on && at === -1) { target.data.tags.push(tag); }
-                            if (!on && at !== -1) { target.data.tags.splice(at, 1); }
+                        function changed() {
                             FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
                             FrameTrail.module('ViewLayout').updateManagedContent();
                             FrameTrail.module('ViewLayout').updateContentInContentViews();
                             if (tagPicker && tagPicker.element.isConnected) { tagPicker.refresh(); }
                             if (display && display.element.isConnected) { display.refresh(); }
+                            syncRelation();
+                        }
+
+                        // A tag put back by undo goes where it was: the order of a group's values counts (tagRelation)
+                        function setTag(target, tag, on, position) {
+                            if (!target) return;
+                            if (!Array.isArray(target.data.tags)) { target.data.tags = []; }
+                            var at = target.data.tags.indexOf(tag);
+                            if (on && at === -1) {
+                                if (typeof position === 'number' && position >= 0 && position <= target.data.tags.length) {
+                                    target.data.tags.splice(position, 0, tag);
+                                } else {
+                                    target.data.tags.push(tag);
+                                }
+                            }
+                            if (!on && at !== -1) { target.data.tags.splice(at, 1); }
+                            if (target === annotation) { changed(); } else {
+                                FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
+                                FrameTrail.module('ViewLayout').updateContentInContentViews();
+                            }
                         }
 
                         // One undo step for each tag added or removed.
                         function changeTag(tag, on) {
+                            var position = (annotation.data.tags || []).indexOf(tag);
                             setTag(annotation, tag, on);
                             FrameTrail.module('UndoManager').register({
                                 category: 'annotations',
                                 description: self.labels['SidebarMyAnnotations'] + ' Tag',
-                                undo: function() { setTag(findAnnotation(), tag, !on); },
+                                undo: function() { setTag(findAnnotation(), tag, !on, on ? undefined : position); },
                                 redo: function() { setTag(findAnnotation(), tag, on); }
                             });
                         }
+
+                        // How two or more values of one group relate (tagRelation): shown only where it has such values
+                        var relation = document.createElement('div');
+                        relation.className = 'annotationTagRelation';
+                        relation.innerHTML = '<label>' + self.labels['TagRelation'] + '</label>'
+                                           + '<div class="custom-select"><select aria-label="' + FrameTrailMarkup.escapeAttribute(self.labels['TagRelation']) + '">'
+                                           + '<option value="">' + self.labels['TagRelationAtOnce'] + '</option>'
+                                           + '<option value="evolving">' + self.labels['TagRelationEvolving'] + '</option>'
+                                           + '<option value="contrasting">' + self.labels['TagRelationContrasting'] + '</option>'
+                                           + '</select></div>';
+                        var relationSelect = relation.querySelector('select');
+
+                        function syncRelation() {
+                            var TagModel = FrameTrail.module('TagModel'),
+                                places   = TagModel ? TagModel.getScheme().tags : {},
+                                perRow   = Object.create(null),
+                                several  = (annotation.data.tags || []).some(function(tag) {
+                                    var place = places[tag];
+                                    if (!place || place.level === 0) return false;
+                                    perRow[place.row] = (perRow[place.row] || 0) + 1;
+                                    return perRow[place.row] > 1;
+                                });
+                            relation.hidden = !several;
+                            relationSelect.value = (annotation.data.tagRelation === 'evolving' || annotation.data.tagRelation === 'contrasting') ? annotation.data.tagRelation : '';
+                        }
+
+                        function setRelation(target, value) {
+                            if (!target) return;
+                            target.data.tagRelation = value || null;
+                            if (target === annotation) { changed(); } else {
+                                FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
+                                FrameTrail.module('ViewLayout').updateContentInContentViews();
+                            }
+                        }
+
+                        relationSelect.addEventListener('change', function() {
+                            var before = annotation.data.tagRelation || null,
+                                after  = relationSelect.value || null;
+                            setRelation(annotation, after);
+                            FrameTrail.module('UndoManager').register({
+                                category: 'annotations',
+                                description: self.labels['SidebarMyAnnotations'] + ' ' + self.labels['TagRelation'],
+                                undo: function() { setRelation(findAnnotation(), before); },
+                                redo: function() { setRelation(findAnnotation(), after); }
+                            });
+                        });
 
                         if (!FrameTrail.module('TagPicker')) return;
 
@@ -1709,6 +1771,8 @@ FrameTrail.defineType(
                             onRemove: function(tag) { changeTag(tag, false); }
                         });
                         header.querySelector('.annotationTags').appendChild(tagPicker.element);
+                        header.querySelector('.annotationTags').appendChild(relation);
+                        syncRelation();
 
                     })(annotation.data.created);
 

@@ -56,7 +56,7 @@
             "type": ["string", "object"]
         },
         "tags": {
-            "description": "Tags of the item. Tag names are the keys of _data/tagdefinitions.json.",
+            "description": "Tags of the item. Tag names are the keys of _data/tagdefinitions.json. Their order counts for an annotation whose frametrail:tagRelation says how the values of a group relate (from the first to the last).",
             "type": "array",
             "items": { "type": "string" }
         },

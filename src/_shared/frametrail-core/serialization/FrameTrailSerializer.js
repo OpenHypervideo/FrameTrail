@@ -380,6 +380,12 @@
         return (typeof value === 'boolean') ? value : undefined;
     }
 
+    // frametrail:tagRelation as it is stored: how two or more values (tags) of one group on an annotation relate,
+    // "evolving" or "contrasting" (see tagScheme). Another text is kept as it is (and means nothing); missing is null.
+    function relationOf(value) {
+        return (typeof value === 'string' && value.length) ? value : null;
+    }
+
     // What the editor gave quiz and hotspot overlays before frametrail:pause existed,
     // and the action preset that pauses (spaces, quotes and the semicolon aside).
     var PAUSE_SNIPPETS = ["FrameTrail.module('HypervideoController').pause()", "hypervideo.pause()"];
@@ -736,6 +742,7 @@
             "resourceId":         body["frametrail:resourceId"],
             "attributes":         objectOrEmpty(body['frametrail:attributes']) || {},
             "tags":               data['frametrail:tags'],
+            "tagRelation":        relationOf(data['frametrail:tagRelation']),
             "pause":              pauseOf(data['frametrail:pause']),
             "source":             source,
             "graphData":          data['frametrail:graphdata']     || null,
@@ -772,6 +779,7 @@
             "type":     "Annotation",
             "frametrail:type": "Annotation",
             "frametrail:tags": annotation.tags || [],
+            "frametrail:tagRelation": relationOf(annotation.tagRelation) || undefined,
             "frametrail:pause": pauseOf(annotation.pause),
             "frametrail:uri":  annotation.uri || null,
             "frametrail:graphdata":     (annotation.graphData != null)     ? annotation.graphData     : undefined,
@@ -977,6 +985,119 @@
     }
 
     /**
+     * I return what an entry of tagdefinitions.json says beyond its text:
+     * { color, group, scale, rank }. color: a CSS colour or theme colour as
+     * stored, else null; group: the id of the tag this one is a value of, as
+     * stored (whether it counts is tagGroup's question), else null; scale:
+     * "ordinal" when stored so, else "nominal"; rank: a number, else null.
+     * A legacy entry (a label per language) has none of them.
+     *
+     * @method tagFields
+     * @param {Object} entry a value of tagdefinitions.json, or undefined
+     * @return {Object} { color, group, scale, rank }
+     */
+    function tagFields(entry) {
+
+        var one  = isObject(entry) && typeof entry.label === 'string',
+            text = function(value) { return (one && typeof value === 'string' && value.trim().length) ? value.trim() : null; };
+
+        return {
+            color: text(one ? entry.color : null),
+            group: text(one ? entry.group : null),
+            scale: (one && entry.scale === 'ordinal') ? 'ordinal' : 'nominal',
+            rank:  (one && typeof entry.rank === 'number' && isFinite(entry.rank)) ? entry.rank : null
+        };
+
+    }
+
+    /**
+     * I return the group a tag is a value of: the tag its group names, when
+     * that is another defined tag with no group of its own. Groups have one
+     * level: a tag whose group is not defined, is itself, or has a group
+     * (also in a loop) counts as a tag without a group.
+     *
+     * @method tagGroup
+     * @param {Object} definitions tagdefinitions.json
+     * @param {String} id
+     * @return {String|null}
+     */
+    function tagGroup(definitions, id) {
+
+        var defs  = isObject(definitions) ? definitions : {},
+            group = has(defs, id) ? tagFields(defs[id]).group : null;
+
+        if (group === null || group === String(id) || !has(defs, group) || tagFields(defs[group]).group !== null) { return null; }
+
+        return group;
+
+    }
+
+    /**
+     * I put the tag definitions in the order in which they are shown as a
+     * scheme (the rows of a Timelines view by tags, their legends, Manage
+     * Tags): every tag without a group (tagGroup) is a row; the tags of a
+     * group are its values. Rows, and the values of each row, are sorted by
+     * rank (tags with a rank first, the smaller first), then by label, then
+     * by id. A row's values have the levels 1 to n in that order: the height
+     * of a value on an ordinal scale is its level / n (only its place counts,
+     * not the distance of ranks).
+     *
+     *     { rows: [{ id, label, description, color, rank, scale,
+     *                values: [{ id, label, description, color, rank, level }] }],
+     *       tags: { <id>: { row, level, levels } } }   // a row's own entry has level 0
+     *
+     * Labels are read as tagEntry reads them, in language.
+     *
+     * @method tagScheme
+     * @param {Object} definitions tagdefinitions.json
+     * @param {String} [language]
+     * @return {Object}
+     */
+    function tagScheme(definitions, language) {
+
+        var defs = isObject(definitions) ? definitions : {},
+            ids  = Object.keys(defs),
+            info = function(id) {
+                var text   = tagEntry(defs[id], id, language),
+                    fields = tagFields(defs[id]);
+                return { id: id, label: text.label, description: text.description, color: fields.color, rank: fields.rank, scale: fields.scale };
+            },
+            order = function(a, b) {
+                if (a.rank !== null && b.rank === null) { return -1; }
+                if (a.rank === null && b.rank !== null) { return 1; }
+                if (a.rank !== null && a.rank !== b.rank) { return a.rank - b.rank; }
+                return String(a.label).localeCompare(String(b.label), language || undefined, { sensitivity: 'base' })
+                    || (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0));
+            },
+            rows   = [],
+            values = Object.create(null),
+            tags   = Object.create(null);
+
+        ids.forEach(function(id) {
+            var group = tagGroup(defs, id);
+            if (group === null) {
+                rows.push(info(id));
+            } else {
+                (values[group] = values[group] || []).push(info(id));
+            }
+        });
+
+        rows.sort(order);
+
+        rows.forEach(function(row) {
+            var list = (values[row.id] || []).sort(order);
+            row.values = list.map(function(value, i) {
+                tags[value.id] = { row: row.id, level: i + 1, levels: list.length };
+                return { id: value.id, label: value.label, description: value.description, color: value.color, rank: value.rank, level: i + 1 };
+            });
+            tags[row.id] = { row: row.id, level: 0, levels: list.length };
+        });
+
+        return { rows: rows, tags: tags };
+
+    }
+
+    /**
      * I return what tells tag labels apart: two labels with the same key name
      * the same tag ("Fact check" and " fact  Check"), so a new tag cannot take
      * an existing one's label. Accents count ("Café" is not "Cafe").
@@ -1024,12 +1145,16 @@
     /**
      * I return the ids of the tags the items of a hypervideo bundle name: its
      * overlays and code snippets and every annotation file's annotations.
+     * Given the definitions, also the groups of those tags (after them, in
+     * the order first needed), so a bundle that carries the definitions of
+     * its tags carries what makes them values of a group too.
      *
      * @method usedTagIds
      * @param {Object} bundle a hypervideo bundle
+     * @param {Object} [definitions] tagdefinitions.json
      * @return {Array} ids, in the order first named
      */
-    function usedTagIds(bundle) {
+    function usedTagIds(bundle, definitions) {
 
         var used  = [],
             hv    = bundle.hypervideo || {},
@@ -1045,6 +1170,13 @@
                 if (typeof tag === 'string' && used.indexOf(tag) < 0) { used.push(tag); }
             });
         });
+
+        if (isObject(definitions)) {
+            used.slice().forEach(function(tag) {
+                var group = has(definitions, tag) ? tagFields(definitions[tag]).group : null;
+                if (group !== null && has(definitions, group) && used.indexOf(group) < 0) { used.push(group); }
+            });
+        }
 
         return used;
 
@@ -1493,7 +1625,7 @@
             // The definitions of the tags its items name, so their labels travel with it.
             var definitions = folderFile(files, 'tagdefinitions.json');
             if (isObject(definitions)) {
-                usedTagIds(bundle).forEach(function(tag) {
+                usedTagIds(bundle, definitions).forEach(function(tag) {
                     if (!has(definitions, tag)) { return; }
                     bundle.tagdefinitions = bundle.tagdefinitions || {};
                     bundle.tagdefinitions[tag] = definitions[tag];
@@ -2054,6 +2186,9 @@
         normalizeConfig:         normalizeConfig,
 
         tagEntry:                tagEntry,
+        tagFields:               tagFields,
+        tagGroup:                tagGroup,
+        tagScheme:               tagScheme,
         tagLabelKey:             tagLabelKey,
         tagID:                   tagID,
         usedTagIds:              usedTagIds,

@@ -111,8 +111,8 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `Localization` | Multi-language string management (en, de, fr) |
 | `ResourceManager` | Resource CRUD operations |
 | `ViewResources` | Resource gallery/grid view |
-| `TagModel` | Tag definitions and filtering |
-| `TagPicker` | The tag field of the annotation panel and the content-view filter: chips, a popover list, creating tags |
+| `TagModel` | Tag definitions, their scheme (groups of values, ranks, scales, colours: `getScheme()`, `colorOf()`) and filtering |
+| `TagPicker` | The tag field of the annotation panel and the content-view filter: chips, a popover list, creating tags; a value of a group as "Group · value", with a dot of its colour |
 | `ManageTagsDialog` | Manage Tags: tag definitions edited in place, with their usage |
 | `ManageUsersDialog` | User administration for admins |
 | `Collaboration` | Locks per scope (hypervideo, library, settings) and notices of changes made elsewhere: on a server through `collabSync`, in a local folder or project file by comparing file versions |

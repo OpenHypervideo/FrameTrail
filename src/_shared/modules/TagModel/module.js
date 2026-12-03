@@ -8,6 +8,13 @@
  * description per tag id), add, change and delete them, and tell where tags
  * are used.
  *
+ * Tags may form a scheme of codes: a tag whose group names another tag is a
+ * value of that group (one level), placed among its values by rank, and a
+ * group may be an ordinal scale. scheme() gives the rows and values in their
+ * order (FrameTrailSerializer.tagScheme), colorOf() the colour a tag is drawn
+ * in. A label is unique among the values of its group, and among the tags
+ * without a group.
+ *
  * Any user who can edit may add a tag (canCreate); only admins change and
  * delete them (canManage). An id never changes: items name tags by id, and
  * annotation thumbnails carry the ids as class names. A new tag's id is made
@@ -29,7 +36,9 @@
         // Written on this page: the init option no longer says what the
         // definitions are, and in memory (download, static) nothing else does.
         written   = false,
-        listeners = [];
+        listeners = [],
+        // tagScheme of the definitions, made when first asked for after they changed
+        scheme    = null;
 
 
     function isObject(value) {
@@ -61,6 +70,7 @@
 
     function setTags(data) {
         tags = definitionsOf(data);
+        scheme = null;
         listeners.slice().forEach(function(listener) {
             try { listener(); } catch (e) { console.error('TagModel listener:', e); }
         });
@@ -148,20 +158,104 @@
     }
 
 
+    function has(definitions, id) {
+        return Object.prototype.hasOwnProperty.call(definitions, id);
+    }
+
+    /**
+     * The definitions as a scheme: { rows, tags } (FrameTrailSerializer.tagScheme), in the interface language.
+     *
+     * @method getScheme
+     * @return {Object}
+     */
+    function getScheme() {
+        var lang = language();
+        if (!scheme || scheme.language !== lang) {
+            scheme = Serializer.tagScheme(tags, lang);
+            scheme.language = lang;
+        }
+        return scheme;
+    }
+
     /**
      * A tag as the interface shows it. A tag that is not defined (any more)
-     * has its id as label and known false.
+     * has its id as label and known false. group is the group the tag counts
+     * as a value of (FrameTrailSerializer.tagGroup), groupLabel its label;
+     * color the colour as stored (colorOf gives the one drawn); scale and rank
+     * as stored (scale "nominal" when not "ordinal"); hasValues whether other
+     * tags are values of this one.
      *
      * @method getTag
      * @param {String} id
-     * @return {Object} { id, label, description, known }
+     * @return {Object} { id, label, description, known, color, group, groupLabel, scale, rank, hasValues }
      */
     function getTag(id) {
 
-        var entry = Object.prototype.hasOwnProperty.call(tags, id) ? tags[id] : undefined,
-            text  = Serializer.tagEntry(entry, id, language());
+        var entry  = has(tags, id) ? tags[id] : undefined,
+            lang   = language(),
+            text   = Serializer.tagEntry(entry, id, lang),
+            fields = Serializer.tagFields(entry),
+            group  = Serializer.tagGroup(tags, id),
+            place  = getScheme().tags[id];
 
-        return { id: String(id), label: text.label, description: text.description, known: entry !== undefined };
+        return {
+            id:          String(id),
+            label:       text.label,
+            description: text.description,
+            known:       entry !== undefined,
+            color:       fields.color,
+            group:       group,
+            groupLabel:  (group !== null) ? Serializer.tagEntry(tags[group], group, lang).label : null,
+            scale:       fields.scale,
+            rank:        fields.rank,
+            hasValues:   !!(place && place.level === 0 && place.levels > 0)
+        };
+
+    }
+
+    /**
+     * The colour of the theme's palette for tags at a value's place in its group: on an ordinal scale one of the
+     * twelve steps --tag-scale-1 to --tag-scale-12, spread over the levels (the first value the lowest step, the
+     * last the highest); otherwise --tag-palette-1 to --tag-palette-12 in turn.
+     *
+     * @method paletteColor
+     * @param {String} scale  "ordinal" or "nominal"
+     * @param {Number} level  1 to levels
+     * @param {Number} levels
+     * @return {String} a CSS value
+     */
+    function paletteColor(scale, level, levels) {
+        if (scale === 'ordinal') {
+            var step = (levels > 1) ? 1 + Math.round(11 * (level - 1) / (levels - 1)) : 12;
+            return 'var(--tag-scale-' + step + ')';
+        }
+        return 'var(--tag-palette-' + (((Math.max(1, level) - 1) % 12) + 1) + ')';
+    }
+
+    /**
+     * The colour a tag is drawn in: its own (a CSS colour or a theme colour, FrameTrailMarkup.colorValue), else
+     * for a value of a group the palette's colour at its place (paletteColor), else '' (a tag without a group and
+     * without a colour of its own: the caller's default).
+     *
+     * @method colorOf
+     * @param {String} id
+     * @return {String} a CSS value, or ''
+     */
+    function colorOf(id) {
+
+        var own = has(tags, id) ? window.FrameTrailMarkup.colorValue(Serializer.tagFields(tags[id]).color) : '';
+        if (own) return own;
+
+        var s     = getScheme(),
+            place = s.tags[id];
+        if (!place || place.level === 0) return '';
+
+        var row = null;
+        for (var i = 0; i < s.rows.length; i++) {
+            if (s.rows[i].id === place.row) { row = s.rows[i]; break; }
+        }
+
+        return paletteColor(row ? row.scale : 'nominal', place.level, place.levels);
 
     }
 
@@ -179,15 +273,20 @@
 
     }
 
-    function findIn(definitions, label, exceptId) {
+    // The tag of definitions with this label among the values of group (null or missing: among the tags without a
+    // group), other than exceptId.
+    function findIn(definitions, label, exceptId, group) {
 
-        var key  = Serializer.tagLabelKey(label),
-            lang = language(),
-            ids  = Object.keys(definitionsOf(definitions));
+        var defs  = definitionsOf(definitions),
+            key   = Serializer.tagLabelKey(label),
+            lang  = language(),
+            ids   = Object.keys(defs),
+            among = (group === undefined) ? null : group;
 
         for (var i = 0; i < ids.length; i++) {
             if (ids[i] === exceptId) continue;
-            if (Serializer.tagLabelKey(Serializer.tagEntry(definitions[ids[i]], ids[i], lang).label) === key) {
+            if (Serializer.tagGroup(defs, ids[i]) !== among) continue;
+            if (Serializer.tagLabelKey(Serializer.tagEntry(defs[ids[i]], ids[i], lang).label) === key) {
                 return ids[i];
             }
         }
@@ -199,10 +298,11 @@
     /**
      * @method findByLabel
      * @param {String} label
+     * @param {String} [group] among the values of this group (default: the tags without a group)
      * @return {Object|null} the tag with this label (case and white space do not matter)
      */
-    function findByLabel(label) {
-        var id = findIn(tags, label);
+    function findByLabel(label, group) {
+        var id = findIn(tags, label, undefined, group);
         return (id === null) ? null : getTag(id);
     }
 
@@ -222,7 +322,7 @@
     function matches(tag, query) {
         var q = fold(query).trim();
         if (!q) return true;
-        return [tag.label, tag.description, tag.id].some(function(text) { return fold(text).indexOf(q) !== -1; });
+        return [tag.label, tag.description, tag.id, tag.groupLabel].some(function(text) { return fold(text).indexOf(q) !== -1; });
     }
 
 
@@ -285,33 +385,130 @@
         return null;
     }
 
+    /**
+     * The fields of a tag beyond its text, as a change: { color, group, scale, rank }, each key only when it is to
+     * change (undefined: kept), null to remove it. scale "nominal" is the default and removes it too; a rank is a
+     * number (also given as text). Gives { change } or { failure } (colorInvalid, scaleInvalid, rankInvalid).
+     */
+    function cleanFields(fields) {
+
+        var change = {},
+            given  = isObject(fields) ? fields : {},
+            blank  = function(value) { return value === null || (typeof value === 'string' && !value.trim()); };
+
+        if (given.color !== undefined) {
+            if (blank(given.color)) {
+                change.color = null;
+            } else if (typeof given.color === 'string' && given.color.trim().length <= 100 && window.FrameTrailMarkup.colorValue(given.color)) {
+                change.color = given.color.trim();
+            } else {
+                return { failure: failure('colorInvalid') };
+            }
+        }
+
+        if (given.group !== undefined) {
+            change.group = blank(given.group) ? null : String(given.group);
+        }
+
+        if (given.scale !== undefined) {
+            if (blank(given.scale) || given.scale === 'nominal') {
+                change.scale = null;
+            } else if (given.scale === 'ordinal') {
+                change.scale = 'ordinal';
+            } else {
+                return { failure: failure('scaleInvalid') };
+            }
+        }
+
+        if (given.rank !== undefined) {
+            var rank = (typeof given.rank === 'string') ? given.rank.trim() : given.rank;
+            if (blank(rank)) {
+                change.rank = null;
+            } else if (isFinite(Number(rank)) && (typeof rank === 'number' || /^[-+]?(\d+\.?\d*|\.\d+)$/.test(rank))) {
+                change.rank = Number(rank);
+            } else {
+                return { failure: failure('rankInvalid') };
+            }
+        }
+
+        return { change: change };
+
+    }
+
+    // The group a tag would be a value of after change: the change's (null: none), else the one it has.
+    function groupAfter(definitions, id, change) {
+        return has(change, 'group') ? change.group : Serializer.tagGroup(definitions, id);
+    }
+
+    // Why id cannot be a value of group in definitions (groupInvalid), or null when it can: a group is another
+    // defined tag without a group of its own, and a tag that has values cannot become a value itself.
+    function groupProblem(definitions, id, group) {
+        if (group === null) return null;
+        var defs = definitionsOf(definitions);
+        if (group === id || !has(defs, group) || Serializer.tagFields(defs[group]).group !== null) return failure('groupInvalid');
+        if (id !== null && Object.keys(defs).some(function(other) { return other !== id && Serializer.tagGroup(defs, other) === id; })) {
+            return failure('groupInvalid');
+        }
+        return null;
+    }
+
+    // The entry a tag has after a change: what was stored (a one-label entry; a legacy one is replaced) with the new
+    // text and fields, its other keys kept.
+    function entryAfter(old, text, change) {
+        var entry = (isObject(old) && typeof old.label === 'string') ? Object.assign({}, old) : {};
+        entry.label = text.label;
+        entry.description = text.description;
+        Object.keys(change).forEach(function(key) {
+            if (change[key] === null) { delete entry[key]; } else { entry[key] = change[key]; }
+        });
+        return entry;
+    }
+
+    // The fields of a change as parameters of tagAdd and tagSet: '' removes one, a missing one is kept.
+    function fieldParams(params, change) {
+        ['color', 'group', 'scale', 'rank'].forEach(function(key) {
+            if (has(change, key)) { params[key] = (change[key] === null) ? '' : String(change[key]); }
+        });
+        return params;
+    }
+
 
     /**
-     * I add a tag with this label, or give the one that has it already.
+     * I add a tag with this label, or give the one that has it already
+     * (among the values of the group fields name, or the tags without one).
      *
      * @method addTag
      * @param {String} label
      * @param {String} [description]
+     * @param {Object} [fields] { color, group, scale, rank } (see setTag)
      * @return {Promise} the tag's id; rejects with { code, message }
      */
-    function addTag(label, description) {
+    function addTag(label, description, fields) {
 
         var text    = cleanText(label, description),
-            invalid = checkLabel(text.label);
+            invalid = checkLabel(text.label),
+            cleaned = cleanFields(fields);
 
         if (invalid) return Promise.reject(invalid);
+        if (cleaned.failure) return Promise.reject(cleaned.failure);
         if (!canCreate()) return Promise.reject(failure('notAllowed'));
 
-        var existing = findIn(tags, text.label);
+        var extra = cleaned.change,
+            group = has(extra, 'group') ? extra.group : null,
+            wrong = groupProblem(tags, null, group);
+
+        if (wrong) return Promise.reject(wrong);
+
+        var existing = findIn(tags, text.label, undefined, group);
         if (existing !== null) return Promise.resolve(existing);
 
         if (storageMode() !== 'server') {
             var id;
             return change(function(data) {
-                var found = findIn(data, text.label);
+                var found = findIn(data, text.label, undefined, group);
                 if (found !== null) { id = found; return data; }
                 id = Serializer.tagID(text.label, data);
-                data[id] = { label: text.label, description: text.description };
+                data[id] = entryAfter(undefined, text, extra);
                 return data;
             }).then(function() { return id; });
         }
@@ -321,7 +518,7 @@
         // one meant, else make another id from them once more.
         var attempt = function(retry) {
             var id = Serializer.tagID(text.label, tags);
-            return serverPost({ a: 'tagAdd', tagName: id, label: text.label, description: text.description }).then(function(json) {
+            return serverPost(fieldParams({ a: 'tagAdd', tagName: id, label: text.label, description: text.description }, extra)).then(function(json) {
                 if (String(json.code) === '0') {
                     written = true;
                     setTags(json.response);
@@ -329,7 +526,7 @@
                 }
                 if (String(json.code) === '5') {
                     setTags(json.response);
-                    var found = findIn(tags, text.label);
+                    var found = findIn(tags, text.label, undefined, group);
                     if (found !== null) return found;
                     if (retry) return attempt(false);
                 }
@@ -349,24 +546,38 @@
      * @param {String} id
      * @param {String} label
      * @param {String} [description]
+     * @param {Object} [fields] { color, group, scale, rank } as the imported definition has them; what is not valid
+     *                          is left out
      * @return {Promise} rejects with { code, message }
      */
-    function ensureTag(id, label, description) {
+    function ensureTag(id, label, description, fields) {
 
-        var text = cleanText(label || id, description);
+        var text  = cleanText(label || id, description),
+            extra = {};
 
-        if (Object.prototype.hasOwnProperty.call(tags, id)) return Promise.resolve();
+        if (has(tags, id)) return Promise.resolve();
+
+        // Each field on its own: an imported definition with one field that is no good keeps the others
+        ['color', 'group', 'scale', 'rank'].forEach(function(key) {
+            if (!isObject(fields) || fields[key] === undefined || fields[key] === null) return;
+            var one = {};
+            one[key] = fields[key];
+            var cleaned = cleanFields(one);
+            if (!cleaned.failure) Object.assign(extra, cleaned.change);
+        });
+        if (extra.group === null) delete extra.group;
 
         if (storageMode() !== 'server') {
             return change(function(data) {
-                if (!Object.prototype.hasOwnProperty.call(data, id)) {
-                    data[id] = { label: text.label, description: text.description };
+                if (!has(data, id)) {
+                    data[id] = entryAfter(undefined, text, extra);
+                    Object.keys(data[id]).forEach(function(key) { if (data[id][key] === null) delete data[id][key]; });
                 }
                 return data;
             });
         }
 
-        return serverPost({ a: 'tagAdd', tagName: id, label: text.label, description: text.description }).then(function(json) {
+        return serverPost(fieldParams({ a: 'tagAdd', tagName: id, label: text.label, description: text.description }, extra)).then(function(json) {
             if (String(json.code) === '0' || String(json.code) === '5') {
                 written = true;
                 setTags(json.response);
@@ -378,33 +589,50 @@
     }
 
     /**
-     * I set a tag's label and description, defining the id when it is not
-     * (yet, or any more). A tag with a label per language gets the one-label
-     * form. Admins only.
+     * I set a tag's label and description, and those of its other fields
+     * that fields names, defining the id when it is not (yet, or any more).
+     * Everything else the tag's entry holds is kept. A tag with a label per
+     * language gets the one-label form. Admins only.
+     *
+     * fields: { color, group, scale, rank }, each only when it changes
+     * (undefined keeps it, null or '' removes it): a colour (CSS or a theme
+     * colour), the id of the group it is a value of (another tag without a
+     * group; a tag that has values cannot get one), "ordinal" or "nominal",
+     * a number.
      *
      * @method setTag
      * @param {String} id
      * @param {String} label
      * @param {String} [description]
-     * @return {Promise} rejects with { code } labelEmpty, labelTooLong, labelTaken, notAllowed, failed
+     * @param {Object} [fields]
+     * @return {Promise} rejects with { code } labelEmpty, labelTooLong, labelTaken, groupInvalid, colorInvalid,
+     *                   scaleInvalid, rankInvalid, notAllowed, failed
      */
-    function setTag(id, label, description) {
+    function setTag(id, label, description, fields) {
 
         var text    = cleanText(label, description),
-            invalid = checkLabel(text.label);
+            invalid = checkLabel(text.label),
+            cleaned = cleanFields(fields);
 
         if (invalid) return Promise.reject(invalid);
+        if (cleaned.failure) return Promise.reject(cleaned.failure);
         if (!canManage()) return Promise.reject(failure('notAllowed'));
-        if (findIn(tags, text.label, id) !== null) return Promise.reject(failure('labelTaken'));
+
+        var extra = cleaned.change,
+            group = groupAfter(tags, id, extra),
+            wrong = groupProblem(tags, id, group);
+
+        if (wrong) return Promise.reject(wrong);
+        if (findIn(tags, text.label, id, group) !== null) return Promise.reject(failure('labelTaken'));
 
         if (storageMode() !== 'server') {
             return change(function(data) {
-                data[id] = { label: text.label, description: text.description };
+                data[id] = entryAfter(data[id], text, extra);
                 return data;
             });
         }
 
-        return serverPost({ a: 'tagSet', tagName: id, label: text.label, description: text.description }).then(function(json) {
+        return serverPost(fieldParams({ a: 'tagSet', tagName: id, label: text.label, description: text.description }, extra)).then(function(json) {
             if (String(json.code) !== '0') {
                 throw failure(String(json.code) === '1' ? 'notAllowed' : 'failed', json.string);
             }
@@ -515,6 +743,24 @@
     }
 
 
+    /**
+     * Tag ids with the values of every group among them (after them, in the scheme's order).
+     *
+     * @method withValues
+     * @param {Array} ids
+     * @return {Array}
+     */
+    function withValues(ids) {
+        if (!ids.length) return ids;
+        var out = ids.map(String);
+        getScheme().rows.forEach(function(row) {
+            if (out.indexOf(row.id) === -1) return;
+            row.values.forEach(function(value) { if (out.indexOf(value.id) === -1) out.push(value.id); });
+        });
+        return out;
+    }
+
+
     function getContentCollection (
         arrayOfTagnames, // if empty, collect all items regardless of tagname
         overlays, // unused: only annotations are collected
@@ -531,16 +777,19 @@
                 return (id === '_currentUser' && currentUserID.length > 0) ? currentUserID : String(id);
             });
 
+        // A group named lets its values through too
+        var wanted = withValues(arrayOfTagnames || []);
+
         return FrameTrail.module('HypervideoModel').annotations.filter(function (annotationItem) {
 
             var match = false,
                 annotationData = annotationItem.data;
 
-            if (arrayOfTagnames.length === 0) {
+            if (wanted.length === 0) {
                 match = true
             } else {
                 for (var i in annotationData.tags) {
-                    if (arrayOfTagnames.indexOf( annotationData.tags[i] ) > -1) {
+                    if (wanted.indexOf( annotationData.tags[i] ) > -1) {
                         match = true;
                         break;
                     }
@@ -581,7 +830,11 @@
         subscribe: subscribe,
 
         getAllTags: getAllTags,
+        getScheme: getScheme,
         getTag: getTag,
+        colorOf: colorOf,
+        paletteColor: paletteColor,
+        withValues: withValues,
         listTags: listTags,
         findByLabel: findByLabel,
         matches: matches,

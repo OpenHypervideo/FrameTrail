@@ -397,6 +397,17 @@
     margin: 0 .45em;
 }
 
+/* A tag drawn in a colour (its own, or the palette's for a value of a group: TagModel.colorOf) has a dot of it */
+.layoutArea .collectionElement .resourceThumb > .resourceTags .resourceTagDot {
+    display: inline-block;
+    width: .65em;
+    height: .65em;
+    margin-right: .35em;
+    border-radius: 50%;
+    vertical-align: .02em;
+    background: var(--tag-color);
+}
+
 .layoutArea .collectionElement .resourceThumb:has(> .resourceTags) > .resourceTitle {
     padding-top: 21px;
     max-height: 66px;
@@ -1139,6 +1150,12 @@
 .layoutArea .contentViewContainer[data-type="Timelines"] .timelineList .userTimelineWrapper,
 .layoutArea .contentViewContainer[data-type="Timelines"] .timelineList .userTimelineWrapper:last-child {
     padding-bottom: 30px;
+}
+
+/* Rows by tags have taller bars (32px, Annotation/style.css): the same room below them */
+.layoutArea .contentViewContainer[data-type="Timelines"] .timelineList.rowsByTags .userTimelineWrapper,
+.layoutArea .contentViewContainer[data-type="Timelines"] .timelineList.rowsByTags .userTimelineWrapper:last-child {
+    padding-bottom: 42px;
 }
 
 .layoutArea .contentViewContainer[data-type="Timelines"] .timelineList .timelineZoomScroller > .userTimelineWrapper:first-child {

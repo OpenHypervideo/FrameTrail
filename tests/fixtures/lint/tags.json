@@ -1,0 +1,768 @@
+{
+    "description": "Tags that form a scheme of codes: groups that do not count, ordinal scales without ranks, relations of values without values, Timelines views by tags without rows. The data set has no tag definitions: a case adds them.",
+    "data": "lecture",
+    "duration": 600,
+    "cases": [
+        {
+            "name": "a scheme of codes as meant: no finding",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "fieldsize-long",
+                        "fieldsize-close"
+                    ]
+                },
+                {
+                    "op": "add",
+                    "path": "/annotations/files/1/0/frametrail:tagRelation",
+                    "value": "evolving"
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/2/0/frametrail:tags",
+                    "value": [
+                        "mood-sad",
+                        "mood-tense"
+                    ]
+                },
+                {
+                    "op": "add",
+                    "path": "/annotations/files/2/0/frametrail:tagRelation",
+                    "value": "contrasting"
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/config/layoutArea/areaTop/-",
+                    "value": {
+                        "type": "Timelines",
+                        "name": "Analysis",
+                        "contentSize": "large",
+                        "filterAspect": "tags",
+                        "zoomControls": true,
+                        "collectionFilter": {
+                            "tags": [
+                                "fieldsize",
+                                "mood-sad"
+                            ],
+                            "types": [],
+                            "users": [],
+                            "text": ""
+                        }
+                    }
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": []
+        },
+        {
+            "name": "a value of a group that is not defined",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "moods"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "mood-sad"
+                    ]
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": [
+                {
+                    "rule": "tag-group-unknown",
+                    "severity": "warning",
+                    "kind": "tags",
+                    "ref": "mood-sad",
+                    "message": "It is a value of the group \"moods\", which is not defined: it counts as a tag without a group, and a Timelines view by tags gives it a row of its own."
+                }
+            ]
+        },
+        {
+            "name": "a value of a group that is a value itself, and a tag that is its own group",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "group": "fieldsize"
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro",
+                            "group": "intro"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "mood-sad"
+                    ]
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": [
+                {
+                    "rule": "tag-group-nested",
+                    "severity": "warning",
+                    "kind": "tags",
+                    "ref": "intro",
+                    "message": "It names itself as its group. Groups have one level: it counts as a tag without a group."
+                },
+                {
+                    "rule": "tag-group-nested",
+                    "severity": "warning",
+                    "kind": "tags",
+                    "ref": "mood-sad",
+                    "message": "It is a value of \"mood\", which is itself a value of \"fieldsize\". Groups have one level: \"mood-sad\" counts as a tag without a group."
+                }
+            ]
+        },
+        {
+            "name": "tags no item uses are not looked at",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "moods"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        },
+                        "loop": {
+                            "label": "Loop",
+                            "group": "loop"
+                        }
+                    }
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": []
+        },
+        {
+            "name": "an ordinal scale with values without a rank",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize"
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        },
+                        "fieldsize-medium": {
+                            "label": "medium shot",
+                            "group": "fieldsize"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "fieldsize-long"
+                    ]
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": [
+                {
+                    "rule": "tag-rank-missing",
+                    "severity": "warning",
+                    "kind": "tags",
+                    "ref": "fieldsize",
+                    "message": "It is an ordinal scale, but its values \"fieldsize-close\", \"fieldsize-medium\" have no rank: they come after the ranked ones, by label, which may not be their place on the scale."
+                }
+            ]
+        },
+        {
+            "name": "a nominal group needs no ranks",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "mood-sad"
+                    ]
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": []
+        },
+        {
+            "name": "a relation without two values of one group",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "fieldsize-long",
+                        "mood-sad"
+                    ]
+                },
+                {
+                    "op": "add",
+                    "path": "/annotations/files/1/0/frametrail:tagRelation",
+                    "value": "contrasting"
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": [
+                {
+                    "rule": "tag-relation-unused",
+                    "severity": "warning",
+                    "kind": "annotations",
+                    "ref": "2026-10-02T09:00:00.000Z",
+                    "creator": "1",
+                    "message": "Its values are set to be contrasting (frametrail:tagRelation), but it has no two tags that are values of one group: the setting does nothing."
+                }
+            ]
+        },
+        {
+            "name": "without the tag definitions the rules about groups find nothing",
+            "patch": [
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "fieldsize-long"
+                    ]
+                },
+                {
+                    "op": "add",
+                    "path": "/annotations/files/1/0/frametrail:tagRelation",
+                    "value": "evolving"
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": []
+        },
+        {
+            "name": "a Timelines view by tags with no annotation for its tags",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/config/layoutArea/areaTop/-",
+                    "value": {
+                        "type": "Timelines",
+                        "name": "Analysis",
+                        "contentSize": "large",
+                        "filterAspect": "tags",
+                        "zoomControls": true,
+                        "collectionFilter": {
+                            "tags": [
+                                "mood"
+                            ],
+                            "types": [],
+                            "users": [],
+                            "text": ""
+                        }
+                    }
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": [
+                {
+                    "rule": "timelines-tags-empty",
+                    "severity": "warning",
+                    "kind": "hypervideo",
+                    "message": "A Timelines view in the top area has a row per tag (filterAspect tags), but no annotation has one of the tags \"mood\" or one of their values: the view stays empty."
+                }
+            ]
+        },
+        {
+            "name": "a Timelines view by tags in a hypervideo whose annotations have no tag",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/1/frametrail:tags",
+                    "value": []
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/config/layoutArea/areaTop/-",
+                    "value": {
+                        "type": "Timelines",
+                        "name": "Analysis",
+                        "contentSize": "large",
+                        "filterAspect": "tags",
+                        "zoomControls": true,
+                        "collectionFilter": {
+                            "tags": [],
+                            "types": [],
+                            "users": [],
+                            "text": ""
+                        }
+                    }
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": [
+                {
+                    "rule": "timelines-tags-empty",
+                    "severity": "warning",
+                    "kind": "hypervideo",
+                    "message": "A Timelines view in the top area has a row per tag (filterAspect tags), but no annotation has a tag: the view stays empty."
+                }
+            ]
+        },
+        {
+            "name": "a value named in the filter selects its group's row",
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/tagdefinitions",
+                    "value": {
+                        "fieldsize": {
+                            "label": "Field Size",
+                            "scale": "ordinal",
+                            "rank": 1
+                        },
+                        "fieldsize-long": {
+                            "label": "long shot",
+                            "group": "fieldsize",
+                            "rank": 3
+                        },
+                        "fieldsize-close": {
+                            "label": "close-up",
+                            "group": "fieldsize",
+                            "rank": 8
+                        },
+                        "mood": {
+                            "label": "Music Mood",
+                            "rank": 2
+                        },
+                        "mood-sad": {
+                            "label": "sad",
+                            "group": "mood"
+                        },
+                        "mood-tense": {
+                            "label": "tense",
+                            "group": "mood"
+                        },
+                        "reading": {
+                            "label": "Reading"
+                        },
+                        "intro": {
+                            "label": "Intro"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/annotations/files/1/0/frametrail:tags",
+                    "value": [
+                        "mood-tense"
+                    ]
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/config/layoutArea/areaTop/-",
+                    "value": {
+                        "type": "Timelines",
+                        "name": "Analysis",
+                        "contentSize": "large",
+                        "filterAspect": "tags",
+                        "zoomControls": true,
+                        "collectionFilter": {
+                            "tags": [
+                                "mood-sad"
+                            ],
+                            "types": [],
+                            "users": [],
+                            "text": ""
+                        }
+                    }
+                }
+            ],
+            "rules": [
+                "tag-group-unknown",
+                "tag-group-nested",
+                "tag-rank-missing",
+                "tag-relation-unused",
+                "timelines-tags-empty"
+            ],
+            "findings": []
+        }
+    ]
+}

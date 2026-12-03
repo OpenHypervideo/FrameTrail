@@ -758,156 +758,47 @@ FrameTrail.defineType(
                  * @return HTMLElement
                  */
                 renderCompareTimelineItem: function() {
-                    
-                    var cleanStart = FrameTrail.module('HypervideoController').formatTime(this.data.start),
-                        cleanEnd = FrameTrail.module('HypervideoController').formatTime(this.data.end),
-                        compareTimelineElement = document.createElement('div'),
 
-                        HypervideoModel = FrameTrail.module('HypervideoModel'),
+                    var HypervideoModel = FrameTrail.module('HypervideoModel'),
+                        Controller      = FrameTrail.module('HypervideoController'),
+                        self            = this,
                         timeStart       = this.data.start - HypervideoModel.offsetIn,
-                        timeEnd         = this.data.end - HypervideoModel.offsetOut;
                         videoDuration   = HypervideoModel.duration,
                         positionLeft    = 100 * (timeStart / videoDuration),
-                        width           = 100 * ((this.data.end - this.data.start) / videoDuration);
+                        width           = 100 * ((this.data.end - this.data.start) / videoDuration),
+                        tags            = (Array.isArray(this.data.tags) ? this.data.tags : []).filter(function(tag) {
+                                              return typeof tag === 'string' && tag.length;
+                                          }),
+                        compareTimelineElement = document.createElement('div');
 
+                    // Its tags as classes and in data-tags, as on thumbnails, for custom CSS (and the legends of a
+                    // Timelines view by tags, which read _tagIds)
                     compareTimelineElement.className = 'compareTimelineElement';
+                    FrameTrailMarkup.classTokens(tags).split(' ').forEach(function(name) {
+                        if (name) { compareTimelineElement.classList.add(name); }
+                    });
+                    if (tags.length) { compareTimelineElement.setAttribute('data-tags', tags.join(' ')); }
+                    compareTimelineElement._tagIds = tags;
+
                     compareTimelineElement.setAttribute('data-type', this.data.type);
-                    compareTimelineElement.setAttribute('data-uri', this.data.uri);
                     compareTimelineElement.setAttribute('data-start', this.data.start);
                     compareTimelineElement.setAttribute('data-end', this.data.end);
                     compareTimelineElement.innerHTML = '<div class="previewWrapper"></div>'
                         + '<div class="compareTimelineElementTime">'
-                        + '<div class="compareTimeStart">' + cleanStart + '</div>'
-                        + '<div class="compareTimeEnd">' + cleanEnd + '</div>'
+                        + '<div class="compareTimeStart">' + Controller.formatTime(this.data.start) + '</div>'
+                        + '<div class="compareTimeEnd">' + Controller.formatTime(this.data.end) + '</div>'
                         + '</div>';
 
-                    if (this.data.end > HypervideoModel.offsetOut) {
+                    // Past the clip's out point (none, or the media's end not known yet: nothing to run past)
+                    if (HypervideoModel.offsetOut && this.data.end > HypervideoModel.offsetOut) {
                         compareTimelineElement.classList.add('overlapRight');
                     }
                     if (HypervideoModel.offsetIn > this.data.start) {
                         compareTimelineElement.classList.add('overlapLeft');
                     }
 
-                    var numericValue = false,
-                        maxNumericValue = '5',
-                        annotationValueIndex = false,
-                        dataType = false,
-                        annotationType = '';
-
-                    /*
-                    console.log("ORIGIN-START: "+this.data.start);
-                    console.log("START: "+timeStart);
-                    console.log("DURATION: "+videoDuration);
-                    console.log("Position Left: "+positionLeft);
-                    */
-                        
-                    if (this.data.source.url.body) {
-                        if (Array.isArray(this.data.source.url.body)) {
-                            if (this.data.source.url.body[1].type == 'TextualBody') {
-                                numericValue = this.data.source.url.body[0].annotationNumericValue;
-                                maxNumericValue = this.data.source.url.body[0].maxNumericValue;
-                                annotationValueIndex = this.data.source.url.body[0].annotationValueIndex;
-                                dataType = this.data.source.url.body[0].type;
-                                annotationType = this.data.source.url.body[0].annotationType;
-                            } else {
-                                numericValue = this.data.source.url.body[1].annotationNumericValue;
-                                maxNumericValue = this.data.source.url.body[1].maxNumericValue;
-                                annotationValueIndex = this.data.source.url.body[1].annotationValueIndex;
-                                dataType = this.data.source.url.body[1].type;
-                                annotationType = this.data.source.url.body[1].annotationType;
-                            }
-                            
-                        } else {
-                            numericValue = this.data.source.url.body.annotationNumericValue;
-                            maxNumericValue = this.data.source.url.body.maxNumericValue;
-                            annotationValueIndex = this.data.source.url.body.annotationValueIndex;
-                            dataType = this.data.source.url.body.type;
-                            annotationType = this.data.source.url.body.annotationType;
-                        }
-                    }
-
-                    //console.log('ORIGIN BODY:', this.data);
-                    //console.log('numericValue:', numericValue);
-                    //console.log('annotationValueIndex:', annotationValueIndex);
-
-                    if (numericValue || annotationValueIndex) {
-                        if (numericValue && Array.isArray(numericValue)) {
-                            compareTimelineElement.setAttribute('data-origin-type', dataType);
-                            compareTimelineElement.setAttribute('data-numeric-value', numericValue);
-                            compareTimelineElement.setAttribute('data-numeric-min', '0');
-                            compareTimelineElement.setAttribute('data-numeric-max', maxNumericValue);
-                            if (dataType == 'ao:EvolvingValuesAnnotationType') {
-                                var svgElem = this.renderEvolvingValues(numericValue, maxNumericValue);
-                                compareTimelineElement.appendChild(svgElem);
-                            } else if (dataType == 'ao:ContrastingValuesAnnotationType') {
-                                var highestNumericValue = Math.max.apply(null, numericValue),
-                                    relativeHeight = 100 * (highestNumericValue / maxNumericValue)
-                                var contrastingElems = this.renderContrastingValues(numericValue, maxNumericValue, highestNumericValue);
-                                compareTimelineElement.appendChild(contrastingElems);
-                                compareTimelineElement.style.height = relativeHeight + '%';
-                            }
-                            } else {
-                            
-                            var numericRatio = numericValue / maxNumericValue,
-                                relativeHeight = 100 * (numericRatio),
-                                timelineColor = (numericValue) ? Math.round(numericRatio * 12) : annotationValueIndex;
-                            
-                            compareTimelineElement.setAttribute('data-origin-type', dataType);
-                            compareTimelineElement.setAttribute('data-numeric-value', numericValue);
-                            compareTimelineElement.setAttribute('data-numeric-min', '0');
-                            compareTimelineElement.setAttribute('data-numeric-max', maxNumericValue);
-                            if (annotationType.indexOf('ColourAccent') != -1) {
-                                var tmpText = this.data.name,
-                                    accentFraction = document.createElement('div');
-                                compareTimelineElement.setAttribute('data-timeline-color', tmpText);
-                                accentFraction.className = 'barchartFraction';
-                                accentFraction.style.height = '100%';
-                                accentFraction.style.top = '0%';
-                                accentFraction.style.setProperty('background-color', tmpText);
-                                accentFraction.setAttribute('data-timeline-color', tmpText);
-                                compareTimelineElement.appendChild(accentFraction);
-                            } else {
-                                compareTimelineElement.setAttribute('data-timeline-color', timelineColor);
-                            }
-                            compareTimelineElement.style.height = relativeHeight + '%';
-                            //compareTimelineElement.css('opacity', numericRatio);
-                        }
-                    } else {
-        
-                        var multipleAnnotationValues = null,
-                            annotationType = null;
-                        if (this.data.source.url.body) {
-                            if (Array.isArray(this.data.source.url.body)) {
-                                if (this.data.source.url.body[0].annotationValue) {
-                                    multipleAnnotationValues  = this.data.source.url.body[0].annotationValue;
-                                    annotationType  = this.data.source.url.body[0].annotationType;
-                                } else if (this.data.source.url.body[1].annotationValue) {
-                                    multipleAnnotationValues  = this.data.source.url.body[1].annotationValue;
-                                    annotationType  = this.data.source.url.body[1].annotationType;
-                                }
-                            } else {
-                                multipleAnnotationValues  = this.data.source.url.body.annotationValue;
-                                annotationType  = this.data.source.url.body.annotationType;
-                            }
-                        }
-                        if (multipleAnnotationValues) {
-                            //console.log('HERE', multipleAnnotationValues);
-                            compareTimelineElement.setAttribute('data-origin-type', dataType);
-                            var multipleElems = this.renderMultipleValues(annotationType, multipleAnnotationValues);
-                            compareTimelineElement.appendChild(multipleElems);
-                        }
-                    }
-
-                    if (this.data.type == 'text' || this.data.type == 'html' || this.data.type == 'entity') {
-                        // Parsed in a document of its own, where nothing loads or runs (a div of this page would load an <img onerror>).
-                        var decoded_string = new DOMParser().parseFromString(this.data.attributes.text || '', 'text/html').body.textContent;
-                        compareTimelineElement.setAttribute('title', decoded_string);
-                    }
-
                     compareTimelineElement.style.left = positionLeft + '%';
                     compareTimelineElement.style.width = width + '%';
-
-                    compareTimelineElement.classList.remove('previewPositionLeft', 'previewPositionRight');
 
                     if (positionLeft < 10 && width < 10) {
                         compareTimelineElement.classList.add('previewPositionLeft');
@@ -915,11 +806,18 @@ FrameTrail.defineType(
                         compareTimelineElement.classList.add('previewPositionRight');
                     }
 
-                    compareTimelineElement.querySelector('.previewWrapper').appendChild(
-                        this.resourceItem.renderThumb()
-                    );
-
-                    var self = this;
+                    // The preview and the tooltip are made when the bar is first hovered (TimelineController's
+                    // setupPreviewPopup): a hypervideo may have thousands of bars, most never looked at
+                    compareTimelineElement._buildPreview = function() {
+                        var wrapper = compareTimelineElement.querySelector('.previewWrapper');
+                        if (wrapper && !wrapper.children.length) {
+                            wrapper.appendChild(self.resourceItem.renderThumb());
+                        }
+                        if (!compareTimelineElement.hasAttribute('title') && (self.data.type == 'text' || self.data.type == 'html' || self.data.type == 'entity')) {
+                            // Its text as plain text (AnnotationsController.plainTextOf: never parsed in this page, where an <img onerror> would load)
+                            compareTimelineElement.setAttribute('title', FrameTrail.module('AnnotationsController').plainTextOf(self));
+                        }
+                    };
 
                     if (self.data.graphData) {
                         if (self.data.graphDataType == 'soundwave') {
@@ -929,47 +827,10 @@ FrameTrail.defineType(
                         }
                     }
 
-                    // Store origin data directly on element so drop handlers can read it
+                    // Store origin data directly on element so drop handlers can read it. Dragging, and a click
+                    // that goes to the start, are set up once for all the bars of a rendering
+                    // (AnnotationsController.renderAnnotationTimelines).
                     compareTimelineElement._originResourceData = self.data;
-
-                    (function() {
-                        var dragClone = null;
-                        interact(compareTimelineElement).draggable({
-                            listeners: {
-                                start: function(e) {
-                                    var rect = e.target.getBoundingClientRect();
-                                    dragClone = e.target.cloneNode(true);
-                                    dragClone.style.position = 'fixed';
-                                    dragClone.style.zIndex = '1000';
-                                    dragClone.style.pointerEvents = 'auto';
-                                    dragClone.style.boxSizing = 'border-box';
-                                    dragClone.style.width = rect.width + 'px';
-                                    dragClone.style.height = rect.height + 'px';
-                                    dragClone.style.left = rect.left + 'px';
-                                    dragClone.style.top = rect.top + 'px';
-                                    dragClone.classList.add('ft-drag-clone');
-                                    document.body.appendChild(dragClone);
-                                    e.target.classList.add('dragPlaceholder');
-                                    document.body.classList.add('ft-dragging');
-                                },
-                                move: function(e) {
-                                    if (dragClone) {
-                                        dragClone.style.top = (parseFloat(dragClone.style.top) + e.dy) + 'px';
-                                    }
-                                },
-                                end: function(e) {
-                                    e.target.classList.remove('dragPlaceholder');
-                                    if (dragClone) { dragClone.remove(); dragClone = null; }
-                                    document.body.classList.remove('ft-dragging');
-                                }
-                            }
-                        });
-                    }());
-
-                    compareTimelineElement.addEventListener('click', function() {
-                        FrameTrail.module('HypervideoController').currentTime = parseFloat(this.getAttribute('data-start')) + 0.05;
-                    });
-
 
                     return compareTimelineElement;
 
@@ -1011,135 +872,42 @@ FrameTrail.defineType(
 
                 renderBarchart: function(barchartDataString) {
 
+                    // One canvas, a pixel per value up to 8,000 values (at least 1,000 pixels wide); a longer series puts
+                    // several values into a pixel and draws the highest of them. CSS scales it to the bar.
                     var graphDataElem = document.createElement('div');
                     graphDataElem.className = 'graphDataContainer';
 
-                    var width = 30000,
-                        height = 60,
+                    var data    = String(barchartDataString).trim().split(/\s+/).map(function(value) {
+                                      var n = parseFloat(value);
+                                      return isFinite(n) ? n : 0;
+                                  }),
+                        height  = 60,
                         max_val = 100,
-                        data = barchartDataString.split(" ");
+                        width   = Math.max(1000, Math.min(8000, data.length)),
+                        canvas  = document.createElement('canvas'),
+                        context;
 
-                    var i,
-                        j,
-                        dataChunk,
-                        chunkSize = 2000,
-                        numberOfChunks = Math.ceil(data.length / chunkSize),
-                        canvasPercentWidth = 100 / numberOfChunks,
-                        finalChunkSize = data.length / numberOfChunks;
+                    canvas.width = width;
+                    canvas.height = height;
+                    graphDataElem.appendChild(canvas);
 
-                    for (i=0,j=data.length; i<j; i+=finalChunkSize) {
-                        dataChunk = data.slice(i,i+finalChunkSize);
+                    if (!data.length) { return graphDataElem; }
 
-                        var canvas = document.createElement('canvas');
-                        canvas.width = width;
-                        canvas.height = height;
-                        canvas.style.width = canvasPercentWidth + '%';
+                    context = canvas.getContext('2d');
+                    context.fillStyle = '#333333';
 
-                        graphDataElem.appendChild(canvas);
-
-                        var bar_width = width / dataChunk.length;
-                        var context = canvas.getContext("2d");
-
-                        dataChunk.forEach(function(d, c) {
-                            var scaled = d * height / max_val;
-                            var thisY = height - Math.abs(scaled);
-                            var thisX = c * bar_width;
-                            var thisHeight = Math.abs(scaled);
-
-                            context.beginPath();
-                            context.rect(thisX, thisY, bar_width, thisHeight);
-                            context.fillStyle="#333333";
-                            context.fill();
-                            context.closePath();
-                        });
+                    for (var x = 0; x < width; x++) {
+                        var from = Math.floor(x * data.length / width),
+                            to   = Math.max(from + 1, Math.floor((x + 1) * data.length / width)),
+                            top  = 0;
+                        for (var i = from; i < to && i < data.length; i++) {
+                            if (Math.abs(data[i]) > top) { top = Math.abs(data[i]); }
+                        }
+                        var scaled = Math.min(top, max_val) * height / max_val;
+                        if (scaled > 0) { context.fillRect(x, height - scaled, 1, scaled); }
                     }
 
                     return graphDataElem;
-                },
-
-                renderEvolvingValues: function(values, maxValue) {
-                    var svgNS = 'http://www.w3.org/2000/svg',
-                        svg = document.createElementNS(svgNS, 'svg'),
-                        stepWidth = 100 / (values.length - 1),
-                        invertedValues = [];
-
-                    svg.setAttribute('width', '100%');
-                    svg.setAttribute('height', '100%');
-                    svg.setAttribute('viewBox', '0 0 100 100');
-                    svg.setAttribute('preserveAspectRatio', 'none');
-
-                    for (var i = 0; i < values.length; i++) {
-                        var numericRatio = values[i] / maxValue,
-                            relativeValue = 100 * (numericRatio);
-                        invertedValues.push(100 - relativeValue);
-                    }
-                    
-                    var path = "M 0 " + invertedValues[0];
-
-                    for (var v=1; v<invertedValues.length; v++) {
-                        path += " L " + stepWidth * v + " " + invertedValues[v];
-                    }
-
-                    path += " L 100 100 L 0 100 Z";
-                    var pathElem = document.createElementNS(svgNS, 'path');
-                    pathElem.setAttribute('d', path);
-                    svg.appendChild(pathElem);
-
-                    var timelineColor = Math.round(numericRatio * 12);
-                    svg.setAttribute('data-timeline-color', timelineColor);
-
-                    return svg;
-                },
-
-                renderContrastingValues: function(values, maxValue, highestValue) {
-                    
-                    var barchartFractions = '';
-
-                    values.sort(function(a, b) {
-                        return b - a;
-                    });
-
-                    for (var v=0; v<values.length; v++) {
-                        var numericRatio = (values[v] / maxValue),
-                            timelineColor = Math.round(numericRatio * 12),
-                            fractionPercentage = 100 * (values[v] / highestValue);
-                        barchartFractions += '<div class="barchartFraction" style="height: '+ fractionPercentage +'%" data-timeline-color="'+ timelineColor +'"></div>';
-                    }
-
-                    var _tmp = document.createElement('div');
-                    _tmp.innerHTML = barchartFractions;
-                    var fragment = document.createDocumentFragment();
-                    while (_tmp.firstChild) { fragment.appendChild(_tmp.firstChild); }
-                    return fragment;
-                },
-
-                renderMultipleValues: function(annotationType, values) {
-    
-                    var barchartFractions = '',
-                        heightPercentage = 100 / values.length;
-
-                    if (typeof getAnnotationValueIndex == 'function') {
-                        for (var v=0; v<values.length; v++) {
-                            var valueIndex = getAnnotationValueIndex(annotationType, values[v]),
-                                numericRatio = (v / values.length),
-                                timelineColor = valueIndex,
-                                fractionPercentage = 100 * (v / values.length);
-                            if (annotationType.indexOf('Colour Range') != -1 || annotationType.indexOf('Colour Accent') != -1) {
-                                barchartFractions += '<div class="barchartFraction" style="height: '+ heightPercentage +'%; top: '+ fractionPercentage +'%; background-color: '+ FrameTrailMarkup.escapeAttribute(getLabelFromURI(values[v])) +';"></div>';
-                            } else {
-                                barchartFractions += '<div class="barchartFraction" style="height: '+ heightPercentage +'%; top: '+ fractionPercentage +'%" data-timeline-color="'+ FrameTrailMarkup.escapeAttribute(timelineColor) +'"></div>';
-                            }
-                        }
-                    } else {
-                        console.log('FrameTrail used outside AdA project context (getAnnotationValueIndex not defined)');
-                    }
-                    
-                    var _tmp = document.createElement('div');
-                    _tmp.innerHTML = barchartFractions;
-                    var fragment = document.createDocumentFragment();
-                    while (_tmp.firstChild) { fragment.appendChild(_tmp.firstChild); }
-                    return fragment;
-                    
                 },
 
                 // TODO

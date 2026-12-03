@@ -109,3 +109,75 @@
     display: flex;
     gap: 5px;
 }
+
+/* A scheme of codes: a group's values beneath it, set in; under each tag a line of its colour, group (or its
+   number of values and their scale) and rank */
+.tagListItem.tagValueItem {
+    padding-left: 34px;
+}
+
+.tagListFields {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 4px 6px 0;
+    font-size: 12px;
+}
+
+.tagListFields .custom-select {
+    width: auto;
+    min-width: 120px;
+    max-width: 220px;
+    margin: 0;
+}
+
+.tagListFields select {
+    font-size: 12px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.tagListFields .tagRankInput {
+    width: 70px;
+    margin: 0;
+    font-size: 12px;
+}
+
+.tagListFields .tagListValues {
+    opacity: .7;
+}
+
+.tagListFields .tagColorButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 22px;
+    padding: 0;
+}
+
+.tagListFields .tagColorButton .tagColorSwatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: var(--tag-color, transparent);
+    border: 1px dashed currentColor;
+}
+
+/* Its own colour: a solid dot; the palette's (a value without a colour of its own): dashed round it; none: empty */
+.tagListFields .tagColorButton.ownColor .tagColorSwatch {
+    border-style: solid;
+    border-color: transparent;
+}
+
+.tagListFields .tagColorButton[aria-expanded="true"] {
+    outline: 2px solid var(--primary-bg-color);
+}
+
+.tagListItem.tagColorRow {
+    padding-top: 2px;
+    padding-bottom: 8px;
+}

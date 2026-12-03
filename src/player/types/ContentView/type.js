@@ -448,7 +448,8 @@ FrameTrail.defineType(
 
                 /**
                  * Whether I show an annotation: Collections (TimedContent) and Timelines show the annotations
-                 * their filter lets through. Asked of the filter, not of my collection, so it is right before I
+                 * their filter lets through (by tags only those with a tag: the others have no row). Asked of the
+                 * filter, not of my collection, so it is right before I
                  * am updated too.
                  *
                  * @method showsAnnotation
@@ -457,8 +458,14 @@ FrameTrail.defineType(
                  */
                 showsAnnotation: function(annotation) {
                     var type = this.contentViewData.type;
-                    return (type == 'TimedContent' || type == 'Timelines')
-                        && this._getFilteredCollection().indexOf(annotation) !== -1;
+                    if ((type != 'TimedContent' && type != 'Timelines') || this._getFilteredCollection().indexOf(annotation) === -1) {
+                        return false;
+                    }
+                    // Rows by tags: an annotation without a tag has no row
+                    if (type == 'Timelines' && this.contentViewData.filterAspect === 'tags') {
+                        return (annotation.data.tags || []).some(function(tag) { return typeof tag === 'string' && tag.length > 0; });
+                    }
+                    return true;
                 },
 
                 _isSameResource: function(itemA, itemB) {
@@ -875,7 +882,10 @@ FrameTrail.defineType(
 
                             //TODO: remove timeout (needed right now because video duration is not known)
                             //window.setTimeout(function() {
-                                FrameTrail.module('AnnotationsController').renderAnnotationTimelines(self.contentCollection, timelineList, self.contentViewData.filterAspect, 'label', self.contentViewData.zoomControls);
+                                FrameTrail.module('AnnotationsController').renderAnnotationTimelines(self.contentCollection, timelineList, self.contentViewData.filterAspect, 'label', self.contentViewData.zoomControls, self.contentViewData.collectionFilter.tags);
+
+                                // Rows by tags follow the definitions: their order, names, colours and groups
+                                if (self.contentViewData.filterAspect === 'tags') { self._watchTags(); }
 
                                 timelinesContainer.append(timelineList);
 
@@ -1005,11 +1015,19 @@ FrameTrail.defineType(
                     ids.forEach(function(id) {
                         var tag = TagModel.getTag(id);
                         if (!tag.known) { return; }
-                        var label = document.createElement('span');
+                        var label = document.createElement('span'),
+                            color = TagModel.colorOf(tag.id);
                         label.className = 'resourceTag';
                         classNames(tag.id).forEach(function(name) { label.classList.add(name); });
                         label.setAttribute('data-tag', tag.id);
                         label.textContent = tag.label;
+                        // A tag drawn in a colour (its own, or its group's palette) has a dot of it before its label
+                        if (color) {
+                            var dot = document.createElement('span');
+                            dot.className = 'resourceTagDot';
+                            dot.style.setProperty('--tag-color', color);
+                            label.insertBefore(dot, label.firstChild);
+                        }
                         line.appendChild(label);
                     });
 
@@ -1020,6 +1038,32 @@ FrameTrail.defineType(
                         if (!title && child.classList.contains('resourceTitle')) { title = child; }
                     });
                     thumbElement.insertBefore(line, title || thumbElement.firstChild);
+
+                },
+
+
+                /**
+                 * I follow changes of the tag definitions where I show what they say: a collection the labels of its
+                 * items' tags (showTags), a Timelines view by tags its rows (rendered again, once a frame at most).
+                 *
+                 * @method _watchTags
+                 */
+                _watchTags: function() {
+
+                    var self = this;
+
+                    if (self._tagsSubscribed || !FrameTrail.module('TagModel')) { return; }
+
+                    self._tagsSubscribed = FrameTrail.module('TagModel').subscribe(function() {
+                        if (self.contentViewData.type == 'TimedContent') {
+                            if (self.contentViewData.showTags === true) { self._syncThumbs(); }
+                        } else if (self.contentViewData.type == 'Timelines' && self.contentViewData.filterAspect === 'tags' && !self._tagsRerender) {
+                            self._tagsRerender = requestAnimationFrame(function() {
+                                self._tagsRerender = null;
+                                if (self._tagsSubscribed) { self.updateContent(); }
+                            });
+                        }
+                    });
 
                 },
 
@@ -1050,11 +1094,7 @@ FrameTrail.defineType(
 
                     var self = this;
 
-                    if (!self._tagsSubscribed && self.contentViewData.showTags === true && FrameTrail.module('TagModel')) {
-                        self._tagsSubscribed = FrameTrail.module('TagModel').subscribe(function() {
-                            if (self.contentViewData.type == 'TimedContent') { self._syncThumbs(); }
-                        });
-                    }
+                    if (self.contentViewData.showTags === true) { self._watchTags(); }
 
                     (self.contentGroups || []).forEach(function(group) {
                         var element = self.getContentViewElementFromContentItem(group.representative);
@@ -1516,6 +1556,10 @@ FrameTrail.defineType(
                     if (this._tagsSubscribed) {
                         this._tagsSubscribed();
                         this._tagsSubscribed = null;
+                    }
+                    if (this._tagsRerender) {
+                        cancelAnimationFrame(this._tagsRerender);
+                        this._tagsRerender = null;
                     }
 
                     if (this.collectionStripObserver) {
@@ -4429,7 +4473,9 @@ FrameTrail.defineType(
                                     +'        </div>'
                                     +'    </div>'
                                     +'    <hr>'
-                                    +'    <div class="typeSpecific '+ (contentViewData.type == 'TimedContent' ? 'active' : '') +'" data-type="TimedContent">'
+                                    // The filters are a Timelines view's too (which annotations it has rows of); the preview of what they
+                                    // let through only a collection's (renderCollectionPreview)
+                                    +'    <div class="typeSpecific '+ ((contentViewData.type == 'TimedContent' || contentViewData.type == 'Timelines') ? 'active' : '') +'" data-type="TimedContent Timelines">'
                                     +'        <label>'+ self.labels['SettingsSelectContents'] +':</label>'
                                     +'        <div class="message active">'+ self.labels['MessageHintContentViewFilters'] +'</div>'
                                     +'        <div class="layoutRow">'
@@ -4511,14 +4557,15 @@ FrameTrail.defineType(
                                     +'        </div>'
                                     +'    </div>'
                                     +'    <div class="typeSpecific '+ (contentViewData.type == 'Timelines' ? 'active' : '') +'" data-type="Timelines">'
-                                    // A row per user, or per type of annotation; a value from elsewhere (another field of the annotations: rows by its values) is kept as a choice of its own. Written only for a Timelines view (see getDataFromEditingUI).
+                                    // A row per user, per type of annotation, or per tag (without a group: its values in its row); a value from elsewhere (another field of the annotations: rows by its values) is kept as a choice of its own. Written only for a Timelines view (see getDataFromEditingUI).
                                     +'        <div class="layoutRow">'
                                     +'            <div class="column-4">'
                                     +'                <label for="'+ idPrefix +'-filterAspect">'+ self.labels['SettingsTimelineRows'] +':</label>'
                                     +'                <div class="custom-select"><select id="'+ idPrefix +'-filterAspect" class="contentViewData" data-property="filterAspect">'
                                     +'                    <option value="creatorId" '+ (timelineRows == 'creatorId' ? 'selected' : '') +'>'+ self.labels['SettingsTimelineRowsUsers'] +'</option>'
                                     +'                    <option value="type" '+ (timelineRows == 'type' ? 'selected' : '') +'>'+ self.labels['SettingsTimelineRowsTypes'] +'</option>'
-                                    + ((timelineRows != 'creatorId' && timelineRows != 'type') ? '<option value="'+ Markup.escapeAttribute(timelineRows) +'" selected>'+ Markup.escapeText(timelineRows) +'</option>' : '')
+                                    +'                    <option value="tags" '+ (timelineRows == 'tags' ? 'selected' : '') +'>'+ self.labels['SettingsTimelineRowsTags'] +'</option>'
+                                    + ((timelineRows != 'creatorId' && timelineRows != 'type' && timelineRows != 'tags') ? '<option value="'+ Markup.escapeAttribute(timelineRows) +'" selected>'+ Markup.escapeText(timelineRows) +'</option>' : '')
                                     +'                </select></div>'
                                     +'            </div>'
                                     +'            <div class="column-4">'
@@ -4742,7 +4789,9 @@ FrameTrail.defineType(
                                     if (parent.getAttribute('data-property') == 'type') {
                                         editingUI.querySelectorAll('.typeSpecific').forEach(function(el) { el.classList.remove('active'); });
                                         // (a collection has two: its filters and its Advanced Options)
-                                        editingUI.querySelectorAll('.typeSpecific[data-type="'+ parent.getAttribute('data-value') +'"]').forEach(function(el) { el.classList.add('active'); });
+                                        editingUI.querySelectorAll('.typeSpecific[data-type~="'+ CSS.escape(parent.getAttribute('data-value')) +'"]').forEach(function(el) { el.classList.add('active'); });
+                                        // The preview of what the filters let through is a collection's only
+                                        if (typeof updateCollectionFilterValues === 'function') { updateCollectionFilterValues(); }
                                         refreshSizeThumbs(parent.getAttribute('data-value'));
                                     }
 
@@ -4807,8 +4856,11 @@ FrameTrail.defineType(
 
                     function renderCollectionPreview(collection) {
                         var contents = previewRow.querySelector('.collectionPreviewContents'),
-                            groups   = self._computeContentGroups(collection);
+                            typeEl   = editingUI.querySelector('.contentViewData[data-property="type"]'),
+                            type     = typeEl ? typeEl.getAttribute('data-value') : contentViewData.type;
                         contents.textContent = '';
+                        if (type !== 'TimedContent') { previewRow.hidden = true; return; }
+                        var groups = self._computeContentGroups(collection);
                         groups.forEach(function(group) {
                             var item = previewItems.get(group.representative);
                             if (!item) {

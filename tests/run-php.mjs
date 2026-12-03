@@ -561,6 +561,34 @@ describe('server contract (src/_server/)', () => {
         assert.equal(fs.readFileSync(file, 'utf8').trim(), '{}', "no tags left is {}, not PHP's []");
     });
 
+    test('tags: a group, a scale, a rank and a colour are set with the text, kept when not sent, removed when empty; other keys of an entry are kept', async () => {
+        const a    = await Client.signedIn(folder, 'a@example.org', 'adminadmin'),
+              b    = await Client.signedIn(folder, 'b@example.org', 'userbuser'),
+              file = path.join(folder.dir, 'tagdefinitions.json'),
+              code = async (client, params) => String((await client.post(params)).code);
+        writeJSON(file, { size: { label: 'Field Size', note: 'kept', scale: 'ordinal' } });
+
+        const added = await b.post({ a: 'tagAdd', tagName: 'size-cu', label: 'close-up', description: '', group: 'size', rank: '8', color: '#cf3239' });
+        assert.equal(String(added.code), '0', JSON.stringify(added));
+        assert.deepStrictEqual(readJSON(file)['size-cu'], { label: 'close-up', description: '', group: 'size', rank: 8, color: '#cf3239' });
+
+        assert.equal(await code(a, { a: 'tagSet', tagName: 'size', label: 'Field Size', description: 'From far to near' }), '0');
+        assert.deepStrictEqual(readJSON(file).size, { label: 'Field Size', note: 'kept', scale: 'ordinal', description: 'From far to near' }, 'what is not sent is kept, unknown keys too');
+
+        assert.equal(await code(a, { a: 'tagSet', tagName: 'size-cu', label: 'close-up', description: '', rank: '7.5', color: '', group: '' }), '0');
+        assert.deepStrictEqual(readJSON(file)['size-cu'], { label: 'close-up', description: '', rank: 7.5 }, 'empty removes a field');
+        assert.equal(await code(a, { a: 'tagSet', tagName: 'size', label: 'Field Size', description: 'From far to near', scale: 'nominal' }), '0');
+        assert.ok(!('scale' in readJSON(file).size), 'nominal is the default: not written');
+
+        assert.equal(await code(a, { a: 'tagSet', tagName: 'size', label: 'Field Size', scale: 'interval' }), '4');
+        assert.equal(await code(a, { a: 'tagSet', tagName: 'size', label: 'Field Size', rank: 'first' }), '4');
+        assert.equal(await code(a, { a: 'tagSet', tagName: 'size', label: 'Field Size', color: 'red; background: url(x)' }), '4');
+        assert.equal(await code(b, { a: 'tagAdd', tagName: 'size-x', label: 'x', group: 'a"b' }), '4');
+        assert.equal(readJSON(file).size.description, 'From far to near', 'nothing written by a refused change');
+
+        writeJSON(file, {});
+    });
+
     test("empty maps are written as {}, never as PHP's []", async () => {
         const a = await Client.signedIn(folder, 'a@example.org', 'adminadmin'),
               b = await Client.signedIn(folder, 'b@example.org', 'userbuser'),

@@ -819,6 +819,24 @@ With "Show tags above the titles" in a collection view's settings (Advanced Opti
 
 A tag's id is shown in Manage Tags and stays the same when its label is changed.
 
+### Tags in Colour
+
+Tags that form a scheme of codes (a group and its values, [DATA-MODEL.md](DATA-MODEL.md#groups-of-values-a-scheme-of-codes)) are drawn in colour: a tag's own `color`, else one of the theme's palette for tags by the value's place in its group. A theme, a hypervideo's CSS or custom CSS can set the palette, on the elements that carry a theme's variables (`.frametrail-body` and the dialogs, as in "Define Theme Variables"):
+
+```css
+.frametrail-body {
+    --tag-palette-1: #d1b86e;   /* … to --tag-palette-12: a nominal group's values in turn */
+    --tag-scale-1: #75a5d9;     /* … to --tag-scale-12: an ordinal group's values, first to last */
+}
+```
+
+In a Timelines view by tags (`filterAspect: "tags"`) the list has the class `rowsByTags`. Each bar (`.compareTimelineElement`) carries its annotation's tag ids as classes and in `data-tags`, and `data-relation` when its values evolve or contrast; its values are drawn in `.tagValues > .tagValue`, each with its colour in `--tag-color` (an evolving one has the class `evolving` and its gradient inline). A row (`.userTimelineWrapper`) has its tag's id in `data-row-id` and its colour in `--tag-row-color`, a row of an ordinal scale has a `.userTimeline.ordinalRow` with `--tag-levels`, and its legend is `.timelineValues > .timelineLegendLabel` (with `data-tag`, or `data-relation` for "→" and "vs"), each with a `.timelineLegendSwatch`. Bars of the user and type rows carry the classes and `data-tags` too:
+
+```css
+/* Bars of annotations tagged as checked get a frame, in every Timelines view */
+.timelineList .compareTimelineElement.checked { box-shadow: inset 0 0 0 2px var(--primary-fg-color); }
+```
+
 ### Views That Scroll
 
 A view keeps the same air on all four sides, at rest, while it scrolls and at the end: 4px around a collection's items, chapters and quiz results (10px in a large view in the top and bottom areas), and 11px around the text of a Custom HTML or Transcript view (its box lies 4px from the view's edges, with 7px of padding). Where the content goes on beyond an edge, it stops at that air and fades out over the next 32px; a side with nothing more beyond it has no fade, and a view whose content fits has no mask at all. A transcript in columns in the top and bottom areas shows the first 24px of the next column in the fade on the right.

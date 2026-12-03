@@ -1211,7 +1211,8 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
 
     // Tag definitions this instance does not have yet, under the ids the
     // imported items name: anyone who may import may add tags. The label is
-    // read as here (a file with a label per language gives one).
+    // read as here (a file with a label per language gives one); a tag's
+    // group, scale, rank and colour come along.
     function importTags(ctx, tagdefinitions) {
 
         var TagModel = FrameTrail.module('TagModel'),
@@ -1220,7 +1221,7 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
         return missingTags(tagdefinitions).reduce(function(chain, tag) {
             return chain.then(function() {
                 var text = Serializer.tagEntry(tagdefinitions[tag], tag, language);
-                return TagModel.ensureTag(tag, text.label, text.description);
+                return TagModel.ensureTag(tag, text.label, text.description, Serializer.tagFields(tagdefinitions[tag]));
             }).catch(function(error) {
                 ctx.report.problems.push((error && error.message) || String(error));
             });

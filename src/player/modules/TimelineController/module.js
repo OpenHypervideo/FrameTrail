@@ -321,6 +321,9 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
             // Simulate mouseenter: only fire when entering from outside the element
             if (e.relatedTarget && el.contains(e.relatedTarget)) return;
 
+            // A bar that makes its preview when it is first needed (Annotation.renderCompareTimelineItem)
+            if (typeof el._buildPreview === 'function' && !el.dataset.previewDetached) { el._buildPreview(); }
+
             var preview = el.querySelector('.previewWrapper');
             if (!preview || !preview.children.length) return;
 

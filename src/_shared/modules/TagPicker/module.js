@@ -9,6 +9,10 @@
  * bottom of the list. A tag that is no longer defined shows as its id,
  * marked, so it can be seen and removed.
  *
+ * A tag that is a value of a group shows as "Group · value", and a tag
+ * drawn in a colour (its own, or its group's palette: TagModel.colorOf)
+ * has a dot of it.
+ *
  * The same picker chooses from a fixed list (createList: the types or users
  * of a content view's filter), without creating or managing anything.
  *
@@ -33,6 +37,19 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
         return String(text == null ? '' : text).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
     }
 
+    // A tag as the picker names it: with its group in front, if it is a value of one
+    function tagText(tag) {
+        return tag.groupLabel ? tag.groupLabel + ' \u00b7 ' + tag.label : tag.label;
+    }
+
+    // The dot before a chip or a choice in its tag's colour (from data: a custom property, which only colours it)
+    function colorDot(color) {
+        var dot = document.createElement('span');
+        dot.className = 'tagPickerDot';
+        dot.style.setProperty('--tag-color', color);
+        return dot;
+    }
+
 
     /**
      * @method create
@@ -55,13 +72,15 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
             removeLabel: labels['TagRemove'],
             chip: function(id) {
                 var tag = TagModel.getTag(id);
-                return { id: tag.id, label: tag.label, known: tag.known, title: tag.known ? (tag.description || tag.label) : labels['TagUnknown'] };
+                return { id: tag.id, label: tagText(tag), known: tag.known, title: tag.known ? (tag.description || tagText(tag)) : labels['TagUnknown'], color: tag.known ? TagModel.colorOf(tag.id) : '' };
             },
             choices: function(query, have) {
                 return TagModel.listTags().filter(function(tag) {
                     return have.indexOf(tag.id) === -1 && TagModel.matches(tag, query);
                 }).map(function(tag) {
-                    return { id: tag.id, label: tag.label, title: tag.description };
+                    return { id: tag.id, label: tagText(tag), title: tag.description, color: TagModel.colorOf(tag.id) };
+                }).sort(function(a, b) {
+                    return a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }) || (a.id < b.id ? -1 : 1);
                 });
             },
             exact: function(query) { return !!TagModel.findByLabel(query); },
@@ -207,6 +226,7 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
                 chip.className = source.chipClass + ' tagPickerChip' + (entry.known ? '' : ' unknown');
                 chip.dataset[source.dataKey || 'id'] = entry.id;
                 chip.textContent = entry.label;
+                if (entry.color) chip.insertBefore(colorDot(entry.color), chip.firstChild);
                 if (entry.title) chip.title = entry.title;
 
                 remove.className = 'deleteItem';
@@ -258,6 +278,7 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
             matches.forEach(function(item) {
                 var row = option('tagPickerOption', item.label, function() { choose(item.id); });
+                if (item.color) row.insertBefore(colorDot(item.color), row.firstChild);
                 if (item.title) row.title = item.title;
             });
 

@@ -287,12 +287,12 @@ switch($ftAction) {
 
     case "tagAdd":
         include_once("tags.php");
-        $return = tagAdd($_REQUEST["tagName"] ?? null, $_REQUEST["label"] ?? "", $_REQUEST["description"] ?? "");
+        $return = tagAdd($_REQUEST["tagName"] ?? null, $_REQUEST["label"] ?? "", $_REQUEST["description"] ?? "", $_REQUEST);
         break;
 
     case "tagSet":
         include_once("tags.php");
-        $return = tagSet($_REQUEST["tagName"] ?? null, $_REQUEST["label"] ?? "", $_REQUEST["description"] ?? "");
+        $return = tagSet($_REQUEST["tagName"] ?? null, $_REQUEST["label"] ?? "", $_REQUEST["description"] ?? "", $_REQUEST);
         break;
 
     case "tagDelete":

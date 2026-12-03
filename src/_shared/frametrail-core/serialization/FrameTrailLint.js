@@ -11,7 +11,8 @@
  * Rules (RULES) look at one hypervideo: items outside the video, overlays
  * covering each other, items missing what their type needs, chapters out of
  * order, subtitles that belong to another video, references to resources
- * that are not in the library.
+ * that are not in the library, and the tags its items use where they form a
+ * scheme of codes (groups that do not count, ordinal scales without ranks).
  *
  *     var parts  = FrameTrailLint.partsOf(bundle, { hypervideoId: '1', duration: 600 });
  *     var result = FrameTrailLint.run(parts);                       // every rule
@@ -139,6 +140,31 @@
             "id": "theme-color-unknown",
             "severity": "warning",
             "description": "A colour of an item (its type's colours, the hover style's, an animation's) names a theme colour that does not exist: a value starting with theme: other than theme:accent, theme:background and theme:text. Nothing is drawn with it: the type's default is used (a location's marker takes the theme's colour)."
+        },
+        {
+            "id": "tag-group-unknown",
+            "severity": "warning",
+            "description": "A tag the hypervideo's items use is a value of a group (its group in tagdefinitions.json) that is not defined. It counts as a tag without a group: a Timelines view by tags gives it a row of its own. Checked only where the tag definitions are known."
+        },
+        {
+            "id": "tag-group-nested",
+            "severity": "warning",
+            "description": "A tag the hypervideo's items use is a value of a group that is itself a value of a group (or names itself as its group). Groups have one level: the tag counts as a tag without a group. Checked only where the tag definitions are known."
+        },
+        {
+            "id": "tag-rank-missing",
+            "severity": "warning",
+            "description": "A group whose values the hypervideo's items use is an ordinal scale (scale ordinal), but some of its values have no rank: they come after the ranked ones, by label, which may not be their place on the scale (their height in a Timelines view by tags). Checked only where the tag definitions are known."
+        },
+        {
+            "id": "tag-relation-unused",
+            "severity": "warning",
+            "description": "An annotation says how the values of a group relate (frametrail:tagRelation evolving or contrasting), but it has no two tags that are values of one group: the setting does nothing. Checked only where the tag definitions are known."
+        },
+        {
+            "id": "timelines-tags-empty",
+            "severity": "warning",
+            "description": "A Timelines view has a row per tag (filterAspect tags), but no annotation has a tag for it (one of the tags its collectionFilter.tags names, or one of their values; without such tags, any tag): the view stays empty. Which annotations its other filters let through is not looked at."
         }
     ];
 
@@ -184,8 +210,8 @@
                 "properties": {
                     "rule":     { "description": "The rule's id.", "type": "string" },
                     "severity": { "description": "The rule's severity.", "type": "string", "enum": ["error", "warning"] },
-                    "kind":     { "description": "What it is about: a kind of item, the subtitles, or the hypervideo itself.", "type": "string", "enum": ["overlays", "annotations", "codeSnippets", "chapters", "subtitles", "hypervideo"] },
-                    "ref":      { "description": "Which one: an item's created (as stored), a chapter's start, the subtitles' language. Missing for the hypervideo.", "type": ["string", "number"] },
+                    "kind":     { "description": "What it is about: a kind of item, the subtitles, a tag (its definition), or the hypervideo itself.", "type": "string", "enum": ["overlays", "annotations", "codeSnippets", "chapters", "subtitles", "tags", "hypervideo"] },
+                    "ref":      { "description": "Which one: an item's created (as stored), a chapter's start, the subtitles' language, a tag's id. Missing for the hypervideo.", "type": ["string", "number"] },
                     "creator":  { "description": "Annotations: the id of their creator, which together with created identifies an annotation across the users' files.", "type": "string" },
                     "related":  {
                         "description": "The other item it concerns (overlay-overlap).",
@@ -499,6 +525,43 @@
 
     function firstClip(hypervideo) {
         return (Array.isArray(hypervideo.clips) && isObject(hypervideo.clips[0])) ? hypervideo.clips[0] : {};
+    }
+
+    function hasOwn(object, key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
+    // The tags an item names (frametrail:tags), texts only.
+    function tagsOf(item) {
+        return (Array.isArray(item['frametrail:tags']) ? item['frametrail:tags'] : []).filter(function(tag) {
+            return typeof tag === 'string' && tag.length > 0;
+        });
+    }
+
+    // The defined tags the hypervideo's items name, in the order first named.
+    function usedTags(data) {
+        var used = [];
+        data.items.forEach(function(entry) {
+            tagsOf(entry.item).forEach(function(tag) {
+                if (hasOwn(data.tags, tag) && used.indexOf(tag) < 0) { used.push(tag); }
+            });
+        });
+        return used;
+    }
+
+    // The row of a Timelines view by tags a tag lies in: its group (where that counts), else itself.
+    function tagRow(definitions, tag) {
+        return (definitions && Serializer.tagGroup(definitions, tag)) || tag;
+    }
+
+    // Every view of a layout with the area it is in.
+    function layoutViews(hypervideo) {
+        var layout = isObject(hypervideo.config) && isObject(hypervideo.config.layoutArea) ? hypervideo.config.layoutArea : {},
+            views  = [];
+        Object.keys(layout).forEach(function(area) {
+            objects(layout[area]).forEach(function(view) { views.push({ area: area, view: view }); });
+        });
+        return views;
     }
 
 
@@ -827,6 +890,113 @@
 
         },
 
+        'tag-group-unknown': function(data, report) {
+
+            if (!data.tags) { return; }
+
+            usedTags(data).forEach(function(tag) {
+                var group = Serializer.tagFields(data.tags[tag]).group;
+                if (group !== null && !hasOwn(data.tags, group)) {
+                    report({ kind: 'tags', ref: tag }, 'It is a value of the group "' + group + '", which is not defined: it counts as a tag without a group, and a Timelines view by tags gives it a row of its own.');
+                }
+            });
+
+        },
+
+        'tag-group-nested': function(data, report) {
+
+            if (!data.tags) { return; }
+
+            usedTags(data).forEach(function(tag) {
+                var group = Serializer.tagFields(data.tags[tag]).group;
+                if (group === null || !hasOwn(data.tags, group)) { return; }
+                if (group === tag) {
+                    report({ kind: 'tags', ref: tag }, 'It names itself as its group. Groups have one level: it counts as a tag without a group.');
+                    return;
+                }
+                var upper = Serializer.tagFields(data.tags[group]).group;
+                if (upper !== null) {
+                    report({ kind: 'tags', ref: tag }, 'It is a value of "' + group + '", which is itself a value of "' + upper + '". Groups have one level: "' + tag + '" counts as a tag without a group.');
+                }
+            });
+
+        },
+
+        'tag-rank-missing': function(data, report) {
+
+            if (!data.tags) { return; }
+
+            var scheme = Serializer.tagScheme(data.tags),
+                groups = [];
+
+            usedTags(data).forEach(function(tag) {
+                var place = scheme.tags[tag];
+                if (place && place.levels > 0 && groups.indexOf(place.row) < 0) { groups.push(place.row); }
+            });
+
+            groups.forEach(function(id) {
+                var row = scheme.rows.filter(function(candidate) { return candidate.id === id; })[0];
+                if (!row || row.scale !== 'ordinal') { return; }
+                var without = row.values.filter(function(value) { return value.rank === null; }).map(function(value) { return value.id; });
+                if (!without.length) { return; }
+                report({ kind: 'tags', ref: id }, 'It is an ordinal scale, but ' + ((without.length === 1)
+                    ? 'its value "' + without[0] + '" has no rank: it comes'
+                    : 'its values "' + without.join('", "') + '" have no rank: they come')
+                    + ' after the ranked ones, by label, which may not be their place on the scale.');
+            });
+
+        },
+
+        'tag-relation-unused': function(data, report) {
+
+            if (!data.tags) { return; }
+
+            data.items.forEach(function(entry) {
+                var relation = entry.item['frametrail:tagRelation'];
+                if (entry.where.kind !== 'annotations' || (relation !== 'evolving' && relation !== 'contrasting')) { return; }
+                var counted = {},
+                    paired  = tagsOf(entry.item).some(function(tag) {
+                        var group = Serializer.tagGroup(data.tags, tag);
+                        if (group === null) { return false; }
+                        counted[group] = (counted[group] || 0) + 1;
+                        return counted[group] > 1;
+                    });
+                if (!paired) {
+                    report(entry.where, 'Its values are set to be ' + relation + ' (frametrail:tagRelation), but it has no two tags that are values of one group: the setting does nothing.');
+                }
+            });
+
+        },
+
+        'timelines-tags-empty': function(data, report) {
+
+            var places = { areaTop: 'in the top area', areaBottom: 'in the bottom area', areaLeft: 'in the left area', areaRight: 'in the right area', areaCompanion: 'for paired phones' };
+
+            layoutViews(data.hypervideo).forEach(function(entry) {
+
+                var view = entry.view;
+                if (view.type !== 'Timelines' || view.filterAspect !== 'tags') { return; }
+
+                var filter  = (isObject(view.collectionFilter) && Array.isArray(view.collectionFilter.tags))
+                        ? view.collectionFilter.tags.filter(function(tag) { return typeof tag === 'string' && tag.length > 0; })
+                        : [],
+                    rows    = filter.map(function(tag) { return tagRow(data.tags, tag); }),
+                    hasRow  = data.items.some(function(item) {
+                        return item.where.kind === 'annotations' && tagsOf(item.item).some(function(tag) {
+                            return !rows.length || rows.indexOf(tagRow(data.tags, tag)) >= 0;
+                        });
+                    });
+
+                if (hasRow) { return; }
+
+                report({ kind: 'hypervideo' }, 'A Timelines view ' + (places[entry.area] || 'in ' + entry.area) + ' has a row per tag (filterAspect tags), but '
+                    + (rows.length ? 'no annotation has one of the tags "' + filter.join('", "') + '" or one of their values' : 'no annotation has a tag')
+                    + ': the view stays empty.');
+
+            });
+
+        },
+
         'keyframe-points-unused': function(data, report) {
 
             data.overlays.forEach(function(overlay) {
@@ -883,7 +1053,8 @@
             subtitles:  objects(given.subtitles).map(function(entry) {
                             return { lang: String(entry.lang), vtt: (typeof entry.vtt === 'string') ? entry.vtt : null };
                         }),
-            resources:  isObject(given.resources) ? given.resources : null
+            resources:  isObject(given.resources) ? given.resources : null,
+            tags:       isObject(given.tagdefinitions) ? given.tagdefinitions : null
         };
 
     }
@@ -905,6 +1076,9 @@
      * * subtitles    – [{ lang, vtt }], vtt null when the text is not at hand
      * * resources    – the resource library by id, null when it is not known
      *   (then unknown-resource finds nothing)
+     * * tagdefinitions – tagdefinitions.json, null when it is not known (then
+     *   the rules about tags' groups, ranks and relations find nothing; a
+     *   Timelines view by tags then has a row per tag)
      *
      * options.rules: the ids of the rules to run (default: all).
      *
@@ -997,6 +1171,9 @@
         var resources = project
                 ? ((isObject(bundle.resources) && isObject(bundle.resources.resources)) ? bundle.resources.resources : null)
                 : (isObject(single.resources) ? single.resources : null),
+            // A project bundle carries every tag's definition, a hypervideo bundle those its items use (and their
+            // groups); PHP's [] for {} is none
+            definitions = project ? bundle.tagdefinitions : single.tagdefinitions,
             model     = Serializer.parseHypervideo(single.hypervideo),
             context   = { sourcePath: sourcePathOf(model.clips, resources) },
             files     = (isObject(single.annotations) && isObject(single.annotations.files)) ? single.annotations.files : {},
@@ -1020,7 +1197,8 @@
             subtitles:    objects(model.subtitles).map(function(entry) {
                               return { lang: String(entry.srclang), vtt: (typeof texts[entry.srclang] === 'string') ? texts[entry.srclang] : null };
                           }),
-            resources:    resources
+            resources:    resources,
+            tagdefinitions: isObject(definitions) ? definitions : (Array.isArray(definitions) && !definitions.length ? {} : null)
         };
 
     }

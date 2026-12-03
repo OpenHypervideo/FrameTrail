@@ -276,15 +276,130 @@
     border-right: 1px solid rgba(255,255,255,.5);
 }
 
-.timelineList .userTimeline .compareTimelineElement[data-origin-type="ao:EvolvingValuesAnnotationType"],
-.timelineList .userTimeline .compareTimelineElement[data-origin-type="ao:ContrastingValuesAnnotationType"] {
-    background: transparent;
+/* Rows by tags (a Timelines view by tags, AnnotationsController.renderAnnotationTimelines): a row per tag without a
+   group, a bar per annotation that draws its values in .tagValues (drawTagValues) in their colours (--tag-color: the
+   tag's own, or the theme's palette for tags, variables.css), the bar itself only its place. A row of an ordinal
+   scale has a line per level (--tag-levels). Its legend is in its label (.timelineValues). */
+
+.timelineList.rowsByTags .userTimelineWrapper,
+.timelineList.rowsByTags .userTimelineWrapper:last-child {
+    padding-bottom: 52px;
 }
 
-.timelineList .userTimeline .compareTimelineElement .barchartFraction {
+.timelineList.rowsByTags .userTimeline {
+    height: 32px;
+    background-color: rgba(128, 128, 128, .18);
+    background-color: color-mix(in srgb, var(--primary-fg-color) 10%, transparent);
+    background-image: none;
+    box-shadow: none;
+}
+
+.timelineList.rowsByTags .userTimeline.ordinalRow {
+    --tag-grid-color: rgba(128, 128, 128, .3);
+    --tag-grid-color: color-mix(in srgb, var(--primary-fg-color) 16%, transparent);
+    background-image: repeating-linear-gradient(to top,
+        transparent 0,
+        transparent calc(100% / var(--tag-levels, 1) - 1px),
+        var(--tag-grid-color) calc(100% / var(--tag-levels, 1) - 1px),
+        var(--tag-grid-color) calc(100% / var(--tag-levels, 1)));
+}
+
+.timelineList.rowsByTags .userTimeline .compareTimelineElement {
+    background: transparent;
+    opacity: 1;
+    border: none;
+}
+
+.timelineList.rowsByTags .userTimeline .compareTimelineElement:hover,
+.timelineList.rowsByTags .userTimeline .compareTimelineElement.active {
+    outline: 1px solid var(--primary-fg-color);
+    outline-offset: 0;
+}
+
+.timelineList .compareTimelineElement .tagValues {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 100%;
-    bottom: 0px;
+    height: 100%;
+    pointer-events: none;
+}
+
+.timelineList .compareTimelineElement .tagValue {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--tag-color, var(--tag-row-color, #888));
+}
+
+/* Zoomed in, neighbouring bars of the same value are told apart by a thin line at each start (at Fit a row of a
+   thousand shots would be all lines) */
+.timelineList.rowsByTags:not([data-zoom-level="1"]) .compareTimelineElement .tagValue {
+    border-left: 1px solid rgba(0, 0, 0, .3);
+    border-left: 1px solid color-mix(in srgb, var(--primary-bg-color) 45%, transparent);
+}
+
+/* Values that contrast: on a nominal scale shares with a line between them, on an ordinal one bars in front of each
+   other with a line on top of the lower ones */
+.timelineList .compareTimelineElement .tagValue.contrasting:not(.overlapping):not(:first-child) {
+    box-shadow: inset 0 -1px 0 var(--primary-bg-color);
+}
+
+.timelineList .compareTimelineElement .tagValue.contrasting.overlapping:not(:first-child) {
+    box-shadow: inset 0 1px 0 var(--primary-bg-color);
+}
+
+/* While a legend entry is hovered or focused, the bars of its row without it fade */
+.timelineList .userTimelineWrapper.legendFocus .compareTimelineElement:not(.legendMatch) {
+    opacity: .15;
+}
+
+.timelineList .userLabel .timelineValues {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    margin-left: 10px;
+    vertical-align: middle;
+}
+
+.timelineList .userLabel .timelineValues:empty {
+    display: none;
+}
+
+.timelineList .timelineLegendLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--primary-fg-color);
+    opacity: .85;
+    white-space: nowrap;
+    cursor: default;
+    border-radius: 2px;
+}
+
+.timelineList .timelineValues:has(.timelineLegendLabel.active) .timelineLegendLabel:not(.active) {
+    opacity: .4;
+}
+
+.timelineList .timelineLegendLabel:focus-visible {
+    outline: 1px solid var(--primary-fg-color);
+    outline-offset: 1px;
+}
+
+.timelineList .timelineLegendSwatch {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--tag-color, var(--tag-row-color, #888));
+}
+
+.timelineList .timelineLegendLabel.relationEntry .timelineLegendSwatch {
+    display: none;
 }
 
 .timelineList .userTimeline .compareTimelineElement .graphDataContainer {

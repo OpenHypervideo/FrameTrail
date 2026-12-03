@@ -600,6 +600,31 @@
                     "message": "must match the pattern ^[a-z0-9][a-z0-9-]*$"
                 }
             ]
+        },
+        {
+            "name": "tag with a scale that is not ordinal or nominal; a value with its rank as text",
+            "schema": "tagdefinitions.schema.json",
+            "data": {
+                "size": {
+                    "label": "Field Size",
+                    "scale": "interval"
+                },
+                "size-cu": {
+                    "label": "close-up",
+                    "group": "size",
+                    "rank": "2"
+                }
+            },
+            "errors": [
+                {
+                    "path": "/size/scale",
+                    "message": "must be one of \"nominal\", \"ordinal\""
+                },
+                {
+                    "path": "/size-cu/rank",
+                    "message": "must be number, is string"
+                }
+            ]
         }
     ]
 }

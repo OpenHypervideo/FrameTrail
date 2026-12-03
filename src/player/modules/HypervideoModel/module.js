@@ -645,6 +645,7 @@
                     "end":          protoData.end,
                     "attributes":   protoData.attributes,
                     "tags":         protoData.tags || [],
+                    "tagRelation":  protoData.tagRelation || null,
                     "source": {
                         frametrail: true,
                         url: "_data/hypervideos/"
@@ -663,6 +664,7 @@
                     "end":          protoData.end,
                     "attributes":   protoData.attributes,
                     "tags":         protoData.tags,
+                    "tagRelation":  protoData.tagRelation || null,
                     "source": {
                         frametrail: true,
                         url: "_data/hypervideos/"

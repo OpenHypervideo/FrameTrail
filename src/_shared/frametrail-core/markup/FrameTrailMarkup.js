@@ -264,6 +264,24 @@
         return value;
     }
 
+    /**
+     * I write a stored colour as a CSS value that is a colour, for where the DOM would not drop anything else: a custom
+     * property (--tag-color), which takes any tokens, or a value built into another one (a gradient). As cssColor, and
+     * where the browser can say (CSS.supports), '' for what is no colour; outside a browser as cssColor.
+     *
+     * @method colorValue
+     * @param {*} value
+     * @return {String}
+     */
+    function colorValue(value) {
+        var css = cssColor(typeof value === 'string' ? value.trim() : value);
+        if (!css || isThemeColor(value)) { return css; }
+        if (typeof CSS !== 'undefined' && CSS && typeof CSS.supports === 'function') {
+            return CSS.supports('color', css) ? css : '';
+        }
+        return css;
+    }
+
 
     /* ------------------------------------------------------------------ */
     /*  Reading HTML                                                      */
@@ -646,6 +664,7 @@
         isThemeColor:    isThemeColor,
         themePartner:    themePartner,
         cssColor:        cssColor,
+        colorValue:      colorValue,
 
         tokens:          tokens,
         parseAttributes: parseAttributes,
