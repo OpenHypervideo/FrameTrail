@@ -1412,8 +1412,12 @@
             labelElement.querySelector('.userLabelText').textContent = row.label;
             if (row.description) { labelElement.querySelector('.userLabelText').title = row.description; }
 
-            // The colour comes from data (a user's, a tag's): set as a property, it can only be a colour
-            labelElement.style.color = row.color;
+            // The colour comes from data (a user's, a tag's): set as a property, it can only be a colour. A tag's colour is chosen for its bars, not for text on the theme's ground (a yellow cannot be read on white): a row by tags keeps the theme's text colour and shows its colour in its icon
+            if (byTags) {
+                labelElement.firstElementChild.style.color = row.color;
+            } else {
+                labelElement.style.color = row.color;
+            }
 
             userTimelineWrapper._row = row;
             userTimelineWrapper.dataset.rowId = row.id;
