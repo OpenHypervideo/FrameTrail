@@ -33,6 +33,12 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
 
 
 
+    // Video and audio overlays that play along are asked for this many seconds before they start (preloadSyncedMedia),
+    // and one that plays more than this many seconds behind the video catches up (checkMediaSynchronization).
+    var PRELOAD_AHEAD = 10,
+        MEDIA_BEHIND  = 0.3;
+
+
     /**
      * I tell all overlays in the
      * {{#crossLink "HypervideoModel/overlays:attribute"}}HypervideoModel/overlays attribute{{/crossLink}}
@@ -48,6 +54,9 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
 
         }
 
+        // What the overlays show of the viewer's variables, from the first frame
+        updateBindings();
+
     };
 
 
@@ -61,19 +70,32 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
     function updateStatesOfOverlays(currentTime) {
 
         var overlay,
-            OverlayAnimator = FrameTrail.module('OverlayAnimator');
+            shown,
+            OverlayAnimator = FrameTrail.module('OverlayAnimator'),
+            Variables       = FrameTrail.module('Variables');
 
         for (var idx in overlays) {
 
             overlay = overlays[idx];
 
+            // An overlay with a condition is there only for viewers for whom it holds (while editing: for everyone).
+            shown = !Variables || Variables.shows(overlay.data);
+
+            // Media that play along are asked for a little before their time, whatever their condition (an answer
+            // may show another variant from one moment to the next): see preloadSyncedMedia.
+            if (overlay.syncedMedia && !overlay.syncedMediaAsked
+                    && overlay.data.start - PRELOAD_AHEAD <= currentTime && overlay.data.end >= currentTime) {
+                preloadSyncedMedia(overlay);
+            }
+
             // Arm / disarm animated overlays first, so an overlay activated below
             // is already showing the right frame of its animations.
             if (OverlayAnimator) {
-                OverlayAnimator.updatePresence(overlay, currentTime);
+                OverlayAnimator.updatePresence(overlay, currentTime, !shown);
             }
 
-            if (    overlay.data.start <= currentTime
+            if (    shown
+                 && overlay.data.start <= currentTime
                  && overlay.data.end   >= currentTime) {
 
                 if (!overlay.activeState) {
@@ -117,6 +139,52 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
                 present = OverlayAnimator ? OverlayAnimator.isPresent(overlayInFocus) : false;
             overlayInFocus.setGhost(!inSpan && !present);
             refreshMotionControls(overlayInFocus);
+        }
+
+    };
+
+
+    /**
+     * I give every overlay with bindings (frametrail:bindings) the values of its variables as they are now
+     * (Variables.applyBindings): when a value changed, when an edit mode that shows the stored attributes
+     * begins or ends, and once the overlays of a hypervideo are rendered.
+     *
+     * @method updateBindings
+     */
+    function updateBindings() {
+
+        var Variables = FrameTrail.module('Variables');
+        if (!Variables || !Variables.applyBindings) { return; }
+
+        for (var idx in overlays) {
+            if (overlays[idx].data.bindings) { Variables.applyBindings(overlays[idx]); }
+        }
+
+    };
+
+
+    /**
+     * I ask for the metadata of a video or audio overlay that plays along with the video (autoPlay), once, a
+     * little before playback reaches it. Such media are made with preload "none", and one that is still unloaded
+     * when it becomes active in the middle of playback is started by syncMedia() the hard way: it plays, and the
+     * hypervideo pauses. Known a moment earlier, it starts with the video instead. Only the metadata is asked for:
+     * a large video is not downloaded for a viewer who never gets there.
+     *
+     * @method preloadSyncedMedia
+     * @param {Overlay} overlay
+     */
+    function preloadSyncedMedia(overlay) {
+
+        overlay.syncedMediaAsked = true;
+
+        var media = overlay.mediaElement;
+        if (!media || media.readyState !== 0 || typeof media.load !== 'function') { return; }
+
+        try {
+            media.setAttribute('preload', 'metadata');
+            media.load();
+        } catch (e) {
+            // It is loaded when it is first played, as before.
         }
 
     };
@@ -251,11 +319,23 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
 
             if (overlay.mediaElement) {
 
+                var wanted = currentTime - overlay.data.start + overlay.data.startOffset,
+                    ahead  = overlay.mediaElement.currentTime - wanted;
+
                 // off by 0.01 seconds
-                if (overlay.mediaElement.currentTime - (currentTime - overlay.data.start + overlay.data.startOffset) > 0.01) {
+                if (ahead > 0.01) {
 
                     //console.log('lag detected', overlay.mediaElement.currentTime - (currentTime + overlay.data.start));
-                    overlay.mediaElement.currentTime = currentTime - overlay.data.start + overlay.data.startOffset;
+                    overlay.mediaElement.currentTime = wanted;
+
+                } else if (ahead < -MEDIA_BEHIND && isPlaying && overlay.mediaElement.readyState >= 3
+                        && !overlay.mediaElement.seeking && !overlay.mediaElement.paused && wanted < overlay.mediaElement.duration
+                        && Date.now() - (overlay.syncedMediaCaughtUp || 0) > 2000) {
+
+                    // It started late (it had to load first) and plays on behind the video: once it has data, it
+                    // catches up. Not more often than every two seconds, so media that cannot keep up do not stutter.
+                    overlay.syncedMediaCaughtUp = Date.now();
+                    overlay.mediaElement.currentTime = wanted;
 
                 }
 
@@ -1539,6 +1619,7 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
         removeSyncedMedia:      removeSyncedMedia,
         syncMedia:              syncMedia,
         checkMediaSynchronization: checkMediaSynchronization,
+        updateBindings: updateBindings,
         muteMedia:              muteMedia,
 
         addOverlay:             addOverlay,

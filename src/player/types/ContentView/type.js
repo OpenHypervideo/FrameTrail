@@ -835,8 +835,11 @@ FrameTrail.defineType(
                             var subtitles = FrameTrail.module('Database').subtitles[FrameTrail.module('HypervideoModel').transcriptLanguage(self.contentViewData.transcriptSource)];
                             if ( subtitles ) {
                                 // Cue text without its markup; a new speaker (a voice tag) starts a new paragraph, named.
-                                var lastSpeaker = '';
+                                // A cue with a condition (its identifier) is listed only for viewers for whom it holds.
+                                var lastSpeaker = '',
+                                    cueVariables = FrameTrail.module('Variables');
                                 for (var i=0; i<subtitles.cues.length; i++) {
+                                    if (cueVariables && !cueVariables.showsCue(subtitles.cues[i])) { continue; }
                                     var voice = window.FrameTrailWebVTT.speakerOf(subtitles.cues[i].text);
                                     if (voice.speaker && voice.speaker !== lastSpeaker) {
                                         var speakerElement = document.createElement('strong');

@@ -1229,6 +1229,44 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
 
     }
 
+    // The viewer variables a bundle declares: a project's in its index, a hypervideo's own (those its items name).
+    function variablesOf(bundle) {
+        var declared = {};
+        Import.hypervideosOf(bundle).forEach(function(entry) { Object.assign(declared, isObject(entry.bundle.variables) ? entry.bundle.variables : {}); });
+        if (isObject(bundle.hypervideosIndex) && isObject(bundle.hypervideosIndex.variables)) { Object.assign(declared, bundle.hypervideosIndex.variables); }
+        if (bundle.bundle !== 'project' && isObject(bundle.variables)) { Object.assign(declared, bundle.variables); }
+        return declared;
+    }
+
+    // … split into those this instance does not declare, and those it does: { missing: [names], known: [names] }.
+    function variableNames(declared) {
+        var Variables = FrameTrail.module('Variables'),
+            here      = Variables ? Variables.declared : {},
+            names     = Object.keys(declared).filter(function(name) { return window.FrameTrailVariables.isName(name); });
+        return {
+            missing: names.filter(function(name) { return !Object.prototype.hasOwnProperty.call(here, name); }),
+            known:   names.filter(function(name) { return Object.prototype.hasOwnProperty.call(here, name); })
+        };
+    }
+
+    // The declarations of viewer variables this instance does not have yet, under the names the imported items'
+    // conditions use: anyone who may import may declare variables. One this instance declares already is left as
+    // it is (the imported items then follow it; the review says so).
+    function importVariables(ctx, declared) {
+
+        var Variables = FrameTrail.module('Variables');
+        if (!Variables) { return Promise.resolve(); }
+
+        return variableNames(declared).missing.reduce(function(chain, name) {
+            return chain.then(function() {
+                return Variables.declare(name, window.FrameTrailVariables.entryOf(declared[name], name));
+            }).catch(function(error) {
+                ctx.report.problems.push((error && error.message) || String(error));
+            });
+        }, Promise.resolve());
+
+    }
+
     // The settings of a project bundle that differ from this instance's: [{ key, from, to }].
     function settingsChanges(bundle) {
         if (!isObject(bundle.config)) { return []; }
@@ -1421,6 +1459,8 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 Import.hypervideosOf(bundle).forEach(function(entry) { Object.assign(definitions, isObject(entry.bundle.tagdefinitions) ? entry.bundle.tagdefinitions : {}); });
                 Object.assign(definitions, isObject(bundle.tagdefinitions) ? bundle.tagdefinitions : {});
                 return importTags(ctx, definitions);
+            }).then(function() {
+                return importVariables(ctx, variablesOf(bundle));
             }).then(function() {
                 return (bundle.bundle === 'project') ? importProjectParts(ctx, bundle) : null;
             }).then(reload).then(function() {
@@ -1897,6 +1937,10 @@ FrameTrail.defineModule('ImportDialog', function(FrameTrail){
                 facts   = [];
             if (resources) { facts.push(label((resources === 1) ? 'ImportResourceCountOne' : 'ImportResourceCount', resources)); }
             if (newTags)   { facts.push(label((newTags === 1) ? 'ImportNewTagsOne' : 'ImportNewTags', newTags)); }
+            // Viewer variables: those that come along, and those of the same name this project has already
+            var variables = variableNames(variablesOf(bundle));
+            if (variables.missing.length) { facts.push(label((variables.missing.length === 1) ? 'ImportNewVariablesOne' : 'ImportNewVariables', variables.missing.length)); }
+            if (variables.known.length)   { facts.push(label('ImportVariablesKnown', Markup.escapeText(variables.known.join(', ')))); }
             if (facts.length) { options += '<p class="importInfo">' + facts.join(' ') + '</p>'; }
 
             // Code

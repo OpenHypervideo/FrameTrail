@@ -998,6 +998,15 @@ hypervideo.toggleLayoutArea('bottom');
 
 Each returns whether the area changed. Nothing happens for an area without views, for one that already is as asked, and while editing (the areas are hidden there, so "Test Code" shows nothing: use Preview). A view's "Start collapsed" only says how its area starts, so an overlay can open such an area when it starts and close it again when it ends. The editors' "Insert action …" menu has these calls ready for every area.
 
+Event code can also read and set the viewer's variables ([DATA-MODEL.md](DATA-MODEL.md#viewer-variables)), as an extension does to feed in values from outside:
+
+```js
+FrameTrail.module('Variables').get('region');              // the value, or null
+FrameTrail.module('Variables').set('region', 'north');     // or set({ region: 'north', level: null }); null takes a value away
+```
+
+A click or an answer needs no code for it: a hotspot and a quiz answer have `set`.
+
 Annotations have no code. For them a collection view has a setting that needs none: "Open the area only while an annotation is active" (Layout Editor, the view's settings → Advanced Options; `openWhenActive` in the [data](DATA-MODEL.md#hypervideosidhypervideojson)). Its area opens when one of the view's annotations starts and closes when the last one has ended. In an area with several views, only the view in the tab that is shown opens and closes it; FrameTrail never changes the tab, the viewer picks it. What these calls, or the viewer, open or close in such an area stays until its annotations next want something else: an area closed by hand opens again with the next group of annotations, one opened by hand closes when a group has been shown and has ended.
 
 ## Undo/Redo Support

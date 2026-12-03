@@ -44,7 +44,9 @@
 
     var Serializer = (typeof window !== 'undefined' && window.FrameTrailSerializer)
                   || (typeof require === 'function' ? require('./FrameTrailSerializer.js') : null),
-        api        = factory(Serializer);
+        Variables  = (typeof window !== 'undefined' && window.FrameTrailVariables)
+                  || (typeof require === 'function' ? require('../variables/FrameTrailVariables.js') : null),
+        api        = factory(Serializer, Variables);
 
     if (typeof window !== 'undefined') {
         window.FrameTrailLint = api;
@@ -53,7 +55,7 @@
         module.exports = api;
     }
 
-})(function(Serializer) {
+})(function(Serializer, Variables) {
 
 
     /**
@@ -165,6 +167,16 @@
             "id": "timelines-tags-empty",
             "severity": "warning",
             "description": "A Timelines view has a row per tag (filterAspect tags), but no annotation has a tag for it (one of the tags its collectionFilter.tags names, or one of their values; without such tags, any tag): the view stays empty. Which annotations its other filters let through is not looked at."
+        },
+        {
+            "id": "condition-invalid",
+            "severity": "error",
+            "description": "A condition (frametrail:condition of an item, or a subtitle cue's identifier written as JSON) that cannot be read as meant: a clause under a name that cannot name a variable, or a clause that is none of the forms (a value, null, a list of them, or { \"not\": … }). Such a clause never holds, so the item is never shown; a clause on null under a name that cannot be one always holds."
+        },
+        {
+            "id": "variable-unknown",
+            "severity": "warning",
+            "description": "A condition, what a hotspot or a quiz sets, or an overlay's binding (frametrail:bindings) names a viewer variable that is not declared (hypervideos/_index.json → variables), or a value its variable cannot have. A variable that is not declared is never remembered and only code or an extension can know of it; a value the variable cannot have is never set, and a condition on it never holds. Checked only where the declarations are known (a project bundle, a hypervideo bundle with variables)."
         }
     ];
 
@@ -461,6 +473,21 @@
     /*  Items                                                             */
     /* ------------------------------------------------------------------ */
 
+    // The cues of a WebVTT text whose identifier (the line above the timing line) begins like a condition written
+    // as JSON: [{ start, condition }], condition null where it is no JSON object (FrameTrailVariables.cueCondition).
+    function conditionalCues(vtt) {
+        var found = [];
+        if (typeof vtt !== 'string') { return found; }
+        vtt.replace(/^\uFEFF/, '').split(/\r?\n(?:[ \t]*\r?\n)+/).forEach(function(block) {
+            var lines = block.split(/\r?\n/);
+            if (lines.length < 2 || lines[0].trim().charAt(0) !== '{' || lines[1].indexOf('-->') < 0) { return; }
+            var start = vttSeconds(lines[1].split('-->')[0].trim());
+            if (start === null) { return; }
+            found.push({ start: start, condition: Variables.cueCondition(lines[0]) });
+        });
+        return found;
+    }
+
     function bodyOf(item) {
         var body = Array.isArray(item.body) ? item.body[0] : item.body;
         return isObject(body) ? body : {};
@@ -617,6 +644,8 @@
             placed.forEach(function(b, j) {
                 for (var i = 0; i < j; i++) {
                     var a = placed[i];
+                    // Two overlays whose conditions cannot hold for the same viewer are never shown together
+                    if (!Variables.mayCoincide(a.overlay['frametrail:condition'], b.overlay['frametrail:condition'], data.variables)) { continue; }
                     if (a.span.start < b.span.end && b.span.start < a.span.end
                             && a.area.left < b.area.left + b.area.width && b.area.left < a.area.left + a.area.width
                             && a.area.top < b.area.top + b.area.height && b.area.top < a.area.top + a.area.height) {
@@ -997,6 +1026,107 @@
 
         },
 
+        'condition-invalid': function(data, report) {
+
+            function problems(condition, where, what) {
+                Variables.problemsOf(condition, null).forEach(function(problem) {
+                    if (problem.problem === 'name') {
+                        report(where, what + ' has a clause for ' + JSON.stringify(problem.name) + ', which cannot name a variable (lowercase letters and digits, in parts joined by a dot or a dash): nothing can give it a value.');
+                    } else {
+                        report(where, what + ' has a clause for "' + problem.name + '" that is none of the forms (a value, null, a list of them, or { "not": … }): it never holds'
+                            + ((where.kind === 'subtitles') ? ', so the cue is never shown.' : ', so the item is never shown.'));
+                    }
+                });
+            }
+
+            data.items.forEach(function(entry) {
+                var condition = entry.item['frametrail:condition'];
+                if (condition === undefined) { return; }
+                if (!isObject(condition)) {
+                    report(entry.where, 'Its condition is not an object of clauses: it is ignored, and the item is shown to everyone.');
+                    return;
+                }
+                problems(condition, entry.where, 'Its condition');
+            });
+
+            data.subtitles.forEach(function(entry) {
+                conditionalCues(entry.vtt).forEach(function(cue) {
+                    if (cue.condition === null) {
+                        report({ kind: 'subtitles', ref: entry.lang }, 'The cue at ' + n(cue.start) + ' s has an identifier that begins like a condition but is not a JSON object: the cue is shown to everyone.');
+                    } else {
+                        problems(cue.condition, { kind: 'subtitles', ref: entry.lang }, 'The condition of the cue at ' + n(cue.start) + ' s');
+                    }
+                });
+            });
+
+        },
+
+        'variable-unknown': function(data, report) {
+
+            if (!data.variables) { return; }
+
+            function values(name) {
+                var entry = data.variables[name];
+                return (entry && entry.values) ? entry.values.map(function(declared) { return declared.value; }).join(', ') : '';
+            }
+
+            function ofCondition(condition, where, what) {
+                Variables.problemsOf(condition, data.variables).forEach(function(problem) {
+                    if (problem.problem === 'unknown') {
+                        report(where, what + ' names the variable "' + problem.name + '", which is not declared: only code or an extension can give it a value, and it is never remembered.');
+                    } else if (problem.problem === 'value') {
+                        report(where, what + ' names ' + JSON.stringify(problem.value) + ' as a value of "' + problem.name + '", which the variable cannot have (' + values(problem.name) + ').');
+                    }
+                });
+            }
+
+            function ofSet(set, where, what) {
+                if (!isObject(set)) { return; }
+                Object.keys(set).forEach(function(name) {
+                    if (!Variables.isName(name)) {
+                        report(where, what + ' sets ' + JSON.stringify(name) + ', which cannot name a variable (lowercase letters and digits, in parts joined by a dot or a dash): nothing is set.');
+                    } else if (!hasOwn(data.variables, name)) {
+                        report(where, what + ' sets the variable "' + name + '", which is not declared: its value lasts only as long as the page.');
+                    } else if (!Variables.allowed(data.variables[name], set[name])) {
+                        report(where, what + ' sets "' + name + '" to ' + JSON.stringify(set[name]) + ', which the variable cannot have (' + values(name) + '): nothing is set.');
+                    }
+                });
+            }
+
+            data.items.forEach(function(entry) {
+                var condition  = entry.item['frametrail:condition'],
+                    body       = bodyOf(entry.item),
+                    attributes = attributesOf(body);
+                if (isObject(condition)) { ofCondition(condition, entry.where, 'Its condition'); }
+                var bindings = entry.item['frametrail:bindings'];
+                if (isObject(bindings)) {
+                    Object.keys(bindings).forEach(function(attribute) {
+                        var name = bindings[attribute];
+                        if (!Variables.isName(name)) {
+                            report(entry.where, 'Its attribute "' + attribute + '" is bound to ' + JSON.stringify(name) + ', which cannot name a variable (lowercase letters and digits, in parts joined by a dot or a dash): the stored value is always shown.');
+                        } else if (!hasOwn(data.variables, name) && Variables.BUILTIN_NAMES.indexOf(name) === -1) {
+                            report(entry.where, 'Its attribute "' + attribute + '" is bound to the variable "' + name + '", which is not declared: only code or an extension can give it a value, and it is never remembered.');
+                        }
+                    });
+                }
+                if (body['frametrail:type'] === 'quiz') {
+                    (Array.isArray(attributes.answers) ? attributes.answers : []).forEach(function(answer, i) {
+                        if (isObject(answer)) { ofSet(answer.set, entry.where, 'Answer ' + (i + 1)); }
+                    });
+                    if (isObject(attributes.onAnswered)) { ofSet(attributes.onAnswered.set, entry.where, 'What happens after answering'); }
+                } else {
+                    ofSet(attributes.set, entry.where, 'A click');
+                }
+            });
+
+            data.subtitles.forEach(function(entry) {
+                conditionalCues(entry.vtt).forEach(function(cue) {
+                    if (cue.condition) { ofCondition(cue.condition, { kind: 'subtitles', ref: entry.lang }, 'The condition of the cue at ' + n(cue.start) + ' s'); }
+                });
+            });
+
+        },
+
         'keyframe-points-unused': function(data, report) {
 
             data.overlays.forEach(function(overlay) {
@@ -1054,7 +1184,9 @@
                             return { lang: String(entry.lang), vtt: (typeof entry.vtt === 'string') ? entry.vtt : null };
                         }),
             resources:  isObject(given.resources) ? given.resources : null,
-            tags:       isObject(given.tagdefinitions) ? given.tagdefinitions : null
+            tags:       isObject(given.tagdefinitions) ? given.tagdefinitions : null,
+            // The declared viewer variables as FrameTrailVariables reads them, null when they are not known
+            variables:  isObject(given.variables) ? Variables.declarationsOf({ variables: given.variables }).variables : null
         };
 
     }
@@ -1079,6 +1211,9 @@
      * * tagdefinitions – tagdefinitions.json, null when it is not known (then
      *   the rules about tags' groups, ranks and relations find nothing; a
      *   Timelines view by tags then has a row per tag)
+     * * variables    – the declared viewer variables (hypervideos/_index.json →
+     *   variables), null when they are not known (then variable-unknown finds
+     *   nothing, and overlay-overlap takes every variable to have any value)
      *
      * options.rules: the ids of the rules to run (default: all).
      *
@@ -1174,6 +1309,9 @@
             // A project bundle carries every tag's definition, a hypervideo bundle those its items use (and their
             // groups); PHP's [] for {} is none
             definitions = project ? bundle.tagdefinitions : single.tagdefinitions,
+            // A project bundle's index declares every viewer variable (none where it has no such key); a hypervideo
+            // bundle carries the declarations of those its items name, and says nothing where it has none
+            declared    = project ? (isObject(bundle.hypervideosIndex) ? (bundle.hypervideosIndex.variables || {}) : null) : single.variables,
             model     = Serializer.parseHypervideo(single.hypervideo),
             context   = { sourcePath: sourcePathOf(model.clips, resources) },
             files     = (isObject(single.annotations) && isObject(single.annotations.files)) ? single.annotations.files : {},
@@ -1198,7 +1336,8 @@
                               return { lang: String(entry.srclang), vtt: (typeof texts[entry.srclang] === 'string') ? texts[entry.srclang] : null };
                           }),
             resources:    resources,
-            tagdefinitions: isObject(definitions) ? definitions : (Array.isArray(definitions) && !definitions.length ? {} : null)
+            tagdefinitions: isObject(definitions) ? definitions : (Array.isArray(definitions) && !definitions.length ? {} : null),
+            variables:    isObject(declared) ? declared : (Array.isArray(declared) && !declared.length ? {} : null)
         };
 
     }

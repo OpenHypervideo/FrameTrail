@@ -190,7 +190,8 @@
             annotation = annotations[idx];
 
             if (    annotation.data.start <= currentTime
-                 && annotation.data.end   >= currentTime) {
+                 && annotation.data.end   >= currentTime
+                 && (!FrameTrail.module('Variables') || FrameTrail.module('Variables').shows(annotation.data))) {
 
                 if (!annotation.activeState) {
 

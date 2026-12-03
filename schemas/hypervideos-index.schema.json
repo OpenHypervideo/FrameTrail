@@ -4,6 +4,57 @@
     "title": "FrameTrail hypervideos index",
     "description": "The hypervideo library: _data/hypervideos/_index.json.",
     "$defs": {
+        "variables": {
+            "description": "The viewer variables of the library, keyed by name. A variable has a name and, for each viewer, a value: what the viewer chose or entered (the answer of a quiz, a click on a hotspot), or what code or an extension set. Items carry conditions on variables (frametrail:condition) and are shown only to viewers for whom they hold, so one hypervideo plays differently for different viewers without jumping anywhere. The variables belong to the library, not to one hypervideo: a value lasts across its hypervideos, and across visits where the variable is remembered (in the browser's storage, on that device only). A name consists of lowercase letters and digits, in parts joined by a dot or a dash, and starts with a letter (region, high-contrast, forecast.sky); at most 64 characters; an entry under another key is ignored. A variable that is not declared here can still be set by code or an extension: it lasts as long as the page and is never remembered. Missing: no variables.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": {
+                        "description": "A variable.",
+                        "type": "object",
+                        "properties": {
+                            "label": {
+                                "description": "The variable's name as editors see it. Missing: its key.",
+                                "type": "string"
+                            },
+                            "description": {
+                                "description": "What the variable is for. Editors see it.",
+                                "type": "string"
+                            },
+                            "values": {
+                                "description": "The values the variable can have, in their order. A value that is not listed is never set. Missing: any value (a text someone entered, a number an extension measured).",
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["value"],
+                                    "properties": {
+                                        "value": {
+                                            "description": "The value, as conditions and sets name it.",
+                                            "type": "string",
+                                            "pattern": "\\S"
+                                        },
+                                        "label": {
+                                            "description": "The value's name as editors see it. Missing: the value.",
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "default": {
+                                "$ref": "common.schema.json#/$defs/variableValue",
+                                "description": "The value a viewer starts with. Missing or null: none, so a condition on null holds until something sets the variable."
+                            },
+                            "remember": {
+                                "description": "Keep the viewer's value in the browser's storage, so it is there again at the next visit. false: the value lasts as long as the page.",
+                                "type": "boolean",
+                                "default": true
+                            }
+                        }
+                    }
+                },
+                { "$ref": "common.schema.json#/$defs/phpEmptyObject" }
+            ]
+        },
         "mapPin": {
             "description": "A pin on the overview map.",
             "type": "object",
@@ -153,6 +204,12 @@
                 { "$ref": "common.schema.json#/$defs/phpEmptyObject" }
             ]
         },
-        "overviewMap": { "$ref": "#/$defs/overviewMap" }
+        "overviewMap": { "$ref": "#/$defs/overviewMap" },
+        "id": {
+            "description": "An id of the library, made once at random. The viewers' values of the variables are kept under it in the browser's storage where the data has no address of its own (a local folder, a project file); on a server and a static host they are kept under the address of the data folder. Missing: under the page's address.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,128}$"
+        },
+        "variables": { "$ref": "#/$defs/variables" }
     }
 }

@@ -20,7 +20,9 @@
  *
  * An action is { action, target, targetTime, feedback }: action "" (continue playing), "pause"
  * (stay paused), "openUrl", "jumpToTime" (and play on) or "jumpToHypervideo", with the target and
- * time of the hotspot's action model, and a text to show with the result.
+ * time of the hotspot's action model, and a text to show with the result. An answer (or onAnswered)
+ * with a set, { <variable>: value }, also has it there (set): the values it gives the viewer's
+ * variables before the action happens.
  *
  * Quizzes saved before per-answer actions have outcomes instead (onCorrectAnswer, onWrongAnswer,
  * and onAnswered with showText / resumePlayback / jumpForward / jumpBackward): isLegacy() tells,
@@ -117,8 +119,9 @@
      */
     function isLegacy(attrs) {
         if (!isObject(attrs)) { return false; }
-        var hasAction = answersOf(attrs).some(function(answer) { return has(answer, 'action'); })
-                     || has(attrs.onAnswered, 'action');
+        // An answer that sets viewer variables is of the new form too, with or without an action.
+        var hasAction = answersOf(attrs).some(function(answer) { return has(answer, 'action') || has(answer, 'set'); })
+                     || has(attrs.onAnswered, 'action') || has(attrs.onAnswered, 'set');
         return !hasAction;
     }
 
@@ -305,13 +308,16 @@
     // The action of a stored holder (an answer, onAnswered) in the new model.
     function actionOfHolder(holder) {
         holder = isObject(holder) ? holder : {};
-        var action = (ACTIONS.indexOf(holder.action) >= 0) ? holder.action : '';
-        return {
-            action:     action,
-            target:     (action === 'openUrl' || action === 'jumpToTime' || action === 'jumpToHypervideo') ? holder.actionTarget : undefined,
-            targetTime: (action === 'jumpToHypervideo') ? holder.actionTargetTime : undefined,
-            feedback:   (typeof holder.feedback === 'string') ? holder.feedback : ''
-        };
+        var action = (ACTIONS.indexOf(holder.action) >= 0) ? holder.action : '',
+            result = {
+                action:     action,
+                target:     (action === 'openUrl' || action === 'jumpToTime' || action === 'jumpToHypervideo') ? holder.actionTarget : undefined,
+                targetTime: (action === 'jumpToHypervideo') ? holder.actionTargetTime : undefined,
+                feedback:   (typeof holder.feedback === 'string') ? holder.feedback : ''
+            };
+        // What the holder gives the viewer's variables ({ <name>: value }, see FrameTrailVariables), where it does.
+        if (isObject(holder.set)) { result.set = holder.set; }
+        return result;
     }
 
     // The action a legacy outcome object meant, answered at time (seconds of the video).

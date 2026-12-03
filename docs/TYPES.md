@@ -107,6 +107,7 @@ Overlay, annotation. Its src, if it has one, goes into `body.value`. Schema: [`a
 | `answers[].actionTarget` | string or number |  |  | Target of the action: a URL for openUrl (one starting with # changes the page hash), seconds of the video for jumpToTime, a hypervideo id for jumpToHypervideo. |
 | `answers[].actionTargetTime` | number or string |  |  | jumpToHypervideo only: the time in seconds to start the target hypervideo at. Empty or 0 means its start. |
 | `answers[].feedback` | string |  |  | Text shown with the result after the quiz is decided. |
+| `answers[].set` | object |  |  | multipleChoice: values this answer gives to viewer variables when it is decided, before its action happens: { "region": "north" }; null takes a value away. With phones paired it is the room's decision that sets them. |
 | `answers[].default` | boolean |  | `false` | multipleChoice: the answer decided when the votes are tied or nobody answered before the countdown ended. Without one, a tie goes to the tied answer listed first and no votes to the first answer. At most one; the first counts. |
 | `onCorrectAnswer` | object |  |  | Legacy. multipleChoice and multiSelect: what happens after a correct answer, read when no answer has an action. Replaced by the answers' actions (multiSelect: by onAnswered) on the first change in the editor. |
 | `onCorrectAnswer.showText` | string or boolean |  | `false` | Legacy. Text shown in a dialog after answering. false means none. |
@@ -123,6 +124,7 @@ Overlay, annotation. Its src, if it has one, goes into `body.value`. Schema: [`a
 | `onAnswered.actionTarget` | string or number |  |  | Target of the action: a URL for openUrl (one starting with # changes the page hash), seconds of the video for jumpToTime, a hypervideo id for jumpToHypervideo. |
 | `onAnswered.actionTargetTime` | number or string |  |  | jumpToHypervideo only: the time in seconds to start the target hypervideo at. Empty or 0 means its start. |
 | `onAnswered.feedback` | string |  |  | Text shown with the result after the quiz is decided. |
+| `onAnswered.set` | object |  |  | Values given to viewer variables when the quiz is decided, before the action happens; null takes a value away. |
 | `ratingScale` | integer | 2–10 | `5` | rating: number of steps. |
 | `countdown` | number | ≥ 0 | `0` | Seconds the viewers have to answer, where several answer: on paired phones (an overlay too, while phones are paired) and in an annotation shown at the player. When they are up the quiz is decided with the answers given (none: the default answer). 0 means no time limit: the quiz is decided when everyone answering has answered. |
 
@@ -153,6 +155,7 @@ Overlay. It has no src. Schema: [`attributes/hotspot.schema.json`](../schemas/at
 | `action` | string | `""`, `openUrl`, `jumpToTime`, `jumpToHypervideo` |  | What a click does. Empty means nothing (custom code goes into the overlay's onClick event). |
 | `actionTarget` | string or number |  |  | Target of the action: a URL for openUrl (one starting with # changes the page hash), seconds of the video for jumpToTime, a hypervideo id for jumpToHypervideo. |
 | `actionTargetTime` | number or string |  |  | jumpToHypervideo only: the time in seconds to start the target hypervideo at. Empty or 0 means its start. |
+| `set` | object |  |  | Values a click gives to viewer variables, before the action happens: { "region": "north" }; null takes a value away. |
 
 ### `cursor`
 

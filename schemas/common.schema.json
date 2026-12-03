@@ -65,6 +65,55 @@
             "type": "boolean",
             "default": false
         },
+        "variableValue": {
+            "description": "A value of a viewer variable: a text, a number, true or false; null means no value.",
+            "type": ["string", "number", "boolean", "null"]
+        },
+        "condition": {
+            "description": "When the item is shown: only for viewers whose variables (hypervideos/_index.json → variables) are as this says. An object of clauses, one per variable name, which must all hold. A clause is a value (the variable has this value), null (it has none), a list (it has one of these; null in the list: or none), or { \"not\": … } with a value, null or a list (it has none of these). Values are compared as texts, so 14 and \"14\" are the same. An item is active while playback is in its time span and its condition holds; the condition is checked again whenever a variable changes. Missing means the item is shown to everyone. Versions before variables ignore it and show the item to everyone.",
+            "type": "object",
+            "additionalProperties": {
+                "oneOf": [
+                    { "$ref": "#/$defs/variableValue" },
+                    {
+                        "description": "The variable has one of these values.",
+                        "type": "array",
+                        "items": { "$ref": "#/$defs/variableValue" }
+                    },
+                    {
+                        "description": "The variable has none of the values named.",
+                        "type": "object",
+                        "required": ["not"],
+                        "additionalProperties": false,
+                        "properties": {
+                            "not": {
+                                "description": "A value, null (the variable has a value) or a list of them.",
+                                "oneOf": [
+                                    { "$ref": "#/$defs/variableValue" },
+                                    {
+                                        "type": "array",
+                                        "items": { "$ref": "#/$defs/variableValue" }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "bindings": {
+            "description": "Values of viewer variables shown in the overlay: an object of attribute name (a key of frametrail:attributes, such as a counter's \"to\" or a chart's \"data\") and the name of the variable whose value the attribute takes while the variable has one. The stored attribute is the fallback: it is what a viewer without the value sees, and what versions before variables show. Not while editing, where the stored attributes are shown and changed. In texts, an element with the attribute data-var=\"<name>\" shows the variable's value in place of its own content (optionally data-var-format: number, number:1, time, date, weekday).",
+            "type": "object",
+            "additionalProperties": {
+                "description": "The name of a viewer variable.",
+                "type": "string"
+            }
+        },
+        "variableSet": {
+            "description": "Values given to viewer variables (hypervideos/_index.json → variables): an object of variable name and value; null takes the variable's value away. A value its variable cannot have is not set. The values last across hypervideos, and across visits where the variable is remembered. With phones paired, the values are the room's: set at the player by what the room decided, and the same on every phone.",
+            "type": "object",
+            "additionalProperties": { "$ref": "#/$defs/variableValue" }
+        },
         "overlayEvents": {
             "description": "JavaScript run on overlay events. Each value is the body of a function called with the arguments FrameTrail (the instance) and hypervideo (its HypervideoController), with the overlay as this.",
             "oneOf": [

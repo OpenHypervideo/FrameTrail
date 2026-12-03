@@ -326,6 +326,10 @@
                 startID:            options.startID,
                 resources:          options.resources !== undefined ? options.resources : null,
                 tagdefinitions:     options.tagdefinitions,
+                // Viewer variables: their declarations (as hypervideos/_index.json → variables) for data given
+                // inline, and the values the viewer starts with (they win over remembered ones).
+                variables:          options.variables,
+                variableValues:     options.variableValues || null,
                 config:             options.config,
                 users:              options.users,
                 videoSource:        options.videoSource  || null,
@@ -434,6 +438,14 @@
                 instances.splice(thisInstanceIndex, 1);
             },
 
+            // The viewer's variables (see docs/DATA-MODEL.md, "Viewer variables"): get(name), all(), set(name, value) or
+            // set({ name: value }), with null taking a value away.
+            variables: {
+                get: function(name) { return FrameTrail.module('Variables') ? FrameTrail.module('Variables').get(name) : null; },
+                all: function() { return FrameTrail.module('Variables') ? FrameTrail.module('Variables').all() : {}; },
+                set: function(nameOrChanges, value) { return FrameTrail.module('Variables') ? FrameTrail.module('Variables').set(nameOrChanges, value) : []; }
+            },
+
             // Reading and changing the open hypervideo (see docs/EXTENDING.md, "Editing the Hypervideo").
             get edit() { return FrameTrail.module('EditAPI') ? FrameTrail.module('EditAPI').edit : undefined },
 
@@ -458,6 +470,7 @@
             onQuizAnswered:     function (handler) { addEventListener('quizAnswered', handler) },
             onQuizDecided:      function (handler) { addEventListener('quizDecided', handler) },
             onAnnotationOpened: function (handler) { addEventListener('annotationOpened', handler) },
+            onVariableChanged:  function (handler) { addEventListener('variableChanged', handler) },
             on: addEventListener,
             off: removeEventListener,
             addEventListener: addEventListener,

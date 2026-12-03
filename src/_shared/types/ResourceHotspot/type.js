@@ -61,6 +61,10 @@ FrameTrail.defineType(
                     if (attrs.linkUrl && String(attrs.linkUrl).trim()) {
                         return true;
                     }
+                    // A click that only gives the viewer's variables a value is an action too
+                    if (attrs.set && typeof attrs.set === 'object' && Object.keys(attrs.set).length) {
+                        return true;
+                    }
                     if (events.onClick && String(events.onClick).trim()) {
                         return true;
                     }

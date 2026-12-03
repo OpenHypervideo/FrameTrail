@@ -50,6 +50,10 @@
                     "actionTarget": { "$ref": "../common.schema.json#/$defs/actionTarget" },
                     "actionTargetTime": { "$ref": "../common.schema.json#/$defs/actionTargetTime" },
                     "feedback": { "$ref": "#/$defs/feedback" },
+                    "set": {
+                        "$ref": "../common.schema.json#/$defs/variableSet",
+                        "description": "multipleChoice: values this answer gives to viewer variables when it is decided, before its action happens: { \"region\": \"north\" }; null takes a value away. With phones paired it is the room's decision that sets them."
+                    },
                     "default": {
                         "description": "multipleChoice: the answer decided when the votes are tied or nobody answered before the countdown ended. Without one, a tie goes to the tied answer listed first and no votes to the first answer. At most one; the first counts.",
                         "type": "boolean",
@@ -117,7 +121,11 @@
                 "action": { "$ref": "#/$defs/quizAction" },
                 "actionTarget": { "$ref": "../common.schema.json#/$defs/actionTarget" },
                 "actionTargetTime": { "$ref": "../common.schema.json#/$defs/actionTargetTime" },
-                "feedback": { "$ref": "#/$defs/feedback" }
+                "feedback": { "$ref": "#/$defs/feedback" },
+                "set": {
+                    "$ref": "../common.schema.json#/$defs/variableSet",
+                    "description": "Values given to viewer variables when the quiz is decided, before the action happens; null takes a value away."
+                }
             }
         },
         "ratingScale": {

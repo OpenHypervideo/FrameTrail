@@ -537,6 +537,9 @@ FrameTrail.defineModule('PairingHost', function(FrameTrail){
                     // And what has been answered so far (the Quiz Results view)
                     var results = FrameTrail.module('QuizController') ? FrameTrail.module('QuizController').resultsMessage() : null;
                     if (results) { send(g, results); }
+                    // And the values of the viewer variables as they are now (the bundle's may be older)
+                    var variables = variablesMessage();
+                    if (variables) { send(g, variables); }
                 }
                 break;
 
@@ -762,7 +765,9 @@ FrameTrail.defineModule('PairingHost', function(FrameTrail){
                 // The hypervideo's questions: the phone's copy has no overlays, and a Quiz Results view lists them
                 quizzes:  Quizzes ? Quizzes.questions() : [],
                 // Its quiz overlays as a phone asks them while the phones vote on one (no actions, no look)
-                overlayQuizzes: Quizzes ? Quizzes.overlayQuestions() : []
+                overlayQuizzes: Quizzes ? Quizzes.overlayQuestions() : [],
+                // The values of the viewer variables: the phones show what the conditions say for the room's values
+                variableValues: FrameTrail.module('Variables') ? FrameTrail.module('Variables').all() : {}
             };
             return Pairing.bundleMessages(bundleID, JSON.stringify(payload)).map(Pairing.encode);
         });
@@ -856,6 +861,24 @@ FrameTrail.defineModule('PairingHost', function(FrameTrail){
             if (text === null) { text = Pairing.encode(message); }
             g.channel.send(text);
         });
+    }
+
+    // The values of the viewer variables, for the phones: they are the player's, the same for the whole room.
+    function variablesMessage() {
+        var Variables = FrameTrail.module('Variables');
+        if (!Variables) { return null; }
+        var message = { type: 'variables', values: Variables.all() };
+        return Pairing.validateMessage(message, 'host') ? null : message;
+    }
+
+    /**
+     * A viewer variable changed (Variables): every phone hears of it.
+     *
+     * @method variablesChanged
+     */
+    function variablesChanged() {
+        var message = variablesMessage();
+        if (message) { sendQuiz(message); }
     }
 
     // The hypervideo changed where the phones cannot see it: they get it again.
@@ -1024,6 +1047,7 @@ FrameTrail.defineModule('PairingHost', function(FrameTrail){
         disconnect:        disconnect,
         hypervideoChanged: hypervideoChanged,
         sendQuiz:          sendQuiz,
+        variablesChanged:  variablesChanged,
 
         /**
          * The status, as published in the state "pairing" (see snapshot()).

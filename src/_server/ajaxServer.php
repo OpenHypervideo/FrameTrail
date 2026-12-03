@@ -306,6 +306,25 @@ switch($ftAction) {
         break;
 
     /*#########################################
+     ############ Viewer Variables
+     #########################################*/
+
+    case "variableAdd":
+        include_once("variables.php");
+        $return = variableAdd($_REQUEST["name"] ?? null, $_REQUEST["entry"] ?? null);
+        break;
+
+    case "variableSet":
+        include_once("variables.php");
+        $return = variableSet($_REQUEST["name"] ?? null, $_REQUEST["entry"] ?? null);
+        break;
+
+    case "variableDelete":
+        include_once("variables.php");
+        $return = variableDelete($_REQUEST["name"] ?? null);
+        break;
+
+    /*#########################################
      ############ Config File Handling
      #########################################*/
 

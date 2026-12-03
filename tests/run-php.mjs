@@ -561,6 +561,57 @@ describe('server contract (src/_server/)', () => {
         assert.equal(fs.readFileSync(file, 'utf8').trim(), '{}', "no tags left is {}, not PHP's []");
     });
 
+    test('viewer variables: any signed-in user declares one; only admins change and delete them; the index keeps its other keys', async () => {
+        const anonymous = new Client(folder),
+              a     = await Client.signedIn(folder, 'a@example.org', 'adminadmin'),
+              b     = await Client.signedIn(folder, 'b@example.org', 'userbuser'),
+              file  = path.join(folder.dir, 'hypervideos', '_index.json'),
+              code  = async (client, params) => String((await client.post(params)).code),
+              entry = (object) => JSON.stringify(object),
+              before = readJSON(file);
+        delete before.variables; delete before.id;
+
+        assert.equal(await code(anonymous, { a: 'variableAdd', name: 'region', entry: entry({ label: 'Region' }) }), '1');
+        const added = await b.post({ a: 'variableAdd', name: 'region', entry: entry({ label: ' Where you are ', values: [{ value: 'north', label: 'North Coast' }, { value: 'harbour' }], default: null, remember: true, extra: 'kept' }) });
+        assert.equal(String(added.code), '0', JSON.stringify(added));
+        let index = readJSON(file);
+        assert.deepStrictEqual(index.variables.region, { label: 'Where you are', values: [{ value: 'north', label: 'North Coast' }, { value: 'harbour' }], default: null, remember: true, extra: 'kept' });
+        assert.match(index.id, /^p-[0-9a-f]{20}$/, 'a library that declares a variable gets an id');
+        assert.deepStrictEqual(added.response, { variables: index.variables, id: index.id });
+        const id = index.id;
+
+        const again = await b.post({ a: 'variableAdd', name: 'region', entry: entry({ label: 'Other' }) });
+        assert.equal(String(again.code), '5', JSON.stringify(again));
+        assert.equal(again.response.variables.region.label, 'Where you are', 'a declared variable is never changed by adding');
+
+        for (const name of ['Region', '1st', 'a b', 'a..b', 'x'.repeat(65), '']) {
+            assert.equal(await code(b, { a: 'variableAdd', name, entry: entry({ label: 'X' }) }), '3', JSON.stringify(name));
+        }
+        for (const bad of [{}, { label: '   ' }, { label: 'x'.repeat(81) }, { label: 'X', values: 'north' }, { label: 'X', values: [{ value: ' ' }] },
+                           { label: 'X', values: [{ value: 'a' }, { value: 'a' }] }, { label: 'X', values: [{ value: 'a' }], default: 'b' },
+                           { label: 'X', default: ['a'] }, { label: 'X', remember: 'yes' }, { label: 'X', description: 5 }]) {
+            assert.equal(await code(b, { a: 'variableAdd', name: 'bad', entry: entry(bad) }), '4', JSON.stringify(bad));
+        }
+        assert.equal(await code(b, { a: 'variableAdd', name: 'bad', entry: 'not json' }), '4');
+        assert.equal(await code(b, { a: 'variableAdd', name: 'forecast.sky', entry: entry({ label: 'Sky', remember: false }) }), '0', 'a name in parts; no values: any value');
+
+        assert.equal(await code(b, { a: 'variableSet', name: 'region', entry: entry({ label: 'Mine' }) }), '1', 'only admins change variables');
+        assert.equal(await code(b, { a: 'variableDelete', name: 'region' }), '1');
+        assert.equal(await code(a, { a: 'variableSet', name: 'region', entry: entry({ label: 'Region', values: [{ value: 'north' }], default: 'north' }) }), '0');
+        assert.equal(await code(a, { a: 'variableSet', name: 'level', entry: entry({ label: 'Level' }) }), '0', 'setting declares what is not there');
+        index = readJSON(file);
+        assert.deepStrictEqual(index.variables.region, { label: 'Region', values: [{ value: 'north' }], default: 'north' });
+        assert.deepStrictEqual(Object.keys(index.variables), ['region', 'forecast.sky', 'level']);
+        assert.equal(index.id, id, 'the id is made once');
+
+        assert.equal(await code(a, { a: 'variableDelete', name: 'nope' }), '3');
+        for (const name of ['region', 'forecast.sky', 'level']) { assert.equal(await code(a, { a: 'variableDelete', name }), '0'); }
+        index = readJSON(file);
+        assert.match(fs.readFileSync(file, 'utf8'), /"variables": \{\}/, "no variables left is {}, not PHP's []");
+        delete index.variables; delete index.id;
+        assert.deepStrictEqual(index, before, 'the hypervideos and the overview map are as they were');
+    });
+
     test('tags: a group, a scale, a rank and a colour are set with the text, kept when not sent, removed when empty; other keys of an entry are kept', async () => {
         const a    = await Client.signedIn(folder, 'a@example.org', 'adminadmin'),
               b    = await Client.signedIn(folder, 'b@example.org', 'userbuser'),

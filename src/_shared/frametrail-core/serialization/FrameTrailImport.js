@@ -489,6 +489,13 @@
                 });
                 delete copy.tagdefinitions;
             }
+            if (isObject(copy.variables)) {
+                project.hypervideosIndex.variables = project.hypervideosIndex.variables || {};
+                Object.keys(copy.variables).forEach(function(name) {
+                    if (!has(project.hypervideosIndex.variables, name)) { project.hypervideosIndex.variables[name] = copy.variables[name]; }
+                });
+                delete copy.variables;
+            }
             project.hypervideos[id] = copy;
             project.hypervideosIndex.hypervideos[id] = './' + id;
         });

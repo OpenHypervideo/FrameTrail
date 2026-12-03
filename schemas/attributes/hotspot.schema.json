@@ -76,6 +76,10 @@
         "action": { "$ref": "../common.schema.json#/$defs/action" },
         "actionTarget": { "$ref": "../common.schema.json#/$defs/actionTarget" },
         "actionTargetTime": { "$ref": "../common.schema.json#/$defs/actionTargetTime" },
+        "set": {
+            "$ref": "../common.schema.json#/$defs/variableSet",
+            "description": "Values a click gives to viewer variables, before the action happens: { \"region\": \"north\" }; null takes a value away."
+        },
         "opacity": { "$ref": "../common.schema.json#/$defs/opacity" },
         "hoverStyle": { "$ref": "../common.schema.json#/$defs/hoverStyle" },
         "zIndex": { "$ref": "../common.schema.json#/$defs/zIndex" },

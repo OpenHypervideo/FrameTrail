@@ -37,6 +37,14 @@
             "frametrail:attributes": {
                 "text": "&lt;p&gt;An annotation with &lt;strong&gt;rich text&lt;/strong&gt;.&lt;/p&gt;"
             }
+        },
+        "frametrail:condition": {
+            "level": "advanced",
+            "seen-card": {
+                "not": [
+                    true
+                ]
+            }
         }
     },
     {
@@ -157,13 +165,19 @@
                         "text": "Watch on",
                         "correct": false,
                         "action": "",
-                        "default": true
+                        "default": true,
+                        "set": {
+                            "level": "basic"
+                        }
                     },
                     {
                         "text": "Go back to the start",
                         "correct": false,
                         "action": "jumpToTime",
-                        "actionTarget": 0
+                        "actionTarget": 0,
+                        "set": {
+                            "level": "advanced"
+                        }
                     },
                     {
                         "text": "Stop here and discuss",
@@ -224,7 +238,10 @@
                 "question": "What would you ask the speaker?",
                 "onAnswered": {
                     "action": "",
-                    "feedback": "Thank you."
+                    "feedback": "Thank you.",
+                    "set": {
+                        "seen-card": true
+                    }
                 }
             }
         }

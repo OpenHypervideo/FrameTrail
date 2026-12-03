@@ -98,6 +98,7 @@ CSS_FILES=(
     "player/modules/FreeformShapeEditor/style.css"
     "player/modules/TextInlineEditor/style.css"
     "player/modules/QuizController/style.css"
+    "player/modules/VariablesEditor/style.css"
     "player/modules/HypervideoTransition/style.css"
     "player/modules/ChaptersController/style.css"
     "player/modules/TranscriptsEditor/style.css"
@@ -138,6 +139,7 @@ JS_FILES=(
 
     # Serialization (pure, no FrameTrail instance; before AnimationLibrary and Database)
     "_shared/frametrail-core/serialization/FrameTrailKeyframes.js"
+    "_shared/frametrail-core/variables/FrameTrailVariables.js"
     "_shared/frametrail-core/layout/FrameTrailRingLayout.js"
     "_shared/frametrail-core/layout/FrameTrailAreaOpening.js"
     "_shared/frametrail-core/quiz/FrameTrailQuiz.js"
@@ -252,6 +254,8 @@ JS_FILES=(
     "player/modules/SubtitlesController/module.js"
     "player/modules/Titlebar/module.js"
     "player/modules/CodeSnippetsController/module.js"
+    "player/modules/Variables/module.js"
+    "player/modules/VariablesEditor/module.js"
     "player/modules/PauseController/module.js"
     "player/modules/QuizController/module.js"
     "player/modules/ChaptersController/module.js"

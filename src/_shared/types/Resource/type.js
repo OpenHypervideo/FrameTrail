@@ -42,6 +42,9 @@ FrameTrail.defineType(
                  * (older hotspots) is treated as 'openUrl'. Custom JavaScript is NOT part of this
                  * model — use the overlay's onClick event handler for that.
                  *
+                 * A set attribute ({ <variable>: value }) gives the viewer's variables values
+                 * first, so what the action leads to already shows what they say.
+                 *
                  * @method executeOverlayAction
                  * @param {Object} attributes
                  * @param {HTMLElement} [source] The element that was clicked (an overlay's element): a transition between hypervideos hands it to an extension
@@ -50,6 +53,10 @@ FrameTrail.defineType(
 
                     var action = attributes.action,
                         target = attributes.actionTarget;
+
+                    if (attributes.set && FrameTrail.module('Variables')) {
+                        FrameTrail.module('Variables').set(attributes.set);
+                    }
 
                     if (!action && attributes.linkUrl) {
                         action = 'openUrl';
@@ -188,7 +195,9 @@ FrameTrail.defineType(
                         return {
                             action: attributes.action,
                             actionTarget: attributes.actionTarget,
-                            actionTargetTime: attributes.actionTargetTime
+                            actionTargetTime: attributes.actionTargetTime,
+                            // What the action gives the viewer's variables (see the row "Set variable" below)
+                            set: attributes.set ? JSON.stringify(attributes.set) : undefined
                         };
                     };
 
@@ -213,9 +222,11 @@ FrameTrail.defineType(
                                 el.data.attributes.action = values.action;
                                 el.data.attributes.actionTarget = values.actionTarget;
                                 el.data.attributes.actionTargetTime = values.actionTargetTime;
+                                if (values.set) { el.data.attributes.set = JSON.parse(values.set); } else { delete el.data.attributes.set; }
                                 if (container.isConnected) {
                                     actionSelect.value = values.action || '';
                                     renderTargetContent();
+                                    renderSetRow();
                                 }
                                 FrameTrail.module('HypervideoModel').newUnsavedChange(cat);
                             };
@@ -408,7 +419,32 @@ FrameTrail.defineType(
 
                     renderTargetContent();
 
-                    return container;
+                    // "Set variable": what the action gives the viewer's variables before it happens (the player's
+                    // VariablesEditor). The row follows the action's in a wrapper of both.
+                    var wrapper = document.createElement('div'),
+                        setRow  = null;
+                    wrapper.className = 'actionControls';
+                    wrapper.appendChild(container);
+
+                    function renderSetRow() {
+                        var Editor = FrameTrail.module('VariablesEditor');
+                        if (!Editor) { return; }
+                        var before = null,
+                            next   = Editor.renderSetControl(attributes, {
+                                beforeChange: function() { beforeChange(); before = snapshot(); },
+                                onChange: function() {
+                                    FrameTrail.module('HypervideoModel').newUnsavedChange(category);
+                                    registerActionUndo(before || snapshot(), snapshot());
+                                    wrapper.dispatchEvent(new Event('change', { bubbles: true }));
+                                }
+                            });
+                        if (setRow) { setRow.replaceWith(next); } else { wrapper.appendChild(next); }
+                        setRow = next;
+                    }
+
+                    renderSetRow();
+
+                    return wrapper;
 
                 },
 
@@ -715,6 +751,51 @@ FrameTrail.defineType(
 
 
                 /**
+                 * I render the "Shown when" button of the time controls: it opens the dialog of the
+                 * item's condition (frametrail:condition: the viewers it is shown to, by their
+                 * variables; the player's VariablesEditor) and is lit while the item has one.
+                 * initShownWhenButton() wires it. Nothing where the player has no such editor.
+                 *
+                 * @method renderShownWhenButton
+                 * @param {Overlay|Annotation} item
+                 * @return {String} HTML
+                 */
+                renderShownWhenButton: function(item) {
+
+                    if (!FrameTrail.module('VariablesEditor')) { return ''; }
+
+                    return '    <button type="button" class="shownWhenButton' + (item.data.condition ? ' active' : '') + '" aria-label="'+ this.labels['VariablesShownWhen'] +'"'
+                         + ' data-tooltip-bottom-right="'+ FrameTrailMarkup.escapeAttribute(FrameTrail.module('VariablesEditor').describe(item.data.condition)) +'">'
+                         + '<span class="icon-filter"></span></button>';
+
+                },
+
+                /**
+                 * I wire the "Shown when" button (renderShownWhenButton).
+                 *
+                 * @method initShownWhenButton
+                 * @param {HTMLElement} controlsContainer
+                 * @param {Overlay|Annotation} item
+                 */
+                initShownWhenButton: function(controlsContainer, item) {
+
+                    var button = controlsContainer.querySelector('.shownWhenButton'),
+                        Editor = FrameTrail.module('VariablesEditor');
+
+                    if (!button || !Editor) { return; }
+
+                    button.addEventListener('click', function(evt) {
+                        evt.preventDefault();
+                        Editor.editCondition(item, function() {
+                            if (!button.isConnected) { return; }
+                            button.classList.toggle('active', !!item.data.condition);
+                            button.setAttribute('data-tooltip-bottom-right', Editor.describe(item.data.condition));
+                        });
+                    });
+
+                },
+
+                /**
                  * I render the "Pause" switch of the time controls: whether the overlay or annotation
                  * pauses the video at its start (frametrail:pause, or its legacy form, an onStart that
                  * only pauses; FrameTrailSerializer.pausesAtStart()). initPauseAtStartSwitch() wires it.
@@ -851,6 +932,7 @@ FrameTrail.defineType(
                                             + '    <label for="TimeEnd">'+ this.labels['SettingsTimeEnd'] +'</label>'
                                             + '    <input id="TimeEnd" type="number" min="0" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(overlay.data.end) + '">'
                                             + this.renderPauseAtStartSwitch(overlay)
+                                            + this.renderShownWhenButton(overlay)
                                             + '    <button class="deleteOverlay" aria-label="'+ this.labels['GenericDelete'] +'" data-tooltip-bottom-right="'+ this.labels['GenericDelete'] +'"><span class="icon-trash"></span></button>'
                                             + '</div>'
                                             + '<div class="positionControls">'
@@ -979,6 +1061,7 @@ FrameTrail.defineType(
                     });
 
                     this.initPauseAtStartSwitch(controlsContainer, overlay);
+                    this.initShownWhenButton(controlsContainer, overlay);
 
                     // The Animation tab is rendered by the player's OverlayAnimationEditor
                     var OverlayAnimationEditor = FrameTrail.module('OverlayAnimationEditor');
@@ -1618,6 +1701,7 @@ FrameTrail.defineType(
                                             + '    <label for="TimeEnd">'+ this.labels['SettingsTimeEnd'] +'</label>'
                                             + '    <input id="TimeEnd" type="number" min="0" step="0.1" value="' + FrameTrailMarkup.escapeAttribute(annotation.data.end) + '">'
                                             + this.renderPauseAtStartSwitch(annotation)
+                                            + this.renderShownWhenButton(annotation)
                                             + '    <button class="deleteAnnotation" aria-label="'+ this.labels['GenericDelete'] +'" data-tooltip-bottom-right="'+ this.labels['GenericDelete'] +'"><span class="icon-trash"></span></button>'
                                             + '</div>';
                     var defaultControls = _dtcw.firstElementChild;
@@ -1777,6 +1861,7 @@ FrameTrail.defineType(
                     })(annotation.data.created);
 
                     this.initPauseAtStartSwitch(controlsContainer, annotation);
+                    this.initShownWhenButton(controlsContainer, annotation);
 
                     // Timing
 

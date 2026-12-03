@@ -21,5 +21,36 @@
                 }
             ]
         }
+    },
+    "id": "p-alltypes000000000000",
+    "variables": {
+        "level": {
+            "label": "Level",
+            "description": "What the viewer chose in the quiz.",
+            "values": [
+                {
+                    "value": "basic",
+                    "label": "Basic"
+                },
+                {
+                    "value": "advanced",
+                    "label": "Advanced"
+                }
+            ],
+            "default": null,
+            "remember": true
+        },
+        "seen-card": {
+            "label": "Seen the card",
+            "remember": false
+        },
+        "score": {
+            "label": "Score",
+            "description": "A number an extension sets.",
+            "remember": false
+        },
+        "unused": {
+            "label": "Named by no item"
+        }
     }
 }

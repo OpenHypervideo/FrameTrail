@@ -45,6 +45,10 @@
             "$ref": "tagdefinitions.schema.json",
             "description": "The definitions of the tags the hypervideo's items name, and of the groups those tags are values of, as in tagdefinitions.json. Omitted inside a project bundle, which carries all of them."
         },
+        "variables": {
+            "$ref": "hypervideos-index.schema.json#/$defs/variables",
+            "description": "The declarations of the viewer variables the hypervideo's items name (in their conditions, and in what its quizzes and hotspots set), as in hypervideos/_index.json. Omitted inside a project bundle, whose hypervideosIndex carries all of them."
+        },
         "subtitles": {
             "description": "The subtitle files as WebVTT text, keyed by srclang.",
             "type": "object",

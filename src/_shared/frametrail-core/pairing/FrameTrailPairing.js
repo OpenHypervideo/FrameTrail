@@ -568,6 +568,7 @@
             'quiz':         { hypervideo: 'string', item: 'string', status: ['open', 'decided', 'closed', 'cancelled'], answered: 'number', voters: 'number',
                               endsIn: 'number?', decided: 'number?', feedback: 'string?' },
             'results':      { hypervideo: 'string' },
+            'variables':    {},
             'bye':          { reason: 'string' }
         },
         guest: {
@@ -590,6 +591,46 @@
         MAX_RESULT_ITEMS = 500,
         MAX_ITEM_KEY     = 200,
         MAX_QUESTION     = 2000;
+
+    // The values of the viewer variables (a variables message, and those that come with a bundle): on the phones
+    // they are the player's, the same for the whole room. A text, a number, true or false per name.
+    var MAX_VARIABLES      = 200,
+        MAX_VARIABLE_NAME  = 64,
+        MAX_VARIABLE_TEXT  = 500;
+
+    function variableValueOk(value) {
+        return (typeof value === 'string' && value.length <= MAX_VARIABLE_TEXT)
+            || (typeof value === 'number' && isFinite(value))
+            || typeof value === 'boolean';
+    }
+
+    function valuesProblem(values) {
+        if (!isObject(values)) { return 'values must be an object'; }
+        var names = Object.keys(values);
+        if (names.length > MAX_VARIABLES) { return 'values has too many variables'; }
+        for (var i = 0; i < names.length; i++) {
+            if (names[i].length > MAX_VARIABLE_NAME) { return 'a variable name is too long'; }
+            if (!variableValueOk(values[names[i]])) { return 'a value must be a text, a number, true or false'; }
+        }
+        return null;
+    }
+
+    /**
+     * I read the values of the viewer variables that come with a bundle (the payload's
+     * variableValues): those that are values, at most MAX_VARIABLES. Anything else gives none.
+     *
+     * @method readVariableValues
+     * @param {*} values
+     * @return {Object}
+     */
+    function readVariableValues(values) {
+        var result = {};
+        if (!isObject(values)) { return result; }
+        Object.keys(values).slice(0, MAX_VARIABLES).forEach(function(name) {
+            if (name.length <= MAX_VARIABLE_NAME && variableValueOk(values[name])) { result[name] = values[name]; }
+        });
+        return result;
+    }
 
     function statesProblem(states) {
         if (!isObject(states)) { return 'states must be an object'; }
@@ -704,6 +745,7 @@
             if (message.choice !== undefined) { return choiceProblem(message.choice); }
         }
         if (message.type === 'results') { return statesProblem(message.states); }
+        if (message.type === 'variables') { return valuesProblem(message.values); }
         return null;
     }
 
@@ -1058,6 +1100,7 @@
         companionBundle:  companionBundle,
         readQuizzes:      readQuizzes,
         readOverlayQuizzes: readOverlayQuizzes,
+        readVariableValues: readVariableValues,
         RESULT_STATES:    RESULT_STATES
 
     };

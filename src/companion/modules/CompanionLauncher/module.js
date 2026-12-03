@@ -93,6 +93,7 @@ FrameTrail.defineModule('CompanionLauncher', function(FrameTrail){
         overview    = false,
         grant       = null,      // the pairing grant the player gave last, to remove its cookie when pairing ends
         lastQuiz    = null,      // the player's last question message (kept across players: the phone's player reads it when it is ready)
+        lastVariables = null,    // the player's last variables message (the room's values of the viewer variables)
         lastResults = null,      // the player's last results message (the states of the hypervideo's questions), kept the same way
         unknownSent = {},        // questions this phone said it does not have, once each
         wakeLock    = null,
@@ -139,7 +140,11 @@ FrameTrail.defineModule('CompanionLauncher', function(FrameTrail){
         // ({ creatorId, created, start, end, question, questionType, answers: [{ text, correct }], ratingScale }).
         get overlayQuizzes() { return (payload && Array.isArray(payload.overlayQuizzes)) ? payload.overlayQuizzes : []; },
 
-        // fn({ type: 'state', moved }), fn({ type: 'control' }), fn({ type: 'quiz' }) or fn({ type: 'results' }); returns the unsubscribe function.
+        // The values of the viewer variables, which are the player's (the same for the whole room): what the player
+        // said last (a variables message), else what came with the hypervideo shown.
+        get variables() { return lastVariables || ((payload && payload.variableValues) ? payload.variableValues : {}); },
+
+        // fn({ type: 'state', moved }), fn({ type: 'control' }), fn({ type: 'quiz' }), fn({ type: 'results' }) or fn({ type: 'variables' }); returns the unsubscribe function.
         subscribe: function(fn) {
             subscribers.push(fn);
             return function() {
@@ -544,6 +549,12 @@ FrameTrail.defineModule('CompanionLauncher', function(FrameTrail){
                 if (playerReady) { notify({ type: 'results' }); }
                 break;
 
+            case 'variables':
+                // The room's values of the viewer variables: mine show what the conditions say for them
+                lastVariables = Pairing.readVariableValues(message.values);
+                if (playerReady) { notify({ type: 'variables' }); }
+                break;
+
             case 'pong':
                 if (pings[message.id]) {
                     var sample = Date.now() - pings[message.id];
@@ -616,6 +627,7 @@ FrameTrail.defineModule('CompanionLauncher', function(FrameTrail){
         if (data.bundle.id == null || data.bundle.id === '') { data.bundle.id = '0'; }
         data.quizzes = Pairing.readQuizzes(data.quizzes);
         data.overlayQuizzes = Pairing.readOverlayQuizzes(data.overlayQuizzes);
+        data.variableValues = Pairing.readVariableValues(data.variableValues);
 
         startPlayer(data, done.id);
 

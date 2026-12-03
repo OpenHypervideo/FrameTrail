@@ -54,14 +54,17 @@ FrameTrail.defineModule('CodeSnippetsController', function(FrameTrail){
      */
     function updateStatesOfCodeSnippets(currentTime) {
 
-        var codeSnippet;
+        var codeSnippet,
+            Variables = FrameTrail.module('Variables');
 
         for (var idx in codeSnippets) {
 
             codeSnippet = codeSnippets[idx];
 
+            // A snippet with a condition runs only for viewers for whom it holds.
             if (    codeSnippet.data.start <= currentTime
-                 && codeSnippet.data.start+2 >= currentTime) {
+                 && codeSnippet.data.start+2 >= currentTime
+                 && (!Variables || Variables.shows(codeSnippet.data))) {
 
                 if (!codeSnippet.activeState) {
 

@@ -69,6 +69,15 @@
         // leaves with Export. See hasUnexportedOverviewMap.
         overviewMapUnexported = false,
 
+        // What the library declares for its viewers (hypervideos/_index.json → id, variables), as stored:
+        // the viewer variables its items' conditions name, and the id their values are kept under. The
+        // Variables module reads them (FrameTrailVariables.declarationsOf).
+        library = { id: null, variables: null },
+
+        // The declarations were changed on this page where nothing can be saved (download and static mode):
+        // what is read again from the data must not take them back. They leave with Export.
+        libraryChangedHere = false,
+
         // Compare-and-swap token for custom.css. Unlike hypervideo.json and
         // config.json, plain CSS has nowhere to carry a version, so we only
         // learn it from the server's reply to our own writes.
@@ -143,6 +152,34 @@
 
 
     /**
+     * I take in what the library's index declares for its viewers: its id and its viewer variables.
+     * Anything else there is not mine. The Variables module is told, so a library read again
+     * (another tab or a collaborator changed it) shows its variables.
+     *
+     * With changedHere it is what this page made of them (the Variables module, after a write): where
+     * nothing can be saved, that stays, whatever is read from the data afterwards.
+     *
+     * @method adoptLibrary
+     * @param {Object} index the index file (or an object with its "id" and "variables")
+     * @param {Boolean} [changedHere]
+     */
+    function adoptLibrary(index, changedHere) {
+        var mode = FrameTrail.getState('storageMode');
+        if (changedHere) {
+            libraryChangedHere = (mode === 'download' || mode === 'static');
+        } else if (libraryChangedHere) {
+            return;
+        }
+        index = (index && typeof index === 'object') ? index : {};
+        library = {
+            id:        (typeof index.id === 'string') ? index.id : null,
+            variables: (index.variables && typeof index.variables === 'object' && !Array.isArray(index.variables)) ? index.variables : null
+        };
+        var Variables = FrameTrail.module('Variables');
+        if (Variables && Variables.declarationsChanged) { Variables.declarationsChanged(); }
+    }
+
+    /**
      * I install the overview map that came with the hypervideo index.
      *
      * When the index carries none, I fall back to the legacy location inside
@@ -206,10 +243,16 @@
             if (numeric > highest) highest = numeric;
         });
 
-        return {
+        var index = {
             'hypervideo-increment': highest,
             'hypervideos':          entries
         };
+
+        // What the library declares for its viewers belongs to the index too (see adoptLibrary).
+        if (library.id)        { index.id = library.id; }
+        if (library.variables) { index.variables = JSON.parse(JSON.stringify(library.variables)); }
+
+        return index;
 
     }
 
@@ -841,8 +884,9 @@
 
         } else if (Array.isArray(initOptionsHypervideoData)) {
 
-            // A bundle brings the overview map along (see PlayerLauncher).
+            // A bundle brings the overview map along (see PlayerLauncher), and what it declares for its viewers.
             adoptOverviewMap(FrameTrail.getState('overviewMap'));
+            adoptLibrary({ id: FrameTrail.getState('libraryID'), variables: FrameTrail.getState('variables') });
 
             var countdown = initOptionsHypervideoData.length;
             function ready() {
@@ -910,6 +954,7 @@
                 bufferedData = {};
 
             adoptOverviewMap(data.overviewMap);
+            adoptLibrary(data);
 
             // TODO: fix server object / array php problem
             if ( Array.isArray(data.hypervideos) || countdown == 0 ) {
@@ -1021,6 +1066,7 @@
                 bufferedData = {};
 
             adoptOverviewMap(data.overviewMap);
+            adoptLibrary(data);
 
             if (Array.isArray(data.hypervideos) || countdown === 0) {
                 hypervideos = {};
@@ -2629,6 +2675,17 @@
          */
         get overviewMap() { return getOverviewMap() },
 
+        /**
+         * I store what the library declares for its viewers, as it is stored: { id, variables }
+         * (the "id" and "variables" keys of _data/hypervideos/_index.json; null where missing).
+         * The Variables module reads the variables from me.
+         *
+         * @attribute library
+         * @type Object
+         * @readOnly
+         */
+        get library() { return library },
+
 
         /**
          * I am the name of the overview: config.overviewTitle, or the
@@ -2672,6 +2729,7 @@
         hasUnexportedOverviewMap:  hasUnexportedOverviewMap,
         discardOverviewMapChanges: discardOverviewMapChanges,
         buildHypervideoIndex:  buildHypervideoIndex,
+        adoptLibrary:          adoptLibrary,
 
         //TODO only shortcut for now
         convertToDatabaseFormat: convertToDatabaseFormat,

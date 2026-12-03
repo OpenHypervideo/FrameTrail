@@ -489,6 +489,8 @@
             files = Serializer.writeBundle(bundle, 'folder', { id: id });
             files['hypervideos/_index.json'] = { 'hypervideo-increment': parseInt(id, 10) || 0, 'hypervideos': {} };
             files['hypervideos/_index.json'].hypervideos[id] = './' + id;
+            // The declarations of the viewer variables its items name are the project's now.
+            if (isObject(bundle.variables)) { files['hypervideos/_index.json'].variables = JSON.parse(JSON.stringify(bundle.variables)); }
 
         } else {
             throw new Error('The data block holds no bundle');

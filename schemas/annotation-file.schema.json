@@ -30,6 +30,7 @@
                     "enum": ["evolving", "contrasting", null]
                 },
                 "frametrail:pause": { "$ref": "common.schema.json#/$defs/pause" },
+                "frametrail:condition": { "$ref": "common.schema.json#/$defs/condition" },
                 "frametrail:uri": {
                     "description": "IRI the annotation is about, e.g. a Linked Data entity.",
                     "type": ["string", "null"]

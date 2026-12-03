@@ -780,10 +780,17 @@
         // A group named lets its values through too
         var wanted = withValues(arrayOfTagnames || []);
 
+        // An annotation with a condition is collected only for viewers for whom it holds (while editing: for everyone).
+        var Variables = FrameTrail.module('Variables');
+
         return FrameTrail.module('HypervideoModel').annotations.filter(function (annotationItem) {
 
             var match = false,
                 annotationData = annotationItem.data;
+
+            if (Variables && !Variables.shows(annotationData)) {
+                return false;
+            }
 
             if (wanted.length === 0) {
                 match = true

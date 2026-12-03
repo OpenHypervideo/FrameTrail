@@ -1,0 +1,164 @@
+/* The editor's controls for viewer variables: the "Shown when" button of an item, its dialog, the row
+   "Set variable" of an action, and the dialog of the library's variables. */
+
+/* The button beside the pause switch: lit while the item has a condition */
+/* (as small as the delete button beside it: the row has a fixed width) */
+.editPropertiesContainer .timeControls .shownWhenButton {
+    padding: 1px 3px 0px 3px;
+    margin: 0px 0px 0px 2px;
+    vertical-align: middle;
+    opacity: .55;
+}
+
+.editPropertiesContainer .timeControls label.switch.pauseAtStartSwitch {
+    margin-left: 6px;
+}
+
+/* … which is made for one button less */
+.editPropertiesContainer .timeControls:has(.shownWhenButton) {
+    width: 258px;
+}
+
+.editPropertiesContainer .timeControls .shownWhenButton.active {
+    opacity: 1;
+    color: var(--highlight-color);
+}
+
+.variablesDialog .variablesHint {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.45;
+    opacity: .8;
+}
+
+.variablesDialog .variablesEmpty {
+    margin: 0 0 10px;
+}
+
+/* A condition: one row per variable */
+.variablesDialog .variableConditionRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.variablesDialog .variableConditionRow .variableNameSelect {
+    flex: 0 0 34%;
+}
+
+.variablesDialog .variableConditionRow .variableModeSelect {
+    flex: 0 0 22%;
+}
+
+.variablesDialog .variableConditionRow .variableValues {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    min-height: 32px;
+}
+
+.variablesDialog .variableValues .variableValuesInput {
+    width: 100%;
+}
+
+.variablesDialog .variableValueChoice {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.variablesDialog .variableOrNone {
+    opacity: .75;
+}
+
+.variablesDialog .variableRowRemove {
+    flex: 0 0 auto;
+}
+
+.variablesDialog .variableRaw {
+    flex: 1 1 auto;
+    font-size: 12px;
+    opacity: .8;
+    word-break: break-word;
+}
+
+.variablesDialog .variablesEditorBar {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* The library's variables */
+.variablesDialog .variableRow {
+    padding: 10px 0;
+    border-top: 1px solid var(--semi-transparent-fg-color);
+}
+
+.variablesDialog .variableRowHead,
+.variablesDialog .variableRowBody,
+.variablesDialog .variableNewRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.variablesDialog .variableRowBody {
+    margin-top: 6px;
+    flex-wrap: wrap;
+}
+
+.variablesDialog .variableName {
+    flex: 0 0 28%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+}
+
+.variablesDialog .variableLabelInput,
+.variablesDialog .variableValuesText,
+.variablesDialog .variableNewLabel {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.variablesDialog .variableNewName {
+    flex: 0 0 28%;
+}
+
+.variablesDialog .variableRemember {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.variablesDialog .variableViewingAs {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.variablesDialog .variableViewingAs label {
+    flex: 0 0 28%;
+    opacity: .8;
+}
+
+.variablesDialog .variableViewingAs .custom-select,
+.variablesDialog .variableViewingAs input {
+    flex: 0 1 240px;
+}
+
+/* An action's "Set variable" row */
+.variableSetRow {
+    margin-top: 8px;
+}

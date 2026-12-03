@@ -1266,14 +1266,48 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
     }
 
 
+    /**
+     * The viewer's variables changed, or whether conditions count (editing or not): the lists of
+     * annotations are made again, as an annotation with a condition is in them only while it holds.
+     * Nothing happens for a hypervideo without such annotations.
+     *
+     * @method conditionsChanged
+     */
+    function conditionsChanged() {
+
+        var annotations = FrameTrail.module('HypervideoModel').annotations || [],
+            conditional = annotations.some(function(annotation) { return annotation.data && annotation.data.condition; }),
+            // Subtitle cues carry their condition as their identifier, written as JSON
+            subtitles   = FrameTrail.module('Database').subtitles || {},
+            cues        = Object.keys(subtitles).some(function(language) {
+                return (subtitles[language].cues || []).some(function(cue) { return typeof cue.id === 'string' && cue.id.charAt(0) === '{'; });
+            });
+
+        if (!conditional && !cues) { return; }
+
+        allContentViews().forEach(function(contentView) {
+            var type = contentView.contentViewData.type;
+            if ((conditional && (type === 'TimedContent' || type === 'Timelines')) || (cues && type === 'Transcript')) {
+                contentView.updateContent(true);
+            }
+        });
+
+        fitAreas(false);
+
+    }
+
+
     function updateTimedStateOfContentViews(currentTime) {
+
+        var Variables = FrameTrail.module('Variables');
 
         for (var idx in managedAnnotations) {
             var annotation  = managedAnnotations[idx][0],
                 contentView = managedAnnotations[idx][1];
 
             if (    annotation.data.start <= currentTime
-                 && annotation.data.end   >= currentTime) {
+                 && annotation.data.end   >= currentTime
+                 && (!Variables || Variables.shows(annotation.data))) {
 
                 if (!annotation.activeStateInContentView(contentView)) {
                     annotation.setActiveInContentView(contentView);
@@ -1294,7 +1328,8 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
                 contentView = managedOverlays[idx][1];
 
             if (    overlay.data.start <= currentTime
-                 && overlay.data.end   >= currentTime) {
+                 && overlay.data.end   >= currentTime
+                 && (!Variables || Variables.shows(overlay.data))) {
 
                 if (!overlay.activeStateInContentView(contentView)) {
                     overlay.setActiveInContentView(contentView);
@@ -2506,6 +2541,7 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
         updateManagedContent: updateManagedContent,
 
         updateContentInContentViews: updateContentInContentViews,
+        conditionsChanged: conditionsChanged,
         updateChaptersContentViews: updateChaptersContentViews,
         fitAreas:          fitAreas,
         withoutAreaTransitions: withoutAreaTransitions,

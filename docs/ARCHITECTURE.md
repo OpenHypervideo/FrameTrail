@@ -146,8 +146,10 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `InteractionController` | Drag/drop, resize for editing |
 | `TextInlineEditor` | Typing a text overlay's text on the video (Quill), with its toolbar |
 | `FreeformShapeEditor` | Drawing and editing a freeform hotspot's outline on the video |
+| `Variables` | The viewer's variables: the library's declarations, the viewer's values and where they are kept, and whether an item's condition holds (`shows()`), which everything that decides by time what is active asks |
 | `PauseController` | Pauses the video where an item says so (`frametrail:pause`) and hands quizzes to `QuizController` |
 | `QuizController` | Quiz sessions (asking, votes of the player and the phones, the decision and what follows) and quiz results |
+| `VariablesEditor` | What the editor shows of viewer variables: an item's "Shown when" dialog, an action's "Set variable" row, the dialog of the library's variables with "Viewing as" |
 | `TimelineController` | Timeline UI and scrubbing |
 | `Interface` | Main UI coordinator |
 | `InterfaceModal` | The start screen and its progress line, failures (start screen, card on the video), notices, the editor's status messages |
@@ -205,6 +207,22 @@ Extensions are code outside FrameTrail that plugs in without changing its files 
 The instance keeps its extensions next to its modules: `changeState()` calls their `onChange` handlers after all modules' handlers, each in a `try`/`catch`, so a failing extension cannot stop the state loop. `onReady` and `onHypervideoChange` are called by `PlayerLauncher` and `HypervideoModel.updateHypervideo()`; `destroy()` unloads them.
 
 Slots: a side panel (`.sidePanel`, docked right of `.mainContainer`, which narrows by `--ft-side-panel-width`; `ViewVideo.adjustHypervideo()` subtracts `Extensions.sidePanelWidth`), title bar buttons (`Titlebar.addActionButton()`), edit modes (`Sidebar.addEditModeButton()`; `ViewVideo` gives them the shared edit panel, `Interface` marks them with `.extensionEditMode` and `.lockGated`), and two without an element in the interface: a transcriber (`Extensions.transcribers()`, used by the transcripts edit mode) and a transition between hypervideos (`Extensions.transitions()`, run by `HypervideoTransition`, below).
+
+### Viewer Variables and Conditions
+
+One hypervideo can play differently for different viewers: its items carry conditions on viewer variables (`frametrail:condition`), and a quiz answer or a hotspot gives a variable its value (`set`). The data is described in [DATA-MODEL.md](DATA-MODEL.md#viewer-variables); the rules are the pure `FrameTrailVariables` (`src/_shared/frametrail-core/variables/`): reading the declarations, whether a condition holds, what a set changes, what is remembered and under which key, whether two conditions can hold together (for the lint).
+
+The `Variables` module (`src/player/modules/Variables/`) holds the values. It outlives a change of hypervideo, as the values belong to the library. `Database` hands it the declarations whenever it reads the library's index (`adoptLibrary()` → `Variables.declarationsChanged()`); the first time, it also reads the viewer's values: the defaults, over them what the browser's storage keeps, over that the `variableValues` init option. There is no "is this item active" in one place, so each place that decides by time asks `Variables.shows(item.data)` as well: `OverlaysController.updateStatesOfOverlays()` (and `OverlayAnimator.updatePresence()`, so a hidden overlay is not armed), `ViewLayout.updateTimedStateOfContentViews()`, `CodeSnippetsController`, `SubtitlesController` (`showsCue()`), `PauseController`, the lists of annotations (`TagModel.getContentCollection()`, so every collection, timeline and area that opens with its annotations follows) and `QuizController.questions()`. `shows()` is true for every item while editing (every edit mode but the Preview).
+
+After a change of a value the module stores the remembered ones, writes the declared ones as `data-var-<name>` attributes on the instance's element, fires `variableChanged`, tells `PairingHost` (`variablesChanged()`: the phones get every value in a `variables` message, and with each bundle), and calls `refresh()`, which makes the lists again (`ViewLayout.conditionsChanged()`, only for a hypervideo that has conditional annotations or cues) and runs the timed updates at the current time, so a paused player shows the change at once. On a paired phone the module only mirrors the link's values (`companion.variables`) and `set()` does nothing.
+
+`QuizController` applies a decided answer's `set` right before it carries out the answer's action (`setVariables()` in `run()` and `runOverlay()`), a hotspot's click in `Resource.executeOverlayAction()`.
+
+**Values in content** ([DATA-MODEL.md](DATA-MODEL.md#values-in-content)). What conditions and content see is `lookup()`: the values FrameTrail knows by itself (`FrameTrailVariables.builtins()`: the time, the language; `paired` from the `pairing` state) with the values that count now over them. An overlay with `frametrail:bindings` is rendered from a view of its data (`Object.create(overlay.data)` with the bound attributes over the stored ones, as `overlay.resourceItem.resourceData`), by `Variables.applyBindings(overlay)` → `overlay.rerenderContent()`; the stored attributes are never touched, and while editing the item reads its own data again. `OverlaysController.updateBindings()` runs it for every bound overlay once they are rendered and from `Variables.refresh()`. `Variables.fill(root)` writes the values into `[data-var]` elements (keeping each element's own content as its fallback), from `refresh()` and, for content rendered later, from a `MutationObserver` on the instance's element. The minute is checked on `timeupdate`.
+
+**Declaring.** `Variables.declare(name, entry)`, `redeclare()` and `undeclare()` write the declarations: on a server through the actions `variableAdd`, `variableSet` and `variableDelete`; in a local folder and a project file with `adapter.updateJSON('hypervideos/_index.json', …)`; in memory (download and static mode) into `Database.library`, which `Database.buildHypervideoIndex()` puts into every export (`adoptLibrary(index, true)` keeps a later read of the data from taking them back). `canDeclare()` and `canManage()` are the tag model's `canCreate()` and `canManage()`. The Import dialog declares what an imported hypervideo or project brings and this library lacks (`importVariables()`), and its review names the variables of the same name that are here already.
+
+**Editing.** While any edit mode is on, the module's values are the editor's own (`preview`): they start as a new viewer's, `set()` changes them, and they are never stored; the viewer's values come back when editing ends. `VariablesEditor` (`src/player/modules/VariablesEditor/`) is the interface: `editCondition(item, onChange)` behind the filter button of both properties panels (`Resource.renderShownWhenButton()` / `initShownWhenButton()`, one undo step per change), `renderSetControl(holder, options)` as a second row of `Resource.renderActionControls()` (so a hotspot and every quiz answer have it; the action's undo snapshot includes `set`), and `manage()`, whose "Viewing as" column sets the editor's values.
 
 ### Transitions Between Hypervideos
 
@@ -589,6 +607,7 @@ All AJAX requests go through `src/_server/ajaxServer.php`. Before an action runs
 | `importFetch` | The text at an address, for the Import dialog of a signed-in browser (refused to API tokens; 5 MB, text types only, 600 per user in 10 minutes): `{ status, url, contentType, text }`, failures with a `reason` (`src/_server/import.php`) |
 | `fileImportFromUrl` | Copy a media file from an address into `resources/` as a new resource, stored like an upload (its content decides what it is; also with an API token) |
 | `annotationfileDelete` | Delete the signed-in user's annotation file of a hypervideo and its index entry (own file only); optional `baseVersion` as for `annotationfileSave` (code 7), code 5 when the user has none |
+| `variableAdd` / `variableSet` / `variableDelete` | The library's viewer variables (`hypervideos/_index.json` → `variables`, `src/_server/variables.php`): `name` and, for the first two, `entry` (the declaration as JSON). As with tags, any signed-in user declares one (`variableAdd`, code 5 when the name is taken), admins change and delete (code 1); code 3 for a name that cannot name a variable, 4 for a declaration that is not valid. The answer's `response` is `{ variables, id }`. Only these two keys of the index are written, under its lock |
 
 An action the switch does not know goes to the server extensions switched on in `config.json` → `extensions` (`src/_server/extensionloader.php`), so FrameTrail's own actions always win. Their routes, which answer with their own HTTP semantics, go through `src/_server/extension.php?e=<name>&r=<route>`. See [EXTENDING.md](EXTENDING.md#server-extensions).
 
@@ -622,6 +641,11 @@ FrameTrail.init({
                                     // texts), resources, tag definitions, overview map and global CSS
     resources:      [{ /* … */ }], // Resource pool definitions (see below)
     tagdefinitions: null,           // Tag definitions (loaded from server if null)
+    variables:      null,           // Viewer variables for data given inline: their declarations, as
+                                    // hypervideos/_index.json → variables (DATA-MODEL.md). Data that is
+                                    // loaded, and a bundle, bring their own
+    variableValues: null,           // The values the viewer starts with, { name: value }: they win over
+                                    // remembered ones (a host page that knows the viewer's level, …)
     // Language is configured via config.defaultLanguage (see config option above)
 
     // ── Data / server paths ───────────────────────────────────────────────────

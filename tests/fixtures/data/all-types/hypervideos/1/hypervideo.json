@@ -294,7 +294,13 @@
                     }
                 }
             },
-            "frametrail:events": {}
+            "frametrail:events": {},
+            "frametrail:condition": {
+                "level": [
+                    "basic",
+                    null
+                ]
+            }
         },
         {
             "@context": [
@@ -447,6 +453,10 @@
                         "out": {
                             "preset": "fadeOut"
                         }
+                    },
+                    "set": {
+                        "seen-card": true,
+                        "level": null
                     }
                 }
             },
@@ -576,7 +586,10 @@
                     "zIndex": 3
                 }
             },
-            "frametrail:events": {}
+            "frametrail:events": {},
+            "frametrail:bindings": {
+                "to": "score"
+            }
         },
         {
             "@context": [
@@ -1797,6 +1810,11 @@
                 "frametrail:thumb": null,
                 "frametrail:resourceId": null,
                 "frametrail:attributes": {}
+            },
+            "frametrail:condition": {
+                "level": {
+                    "not": null
+                }
             }
         }
     ],

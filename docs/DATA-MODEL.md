@@ -93,7 +93,7 @@ _data/
 │   ├── _index.json              # the resource library
 │   └── …                        # uploaded files and their thumbnails
 ├── hypervideos/
-│   ├── _index.json              # the hypervideo library and the overview map
+│   ├── _index.json              # the hypervideo library, the overview map and the viewer variables
 │   └── <id>/
 │       ├── hypervideo.json      # metadata, settings, layout, clip, overlays, code snippets, chapters
 │       ├── annotations/
@@ -129,6 +129,7 @@ A **hypervideo bundle** holds one hypervideo and everything it needs:
     },
     "resources": { "51": { … } },                     // the resource entries it uses: its clip, items made from resources
     "tagdefinitions": { "fact-check": { … } },        // the definitions of the tags its items name
+    "variables": { "region": { … } },                 // the declarations of the viewer variables its items name
     "subtitles": { "en": "WEBVTT\n\n00:00.000 --> …" } // subtitle files as text, keyed by srclang
 }
 ```
@@ -209,7 +210,7 @@ Lint.checkFolder(files);   // a _data folder in the folder format → [{ path, m
 |------|----------|-------|
 | `item-outside-video` | error | an item or chapter the player never reaches: at or after the end of the video, or before its start (the clip's `in`) |
 | `item-partly-outside` | warning | an overlay or annotation that runs past the end of the video or begins before its start |
-| `overlay-overlap` | warning | two overlays covering the same area at the same time; hotspots and cursors are meant to lie over others and are left out |
+| `overlay-overlap` | warning | two overlays covering the same area at the same time; hotspots and cursors are meant to lie over others and are left out, and so are two overlays whose conditions cannot hold for the same viewer |
 | `unknown-resource` | warning | the clip or an item naming a resource that is not in the library |
 | `empty-required` | error | an item lacking what its type needs: a source, text (or a visible shape), HTML, a question and answers, a position, chart data, the target of an action (a hotspot's, a quiz answer's, a quiz's `onAnswered`), code |
 | `missing-license` | warning | an overlay made from a library resource, or showing a media file, without a licence type |
@@ -228,6 +229,8 @@ Lint.checkFolder(files);   // a _data folder in the folder format → [{ path, m
 | `tag-rank-missing` | warning | an ordinal group (`scale: "ordinal"`) whose values the items use, with values without a `rank`: they come after the ranked ones, by label, which may not be their place on the scale |
 | `tag-relation-unused` | warning | an annotation with `frametrail:tagRelation` but no two tags that are values of one group: the setting does nothing |
 | `timelines-tags-empty` | warning | a Timelines view by tags (`filterAspect: "tags"`) for which no annotation has a tag (one its `collectionFilter.tags` names, or a value of one): it stays empty |
+| `condition-invalid` | error | a condition (`frametrail:condition`, or a subtitle cue's identifier written as JSON) that cannot be read as meant: a clause under a name that cannot name a variable, a clause that is none of the forms (it never holds, so the item is never shown), a condition that is no object |
+| `variable-unknown` | warning | a condition, what a hotspot or a quiz sets, or an overlay's binding, naming a viewer variable that is not declared (`hypervideos/_index.json` → `variables`) or a value its variable cannot have; only where the declarations are known |
 
 `checkFolder()` looks at a whole folder for files that do not agree with each other, and for the files no schema describes: a `.json` file that is not JSON; a `.vtt` file the player cannot read as meant (no `WEBVTT` header, a cue timing it does not read, a cue that ends before it starts; `checkVTT(text)` checks one text); a hypervideo `hypervideos/_index.json` lists without its `hypervideo.json`, or one it does not list; a hypervideo without `annotations/_index.json`; an annotation file without its entry in that index, or an entry without its file; a `subtitles` entry without its `.vtt` file, or a `.vtt` file no entry names. A project file is checked through its folder, `FrameTrailHTMLFormat.readProject(html).files`.
 
@@ -335,6 +338,40 @@ The other keys of `overviewMap` say how the map looks (Map Settings, opened whil
 | `pinAnimation` | `"none"`, `"ripple"`, `"pulse"`, `"scale"`, `"wobble"`, `"glow"` | `"none"` | How the pins draw attention. Not shown to viewers who ask for reduced motion. |
 | `cardShape` | `"rectangle"`, `"circle"` | `"rectangle"` | The card a click on a pin opens (the hypervideo's thumbnail, title and play button): a rectangle with the title inside it, or a circle with the title below it. |
 
+#### Viewer variables
+
+The index also declares the library's viewer variables, and may name an id of the library:
+
+```jsonc
+{
+    "hypervideo-increment": 10,
+    "hypervideos": { "1": "./1", "9": "./9" },
+    "id": "p-4f9c2ak07xw3m1qz8b5d",                   // made once, at random
+    "variables": {
+        "region": {
+            "label": "Where you are tomorrow",          // editors see label and description
+            "description": "Asked once at the start of the forecast.",
+            "values": [                                 // the values it can have, in order; missing: any value
+                { "value": "north", "label": "North Coast" },
+                { "value": "harbour", "label": "Harbour" }
+            ],
+            "default": null,                            // the value a viewer starts with; missing or null: none
+            "remember": true                            // false: the value lasts only as long as the page
+        }
+    }
+}
+```
+
+A variable has a name and, for each viewer, a value: a text, a number, `true` or `false`, or none (`null`). The viewer gives it one by what they do: an answer of a quiz or a click on a hotspot that has a `set` ([TYPES.md](TYPES.md#quiz)), `{ "region": "north" }`; `null` takes the value away. Event code, extensions and the page can set values too (`FrameTrail.module('Variables').set('region', 'north')` in event code; the `variableValues` init option). Items then carry a [condition](#conditions) on variables and are shown only to the viewers for whom it holds: one hypervideo plays differently for different viewers, without jumping anywhere.
+
+- **Names** consist of lowercase letters and digits, in parts joined by a dot or a dash, start with a letter and have at most 64 characters: `region`, `high-contrast`, `forecast.sky`. An entry under another key is ignored.
+- **Values:** a variable with `values` takes only those (and none); a value that is not listed is never set. Without `values` it takes any value: a text someone entered, a number an extension measured. Conditions compare values as texts, so `14` and `"14"` are the same.
+- **They belong to the library,** not to one hypervideo: a value lasts across its hypervideos, and across visits where the variable is remembered (`remember`, on by default). Remembered values are kept in the browser's storage (`localStorage`), on that device only, under `frametrail-variables:` and the address of the data folder; where the data has no address of its own (a local folder, a project file, a project bundle given to the page) under the library's `id`, and without one under the page's address. On a server a signed-in user's values are kept apart from those of others who use the same browser. Storage that is missing, full or forbidden keeps nothing; everything else works.
+- **Not declared:** a variable that the index does not declare can still be set by code or an extension. It lasts as long as the page and is never remembered.
+- **For style sheets:** the player's element (the `target` of `init()`, class `frametrail-body`) carries each declared variable that has a value as an attribute, `data-var-<name>` with a dot of the name written as a dash: `.frametrail-body[data-var-high-contrast="on"] …`.
+- **With phones paired** the values are the room's: a quiz the phones vote on sets them at the player by its decision, and every phone shows what the conditions say for the player's values ([PAIRING.md](PAIRING.md)). A phone keeps none.
+- **Versions before variables** ignore `set` and conditions: they show every item to everyone.
+
 ### `hypervideos/<id>/hypervideo.json`
 
 ```jsonc
@@ -416,13 +453,70 @@ Overlays and code snippets (in `hypervideo.json` → `contents`) and annotations
 
 | `frametrail:type` | Lives in | Target selector | Notes |
 |-------------------|----------|-----------------|-------|
-| `Overlay` | `hypervideo.json` → `contents` | time span and box | shown over the video; may move (keyframes) and rotate; `frametrail:events`, `frametrail:pause` |
-| `CodeSnippet` | `hypervideo.json` → `contents` | a point in time `t=<start>` | body is `TextualBody`, `frametrail:type` `codesnippet`, `format` `text/javascript`, the code in `value`; FrameTrail has no editor for them, they run when written into the file |
-| `Annotation` | `annotations/<userId>.json` | time span | shown in timelines and content views; `frametrail:uri`, `frametrail:graphdata`, `frametrail:tagRelation`, `frametrail:pause` |
+| `Overlay` | `hypervideo.json` → `contents` | time span and box | shown over the video; may move (keyframes) and rotate; `frametrail:events`, `frametrail:pause`, `frametrail:condition`, `frametrail:bindings` |
+| `CodeSnippet` | `hypervideo.json` → `contents` | a point in time `t=<start>` | body is `TextualBody`, `frametrail:type` `codesnippet`, `format` `text/javascript`, the code in `value`; FrameTrail has no editor for them, they run when written into the file; `frametrail:condition` |
+| `Annotation` | `annotations/<userId>.json` | time span | shown in timelines and content views; `frametrail:uri`, `frametrail:graphdata`, `frametrail:tagRelation`, `frametrail:pause`, `frametrail:condition` |
 
 `frametrail:tagRelation` (annotations) says how two or more of its tags that are values of one group relate, in their order in `frametrail:tags`: `"evolving"`, the value changes from the first to the last over the annotation's time span (a zoom from a medium shot to a close-up: a Timelines view by tags draws a slope from one value's level and colour to the next); `"contrasting"`, the values stand against each other at the same time (on an ordinal scale bars of their own heights in front of each other, else shares with a line between them). Missing or `null`: they hold at once (equal shares, one above the other). It applies to every group of which the annotation has two or more values; with fewer it does nothing (lint `tag-relation-unused`). The editor offers it beneath an annotation's tags when it has two values of a group.
 
 `frametrail:pause: true` (overlays and annotations) pauses the video at the item's start: when playback crosses it, or starts at it (an item at 0:00, "Play from here"); seeking into the middle of its time span does not. An annotation pauses only while it is shown: in a content view of the player that is the shown tab of an open area, or in the phone area while phones are paired. Items made in the editor get their type's default — `true` for quizzes and the plain hotspot, `false` otherwise; a missing `frametrail:pause` is `false`.
+
+### Conditions
+
+`frametrail:condition` (overlays, code snippets and annotations) says for which viewers the item is there, by their [variables](#viewer-variables). It is an object of clauses, one per variable name, which must all hold:
+
+```jsonc
+"frametrail:condition": {
+    "region": "north",                       // the variable has this value
+    "level": ["basic", "advanced"],          // … one of these (null among them: or none)
+    "seen-intro": null,                      // … no value
+    "language": { "not": ["de", "fr"] }      // … none of these; { "not": null }: it has a value
+}
+```
+
+An item is active while playback is in its time span **and** its condition holds. The condition is checked again whenever a variable changes, also while the video is paused, so an answer shows at once. What follows from being active follows from the condition too: an overlay's `onStart` and `onEnd` code, an audio or video overlay that plays along (a narration with one clip per variant), `frametrail:pause` (an item pauses only when its condition holds as playback crosses its start), a quiz being asked, an annotation's place in the lists, timelines and Quiz Results views, and an area that opens with its annotations. A code snippet runs only for viewers for whom its condition holds. A clause that is none of these forms never holds; an item without a condition is there for everyone.
+
+While editing (every edit mode but the Preview) all items are there, whatever their condition.
+
+A subtitle cue carries a condition as its WebVTT identifier, the line above its timing line, written as JSON on one line:
+
+```
+{"region": "north"}
+00:00:21.900 --> 00:00:25.295
+On the north coast, expect a fresh westerly wind.
+```
+
+Such a cue is shown, and listed in a Transcript view, only for viewers for whom the condition holds. Any other identifier means nothing to FrameTrail.
+
+### Values in content
+
+An overlay can show the value of a viewer variable. `frametrail:bindings` (overlays) names, per attribute of `frametrail:attributes`, the variable whose value the attribute takes while the variable has one:
+
+```jsonc
+"body": { "frametrail:type": "counter", "frametrail:attributes": { "from": 0, "to": 14, "suffix": "°" } },
+"frametrail:bindings": { "to": "forecast.tmax" }       // counts to the forecast's value; to 14 without one
+```
+
+**The stored attribute is the fallback.** A viewer whose variable has no value sees what is stored (a sample forecast, say), and so do versions before variables, exports without the extension that supplies the values, and editors: while editing, the stored attributes are shown and changed, never a viewer's values. Any attribute a type reads can be bound; the value replaces it as it is (a chart's `data` takes a text of its "Label: value" lines, a counter's `to` a number).
+
+In texts (text and html items, Custom HTML views), an element with `data-var` shows the variable's value in place of its own content, which is the fallback:
+
+```html
+<p>Sunrise at <span data-var="forecast.sunrise" data-var-format="time">7:58</span> in <span data-var="place.name">your town</span></p>
+```
+
+`data-var-format` says how the value is written: `number` or `number:1` (decimals; in the language's notation), `time` (on the 24-hour clock), `date` or `weekday` for a value that is a date and time (`2026-12-04T07:58`, shown as that place's clock says, not moved to the viewer's time zone). Without it the value is shown as it is. The rich-text editor of text overlays does not know such elements and may drop them when the text is edited there; in HTML items they stay.
+
+Where the values come from is not FrameTrail's business beyond what viewers choose: an extension or the page sets them (`FrameTrail.module('Variables').set({ 'forecast.tmax': 9 })`), for instance from a service it asks. FrameTrail itself fetches nothing. A few values it knows by itself, and a value set under one of these names wins over it:
+
+| Name | Value |
+|---|---|
+| `now.time` | the viewer's time of day, `14:32`; content that shows it follows the minute while the video's time moves |
+| `now.hour` | the hour, 0 to 23 |
+| `now.daypart` | `morning` (from 5), `afternoon` (from 12), `evening` (from 18), `night` (from 23): for a condition, such as a greeting |
+| `now.date`, `now.weekday` | today, for the formats `date` and `weekday` |
+| `language` | the interface language |
+| `paired` | `yes` while a phone is paired, else no value |
 
 ### Resource types
 

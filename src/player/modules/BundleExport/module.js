@@ -336,6 +336,15 @@ FrameTrail.defineModule('BundleExport', function(FrameTrail){
             }
             var theBundle = Serializer.readBundle(files, 'folder', { bundle: 'hypervideo', id: String(hypervideoID) });
             if (isObject(theBundle.resources) && !Object.keys(theBundle.resources).length) { delete theBundle.resources; }
+            // A hypervideo takes the declarations of the viewer variables it names (its folder has no index to pick them from).
+            var declared = FrameTrail.module('Database').library.variables;
+            if (isObject(declared)) {
+                window.FrameTrailVariables.usedNames(theBundle).forEach(function(name) {
+                    if (!Object.prototype.hasOwnProperty.call(declared, name)) { return; }
+                    theBundle.variables = theBundle.variables || {};
+                    theBundle.variables[name] = clone(declared[name]);
+                });
+            }
             return theBundle;
         });
 

@@ -46,6 +46,7 @@ const WebVTT     = require('../src/_shared/frametrail-core/serialization/FrameTr
 const Pairing    = require('../src/_shared/frametrail-core/pairing/FrameTrailPairing.js');
 const Quiz       = require('../src/_shared/frametrail-core/quiz/FrameTrailQuiz.js');
 const Transition = require('../src/_shared/frametrail-core/transition/FrameTrailTransition.js');
+const Variables  = require('../src/_shared/frametrail-core/variables/FrameTrailVariables.js');
 
 const NOW = 1999999999999;
 
@@ -1262,7 +1263,9 @@ describe('FrameTrailHTMLFormat', () => {
               read   = HTMLFormat.readProject(page);
         assert.equal(read.kind, 'hypervideo');
         assert.equal(read.datapath, 'https://example.org/_data/');
-        assert.deepStrictEqual(read.files['hypervideos/_index.json'], { 'hypervideo-increment': 1, 'hypervideos': { '1': './1' } });
+        // … and the declarations of the viewer variables its items name become the project's
+        assert.deepStrictEqual(read.files['hypervideos/_index.json'], { 'hypervideo-increment': 1, 'hypervideos': { '1': './1' }, 'variables': bundle.variables });
+        assert.deepStrictEqual(Object.keys(bundle.variables).sort(), ['level', 'score', 'seen-card']);
         assert.deepStrictEqual(read.files['config.json'], { theme: 'dark', videoFit: 'cover', defaultLanguage: 'fr' });
         const written = HTMLFormat.parse(HTMLFormat.writeProject(read.files, page)),
               errors  = validator.validate('project-bundle.schema.json', written[0].bundle);
@@ -2406,6 +2409,276 @@ describe('FrameTrailQuiz', () => {
         );
         assert.deepStrictEqual(Quiz.score(null, null), { total: 0, gradable: 0, right: 0, retried: 0, wrong: 0, answered: 0, open: 0, done: 0 });
         assert.deepStrictEqual(Quiz.RESULT_STATES, ['open', 'right', 'retried', 'wrong', 'answered']);
+    });
+
+});
+
+
+describe('FrameTrailVariables', () => {
+
+    const declared = () => Variables.declarationsOf({ id: 'p-abc', variables: {
+        region:     { label: 'Where', values: [{ value: 'north', label: 'North' }, { value: 'harbour' }, 'highlands'], default: 'nowhere' },
+        contrast:   { values: ['high'], remember: false },
+        town:       {},
+        level:      { values: ['basic', 'advanced'], default: 'basic' },
+        'Bad Name': {}
+    } });
+
+    test('declarationsOf: the index\'s id and variables; names that cannot name a variable are left out', () => {
+        const file = declared();
+        assert.equal(file.id, 'p-abc');
+        assert.deepStrictEqual(Object.keys(file.variables), ['region', 'contrast', 'town', 'level']);
+        assert.deepStrictEqual(file.variables.region.values, [{ value: 'north', label: 'North' }, { value: 'harbour', label: 'harbour' }, { value: 'highlands', label: 'highlands' }]);
+        assert.equal(file.variables.region.default, null, 'a default the variable cannot have is none');
+        assert.equal(file.variables.region.label, 'Where');
+        assert.equal(file.variables.town.label, 'town', 'a variable without a label is called by its name');
+        assert.deepStrictEqual([file.variables.region.remember, file.variables.contrast.remember], [true, false]);
+        assert.equal(file.variables.town.values, null);
+        assert.deepStrictEqual(Variables.defaults(file.variables), { level: 'basic' });
+        for (const nothing of [undefined, null, [], 'x', { variables: [] }, { hypervideos: {} }]) {
+            assert.deepStrictEqual(Variables.declarationsOf(nothing), { id: null, variables: {} });
+        }
+        for (const name of ['region', 'high-contrast', 'forecast.sky', 'a1.b2-c3']) { assert.equal(Variables.isName(name), true, name); }
+        for (const name of ['', 'Region', '1st', 'a b', 'a..b', 'a.', '-a', 'a_b', 'x'.repeat(65), 5, null]) { assert.equal(Variables.isName(name), false, String(name)); }
+        assert.match(Variables.newId(), /^p-[a-z0-9]{20}$/);
+        assert.equal(Variables.newId(() => 0), 'p-aaaaaaaaaaaaaaaaaaaa');
+    });
+
+    test('holds: a value, none, one of a list, none of what is named; values compared as texts', () => {
+        assert.equal(Variables.holds(undefined, {}), true);
+        assert.equal(Variables.holds({}, { region: 'north' }), true);
+        assert.equal(Variables.holds('north', {}), true, 'what is no object is no condition');
+        assert.equal(Variables.holds({ region: null }, {}), true);
+        assert.equal(Variables.holds({ region: null }, { region: 'north' }), false);
+        assert.equal(Variables.holds({ region: 'north' }, { region: 'north' }), true);
+        assert.equal(Variables.holds({ region: 'north' }, {}), false);
+        assert.equal(Variables.holds({ region: ['north', 'harbour'] }, { region: 'harbour' }), true);
+        assert.equal(Variables.holds({ region: ['north', 'harbour'] }, {}), false);
+        assert.equal(Variables.holds({ region: ['north', null] }, {}), true);
+        assert.equal(Variables.holds({ region: { not: null } }, { region: 'north' }), true);
+        assert.equal(Variables.holds({ region: { not: null } }, {}), false);
+        assert.equal(Variables.holds({ region: { not: ['north', 'harbour'] } }, { region: 'highlands' }), true);
+        assert.equal(Variables.holds({ region: { not: ['north', 'harbour'] } }, { region: 'north' }), false);
+        assert.equal(Variables.holds({ count: 14 }, { count: '14' }), true);
+        assert.equal(Variables.holds({ seen: true }, { seen: 'true' }), true);
+        assert.equal(Variables.holds({ seen: false }, {}), false, 'no value is not false');
+        assert.equal(Variables.holds({ region: 'north', contrast: 'high' }, { region: 'north', contrast: 'high' }), true);
+        assert.equal(Variables.holds({ region: 'north', contrast: 'high' }, { region: 'north' }), false, 'every clause must hold');
+        for (const clause of [{ gt: 3 }, { not: 'a', and: 'b' }, [['north']], { not: { not: 'a' } }]) {
+            assert.equal(Variables.holds({ region: clause }, { region: 'north' }), false, JSON.stringify(clause) + ' never holds');
+        }
+    });
+
+    test('cueCondition: a subtitle cue\'s identifier written as JSON', () => {
+        assert.deepStrictEqual(Variables.cueCondition('{"region": "north"}'), { region: 'north' });
+        assert.deepStrictEqual(Variables.cueCondition('  {"region":["a",null]} '), { region: ['a', null] });
+        for (const id of ['1', 'intro', '', undefined, '{region: north}', '{}', '["a"]', '{"a":1} x']) {
+            assert.equal(Variables.cueCondition(id), null, String(id));
+        }
+    });
+
+    test('problemsOf: what is wrong with a condition, with and without the declarations', () => {
+        const variables = declared().variables,
+              condition = { region: 'elsewhere', nope: 1, town: { gt: 1 }, 'X y': 1, level: { not: ['basic', 'expert'] }, contrast: null };
+        assert.deepStrictEqual(Variables.problemsOf(condition, variables), [
+            { name: 'region', problem: 'value', value: 'elsewhere' }, { name: 'nope', problem: 'unknown' }, { name: 'town', problem: 'clause' },
+            { name: 'X y', problem: 'name' }, { name: 'level', problem: 'value', value: 'expert' }]);
+        assert.deepStrictEqual(Variables.problemsOf(condition, null), [{ name: 'town', problem: 'clause' }, { name: 'X y', problem: 'name' }]);
+        assert.deepStrictEqual(Variables.problemsOf(undefined, variables), []);
+        assert.deepStrictEqual(Variables.problemsOf({ 'now.daypart': 'morning', language: ['de', 'fr'], paired: 'yes' }, variables), [], 'what FrameTrail knows by itself needs no declaration');
+    });
+
+    test('mayCoincide: whether two conditions can hold for the same viewer', () => {
+        const variables = declared().variables;
+        assert.equal(Variables.mayCoincide({ region: 'north' }, { region: 'harbour' }), false);
+        assert.equal(Variables.mayCoincide({ region: 'north' }, { region: ['harbour', 'north'] }), true);
+        assert.equal(Variables.mayCoincide({ region: 'north' }, { contrast: 'high' }), true, 'different variables');
+        assert.equal(Variables.mayCoincide({ region: 'north' }, undefined), true, 'an item without a condition is there for everyone');
+        assert.equal(Variables.mayCoincide({ region: null }, { region: { not: null } }), false);
+        assert.equal(Variables.mayCoincide({ region: 'north' }, { region: { not: 'north' } }), false);
+        assert.equal(Variables.mayCoincide({ region: ['north', 'harbour'] }, { region: { not: 'north' } }), true);
+        assert.equal(Variables.mayCoincide({ region: { not: 'north' } }, { region: { not: 'harbour' } }, variables), true, 'highlands, or none');
+        assert.equal(Variables.mayCoincide({ contrast: { not: 'high' } }, { contrast: { not: null } }, variables), false, 'nothing is left of the values it can have');
+        assert.equal(Variables.mayCoincide({ contrast: { not: 'high' } }, { contrast: { not: null } }), true, 'without the declarations a variable can have any value');
+        assert.equal(Variables.mayCoincide({ region: 'elsewhere' }, { region: 'elsewhere' }, variables), false, 'a value the variable cannot have never holds');
+        assert.equal(Variables.mayCoincide({ region: { gt: 1 } }, {}), false, 'a clause of no form never holds');
+        assert.equal(Variables.mayCoincide({ region: 'north', contrast: 'high' }, { region: 'north', contrast: null }), false, 'one variable is enough');
+    });
+
+    test('apply: what a set gives the values; a value the variable cannot have is not set', () => {
+        const variables = declared().variables;
+        let result = Variables.apply({}, { region: 'north', contrast: 'low', town: 'Bremen', undeclared: 5, 'Bad Name': 1, level: 'advanced' }, variables);
+        assert.deepStrictEqual(result.values, { region: 'north', town: 'Bremen', undeclared: 5, level: 'advanced' });
+        assert.deepStrictEqual(result.changed.map((change) => change.name), ['region', 'town', 'undeclared', 'level']);
+        const before = result.values;
+        result = Variables.apply(before, { region: null, town: 'Bremen' }, variables);
+        assert.deepStrictEqual(result.values, { town: 'Bremen', undeclared: 5, level: 'advanced' });
+        assert.deepStrictEqual(result.changed, [{ name: 'region', value: null, oldValue: 'north' }]);
+        assert.deepStrictEqual(before.region, 'north', 'the values given are not changed');
+        assert.deepStrictEqual(Variables.apply({}, { count: 3 }, variables).values, { count: 3 }, 'a number stays a number');
+        assert.deepStrictEqual(Variables.apply({}, { level: 'x'.repeat(600) }, { level: { values: null } }).values.level.length, Variables.MAX_TEXT);
+        assert.deepStrictEqual(Variables.apply({ a: 1 }, 'nothing', variables), { values: { a: 1 }, changed: [] });
+        assert.deepStrictEqual(Variables.setOf({ region: 'north', 'Bad Name': 1, list: ['a'], gone: null }), { region: 'north', gone: null });
+        assert.equal(Variables.setOf({ 'Bad Name': 1 }), null);
+        assert.deepStrictEqual(Variables.setsOf({ set: { a: 1 }, answers: [{ set: { b: 2 } }, {}, 'x'], onAnswered: { set: { c: 3 } } }), [{ a: 1 }, { b: 2 }, { c: 3 }]);
+    });
+
+    test('storedEntry: a declaration as it is stored; what a missing key means is left out, other keys are kept', () => {
+        assert.deepStrictEqual(Variables.storedEntry({ label: ' Where ', description: ' ', values: ['north', { value: 'harbour', label: 'Harbour' }, 'north', ''], default: 'north', remember: true }),
+            { label: 'Where', values: [{ value: 'north' }, { value: 'harbour', label: 'Harbour' }], default: 'north' });
+        assert.deepStrictEqual(Variables.storedEntry({ label: 'Town', values: [], default: null, remember: false }), { label: 'Town', remember: false });
+        assert.deepStrictEqual(Variables.storedEntry({ label: 'Level', values: ['basic'], default: 'expert' }), { label: 'Level', values: [{ value: 'basic' }] }, 'a default the variable cannot have is none');
+        assert.deepStrictEqual(Variables.storedEntry({ label: 'Count', default: 3 }), { label: 'Count', default: 3 });
+        assert.deepStrictEqual(Variables.storedEntry({ label: 'New' }, { label: 'Old', description: 'gone', values: [{ value: 'a' }], remember: false, 'x:note': 'kept' }), { 'x:note': 'kept', label: 'New' });
+        assert.equal(Variables.storedEntry({ label: '   ' }), null);
+        assert.equal(Variables.storedEntry(undefined), null);
+        const read = Variables.entryOf(Variables.storedEntry({ label: 'Where', values: ['north'], default: 'north' }), 'region');
+        assert.deepStrictEqual(read, { label: 'Where', description: '', values: [{ value: 'north', label: 'north' }], default: 'north', remember: true }, 'what is stored reads back');
+    });
+
+    test('remembering: only declared variables that are remembered; a record that is not one keeps nothing', () => {
+        const variables = declared().variables,
+              text      = Variables.record({ region: 'north', contrast: 'high', undeclared: 5, town: 'Bremen' }, variables);
+        assert.deepStrictEqual(JSON.parse(text), { v: 1, values: { region: 'north', town: 'Bremen' } });
+        assert.deepStrictEqual(Variables.readRecord(text, variables), { region: 'north', town: 'Bremen' });
+        assert.deepStrictEqual(Variables.readRecord('{"v":1,"values":{"region":"gone","town":"Kiel"}}', variables), { town: 'Kiel' }, 'a value the variable no longer takes is dropped');
+        for (const text of ['nonsense', '[]', '{"v":2,"values":{"town":"Kiel"}}', '{"v":1}', null]) {
+            assert.deepStrictEqual(Variables.readRecord(text, variables), {});
+        }
+        assert.equal(Variables.record({}, variables), null);
+        assert.equal(Variables.record({ contrast: 'high' }, variables), null, 'nothing to keep');
+    });
+
+    test('storageKey: the data folder\'s address, else the library\'s id, else the page; per user on a server', () => {
+        assert.equal(Variables.storageKey({ folder: 'https://a.example/b/_data/', project: 'p-1', page: 'https://a.example/b/' }), 'frametrail-variables:https://a.example/b/_data/');
+        assert.equal(Variables.storageKey({ folder: 'https://a.example/b/_data/', user: '7' }), 'frametrail-variables:https://a.example/b/_data/#user:7');
+        assert.equal(Variables.storageKey({ project: 'p-1', page: 'file:///x.html' }), 'frametrail-variables:project:p-1');
+        assert.equal(Variables.storageKey({ page: 'file:///x.html' }), 'frametrail-variables:file:///x.html');
+        assert.equal(Variables.storageKey({ page: 'file:///x.html', user: '' }), 'frametrail-variables:file:///x.html');
+        assert.equal(Variables.attributeName('forecast.sky'), 'data-var-forecast-sky');
+        assert.equal(Variables.attributeName('high-contrast'), 'data-var-high-contrast');
+    });
+
+    test('items keep their condition through the serializer; what is no condition is not written', () => {
+        const created = '2026-10-01T10:00:00.000Z',
+              item    = (type, extra) => Object.assign({ creator: { id: '1', nickname: 'Ada' }, created, 'frametrail:type': type,
+                  target: { selector: { value: (type === 'CodeSnippet') ? 't=5' : 't=1,2&xywh=percent:1,2,3,4' } },
+                  body: { 'frametrail:type': (type === 'CodeSnippet') ? 'codesnippet' : 'text', value: '' } }, extra),
+              model   = Serializer.parseHypervideo({ meta: {}, config: {}, clips: [], contents: [
+                  item('Overlay', { 'frametrail:condition': { region: ['north', null] } }),
+                  item('CodeSnippet', { created: '2026-10-01T10:00:01.000Z', 'frametrail:condition': { region: { not: null } } }),
+                  item('Overlay', { created: '2026-10-01T10:00:02.000Z' })] });
+        assert.deepStrictEqual(model.overlays[0].condition, { region: ['north', null] });
+        assert.deepStrictEqual(model.codeSnippets[0].condition, { region: { not: null } });
+        assert.equal(model.overlays[1].condition, undefined);
+        // Written by its created: first the overlay with a condition, then the snippet, then the overlay without
+        const written = (hypervideo) => hypervideo.contents.slice().sort((a, b) => a.created.localeCompare(b.created));
+        let out = written(Serializer.serializeHypervideo(model, { now: 5 }));
+        assert.deepStrictEqual(out[0]['frametrail:condition'], { region: ['north', null] });
+        assert.deepStrictEqual(out[1]['frametrail:condition'], { region: { not: null } });
+        assert.equal(Object.prototype.hasOwnProperty.call(out[2], 'frametrail:condition'), false);
+        model.overlays[0].condition = { region: 'harbour' };
+        model.overlays[1].condition = {};
+        delete model.codeSnippets[0].condition;
+        out = written(Serializer.serializeHypervideo(model, { now: 6 }));
+        assert.deepStrictEqual(out[0]['frametrail:condition'], { region: 'harbour' });
+        assert.equal(Object.prototype.hasOwnProperty.call(out[1], 'frametrail:condition'), false, 'removed');
+        assert.equal(Object.prototype.hasOwnProperty.call(out[2], 'frametrail:condition'), false, 'a condition without a clause is none');
+
+        const annotation = Serializer.parseAnnotation(item('Annotation', { 'frametrail:condition': { level: 'advanced' } }), {});
+        assert.deepStrictEqual(annotation.condition, { level: 'advanced' });
+        assert.deepStrictEqual(Serializer.serializeAnnotation(annotation, {})['frametrail:condition'], { level: 'advanced' });
+        delete annotation._stored;
+        annotation.condition = 'advanced';
+        assert.equal(Serializer.serializeAnnotation(annotation, {})['frametrail:condition'], undefined, 'only an object of clauses is written');
+    });
+
+    test('values in content: bindings, what they give, and how a value is written', () => {
+        assert.deepStrictEqual(Variables.bindingsOf({ to: 'forecast.tmax', data: 'Bad Name', '': 'x', suffix: 5 }), { to: 'forecast.tmax' });
+        assert.equal(Variables.bindingsOf({ to: 'Bad Name' }), null);
+        assert.equal(Variables.bindingsOf(['to']), null);
+        assert.deepStrictEqual(Variables.bound({ to: 'forecast.tmax', data: 'forecast.chart', unit: 'unit' }, { 'forecast.tmax': 9, 'forecast.chart': '6h: 2', other: 1 }), { to: 9, data: '6h: 2' });
+        assert.deepStrictEqual(Variables.bound({ to: 'forecast.tmax' }, {}), {});
+        assert.deepStrictEqual(Variables.bound(undefined, { a: 1 }), {});
+
+        assert.equal(Variables.format(14), '14');
+        assert.equal(Variables.format('Bremen'), 'Bremen');
+        assert.equal(Variables.format(null), '');
+        assert.equal(Variables.format(1234.56, 'number', 'en'), '1,235');
+        assert.equal(Variables.format(1234.56, 'number:1', 'de'), '1.234,6');
+        assert.equal(Variables.format('7.25', 'number:1', 'en'), '7.3');
+        assert.equal(Variables.format('warm', 'number', 'en'), 'warm', 'what the format cannot read is shown as it is');
+        assert.equal(Variables.format('2026-12-04T07:58', 'time', 'de'), '07:58', 'the place\'s own clock, whatever the zone here');
+        assert.equal(Variables.format('2026-12-04T16:05', 'time', 'en'), '16:05', 'on the 24-hour clock in every language');
+        assert.equal(Variables.format('2026-12-04', 'weekday', 'en'), 'Friday');
+        assert.equal(Variables.format('2026-12-04', 'weekday', 'de'), 'Freitag');
+        assert.equal(Variables.format('2026-12-04T07:58', 'date', 'en'), 'Friday, December 4');
+        assert.equal(Variables.format('soon', 'time', 'en'), 'soon');
+
+        const morning = Variables.builtins(new Date(2026, 11, 4, 9, 5), 'de');
+        assert.deepStrictEqual(morning, { 'now.time': '09:05', 'now.hour': 9, 'now.daypart': 'morning', 'now.date': '2026-12-04', 'now.weekday': '2026-12-04', 'language': 'de' });
+        assert.deepStrictEqual([4, 5, 11, 12, 17, 18, 22, 23, 0].map((hour) => Variables.builtins(new Date(2026, 11, 4, hour, 0))['now.daypart']),
+            ['night', 'morning', 'morning', 'afternoon', 'afternoon', 'evening', 'evening', 'night', 'night']);
+
+        const overlay = Serializer.parseOverlay({ creator: { id: '1' }, created: '2026-10-01T10:00:00.000Z', 'frametrail:type': 'Overlay',
+            target: { selector: { value: 't=1,2&xywh=percent:1,2,3,4' } }, body: { 'frametrail:type': 'counter', 'frametrail:attributes': { to: 14 } },
+            'frametrail:bindings': { to: 'forecast.tmax', from: 'Bad Name' } });
+        assert.deepStrictEqual(overlay.bindings, { to: 'forecast.tmax' });
+        overlay.bindings = { to: 'forecast.tmin' };
+        assert.deepStrictEqual(Serializer.serializeOverlay(overlay, {})['frametrail:bindings'], { to: 'forecast.tmin', from: 'Bad Name' }, 'an entry the reader does not take is kept, as everything it does not know');
+        delete overlay._stored;
+        assert.deepStrictEqual(Serializer.serializeOverlay(overlay, {})['frametrail:bindings'], { to: 'forecast.tmin' });
+        delete overlay.bindings;
+        assert.equal(Object.prototype.hasOwnProperty.call(Serializer.serializeOverlay(overlay, {}), 'frametrail:bindings'), false);
+        assert.deepStrictEqual(Variables.usedNames({ hypervideo: { contents: [{ 'frametrail:bindings': { to: 'forecast.tmax', data: 'forecast.chart' } }] } }), ['forecast.tmax', 'forecast.chart']);
+    });
+
+    test('a quiz answer\'s set comes with its action; a quiz that sets is of the current form', () => {
+        const quiz = { questionType: 'multipleChoice', question: 'Where?', answers: [
+            { text: 'North', action: '', set: { region: 'north' } }, { text: 'South', action: 'jumpToTime', actionTarget: 5 }] };
+        assert.deepStrictEqual(Quiz.actionOf(quiz, { index: 0 }), { action: '', target: undefined, targetTime: undefined, feedback: '', set: { region: 'north' } });
+        assert.equal(Object.prototype.hasOwnProperty.call(Quiz.actionOf(quiz, { index: 1 }), 'set'), false);
+        const onlySets = { questionType: 'multipleChoice', question: 'Where?', answers: [{ text: 'North', set: { region: 'north' } }, { text: 'South' }] };
+        assert.equal(Quiz.isLegacy(onlySets), false);
+        assert.deepStrictEqual(Quiz.actionOf(onlySets, { index: 0 }).set, { region: 'north' });
+        assert.equal(Quiz.actionOf(onlySets, { index: 1 }).action, '', 'the other answers continue');
+        const rating = { questionType: 'rating', question: 'How clear?', onAnswered: { set: { rated: true } } };
+        assert.equal(Quiz.isLegacy(rating), false);
+        assert.deepStrictEqual(Quiz.actionOf(rating, { index: null }).set, { rated: true });
+        assert.equal(Quiz.isLegacy({ questionType: 'multipleChoice', answers: [{ text: 'a' }] }), true, 'a quiz without actions and sets is a legacy quiz, as before');
+    });
+
+    test('a hypervideo bundle carries the declarations of the variables its items name', () => {
+        const folder = readDataFolder(path.join(FIXTURES, 'data', 'all-types')),
+              bundle = Serializer.readBundle(folder, 'folder', { bundle: 'hypervideo', id: '1' });
+        assert.deepStrictEqual(Variables.usedNames(bundle), ['level', 'seen-card', 'score']);
+        assert.deepStrictEqual(Object.keys(bundle.variables).sort(), ['level', 'score', 'seen-card']);
+        assert.deepStrictEqual(bundle.variables.level, folder['hypervideos/_index.json'].variables.level);
+        const project = Serializer.readBundle(folder, 'folder', { bundle: 'project' });
+        assert.equal(project.variables, undefined, 'a project bundle has them in its index');
+        assert.deepStrictEqual(Object.keys(project.hypervideosIndex.variables), ['level', 'seen-card', 'score', 'unused']);
+        assert.equal(project.hypervideosIndex.id, 'p-alltypes000000000000');
+        assert.equal(project.hypervideos['1'].variables, undefined);
+        const written = Serializer.writeBundle(bundle, 'folder');
+        assert.deepStrictEqual(written['hypervideos/_index.json'], { 'hypervideo-increment': 1, 'hypervideos': { '1': './1' }, 'variables': bundle.variables });
+        const plain = Object.assign({}, bundle); delete plain.variables;
+        assert.equal(Object.prototype.hasOwnProperty.call(Serializer.writeBundle(plain, 'folder'), 'hypervideos/_index.json'), false, 'without variables a hypervideo\'s folder has no index, as before');
+        const merged = Import.projectOf([bundle, Object.assign({}, bundle, { id: '2', variables: { level: { label: 'Other' }, extra: { label: 'Extra' } } })]);
+        assert.deepStrictEqual(Object.keys(merged.hypervideosIndex.variables).sort(), ['extra', 'level', 'score', 'seen-card']);
+        assert.equal(merged.hypervideosIndex.variables.level.label, 'Level', 'the first declaration of a name stays');
+        assert.equal(merged.hypervideos['2'].variables, undefined);
+    });
+
+    test('the phones get the values: a variables message, and those that come with a bundle', () => {
+        assert.equal(Pairing.validateMessage({ type: 'variables', values: { region: 'north', count: 3, seen: true } }, 'host'), null);
+        assert.equal(Pairing.validateMessage({ type: 'variables', values: {} }, 'host'), null);
+        assert.equal(Pairing.validateMessage({ type: 'variables' }, 'host'), 'values must be an object');
+        assert.equal(Pairing.validateMessage({ type: 'variables', values: { region: ['north'] } }, 'host'), 'a value must be a text, a number, true or false');
+        assert.equal(Pairing.validateMessage({ type: 'variables', values: { region: null } }, 'host'), 'a value must be a text, a number, true or false');
+        assert.equal(Pairing.validateMessage({ type: 'variables', values: { ['x'.repeat(65)]: 1 } }, 'host'), 'a variable name is too long');
+        assert.match(Pairing.validateMessage({ type: 'variables', values: {} }, 'guest'), /unknown message type/, 'a phone sets nothing');
+        assert.deepStrictEqual(Pairing.readVariableValues({ region: 'north', bad: ['x'], gone: null, n: 2, ok: false }), { region: 'north', n: 2, ok: false });
+        assert.deepStrictEqual(Pairing.readVariableValues('x'), {});
     });
 
 });

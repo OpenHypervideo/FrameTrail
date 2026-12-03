@@ -649,7 +649,11 @@ FrameTrail.defineType(
                                 then.className = 'quizAnswerThen';
                                 var summary = document.createElement('summary');
                                 var updateSummary = function() {
-                                    summary.textContent = labels['SettingsQuizThen'] + ' ' + actionLabel(answer)
+                                    // What the answer gives the viewer's variables is part of what happens then
+                                    var sets = (answer.set && typeof answer.set === 'object') ? Object.keys(answer.set).map(function(name) {
+                                        return name + ' = ' + ((answer.set[name] === null) ? '–' : answer.set[name]);
+                                    }).join(', ') : '';
+                                    summary.textContent = labels['SettingsQuizThen'] + ' ' + actionLabel(answer) + (sets ? ' · ' + sets : '')
                                         + (answer.feedback ? ' · ' + answer.feedback : '') + (answer['default'] === true ? ' · ' + labels['SettingsQuizDefaultShort'] : '');
                                 };
                                 updateSummary();

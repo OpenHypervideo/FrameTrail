@@ -149,6 +149,12 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
         }
     }
 
+    // An answer (or onAnswered) with a set gives the viewer's variables values: the room's, with phones paired.
+    function setVariables(act) {
+        var Variables = FrameTrail.module('Variables');
+        if (act && act.set && Variables) { Variables.set(act.set); }
+    }
+
     function isLink(act) {
         return !!act && act.action === 'openUrl' && !!act.target && String(act.target).charAt(0) !== '#';
     }
@@ -369,6 +375,9 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
 
         session = null;
         stop(ended, 'closed');
+
+        // What the decision gives the viewer's variables, before it leads anywhere.
+        setVariables(act);
 
         switch (act.action) {
             case 'pause':
@@ -666,6 +675,8 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
 
         entry.awaitContinue = false;
         refresh(entry.overlay);
+
+        setVariables(act);
 
         switch (act.action) {
             case 'pause':
@@ -1036,12 +1047,16 @@ FrameTrail.defineModule('QuizController', function(FrameTrail){
 
         if (!Model) { return list; }
 
+        // A question with a condition counts only for viewers for whom it holds
+        var Variables = FrameTrail.module('Variables'),
+            shown     = function(item) { return !Variables || Variables.shows(item.data); };
+
         (Model.overlays || []).forEach(function(overlay) {
-            if (overlay.data.type === 'quiz') { list.push(Quiz.digest(overlay.data)); }
+            if (overlay.data.type === 'quiz' && shown(overlay)) { list.push(Quiz.digest(overlay.data)); }
         });
 
         (Model.annotations || []).forEach(function(annotation) {
-            if (annotation.data.type === 'quiz' && ViewLayout && ViewLayout.isInCollectionView(annotation)) {
+            if (annotation.data.type === 'quiz' && shown(annotation) && ViewLayout && ViewLayout.isInCollectionView(annotation)) {
                 list.push(Quiz.digest(annotation.data));
             }
         });

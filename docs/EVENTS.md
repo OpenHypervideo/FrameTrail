@@ -24,6 +24,7 @@ instance.onOverlayClick(handler);
 instance.onQuizAnswered(handler);
 instance.onQuizDecided(handler);
 instance.onAnnotationOpened(handler);
+instance.onVariableChanged(handler);
 ```
 
 Handlers can also be passed directly as init options — handy when you never keep a reference to the instance:
@@ -55,6 +56,7 @@ Events are dispatched as `CustomEvent`s; payload fields are on `evt.detail`.
 | `quizAnswered` | Someone answered a quiz question (any question type): at the player, or on a paired phone | `{ question, questionType, answer, correct, source }` — `answer` is the answer's text (a list of texts for multiSelect), the rating or the text; `correct` is `null` where nothing is marked correct (and for freeText, rating); `source` is `'player'` or `'phone'`. On the player only: phones' answers arrive there |
 | `quizDecided` | A quiz was decided: everyone answered, its time ran out, or (a vote while playing) it ended | `{ question, questionType, answer, index, reason, correct, counts, votes, voters, action }` — `index` / `answer` the decided answer (multipleChoice), `reason` `majority`, `tieDefault`, `tieFirst`, `noneDefault`, `noneFirst`, `answered`, `none` or `empty`, `counts` per answer (per step for rating), `votes` how many answered of `voters`, `action` what follows (`''` continue, `pause`, `openUrl`, `jumpToTime`, `jumpToHypervideo`). For every quiz voted on: the quiz annotations, and the quiz overlays while phones are paired. A quiz overlay answered by the person at the player alone (no phones) is decided at once, which `quizAnswered` tells. FrameTrail keeps results only for its Quiz Results views (while the page is open, and in the browser's storage where a view says so): listen here to keep them yourself |
 | `annotationOpened` | Viewer opened an annotation's detail view | `{ name, type, start, end, creator }` |
+| `variableChanged` | A [viewer variable](DATA-MODEL.md#viewer-variables) got another value: a quiz was decided or a hotspot clicked that sets it, code set it, or (on a server) someone signed in or out and the values are that person's now. Once per variable that changed. On a paired phone: when the player's value reached it | `{ name, value, oldValue }` — `null` for no value |
 
 ### `userAction` action names
 
@@ -72,6 +74,7 @@ These are also the options offered for `config.userTracesStartAction` / `config.
 - `instance.traces` — per-user session traces (see UserTraces module); capture must be enabled via `config.captureUserTraces`.
 - `instance.overlays`, `instance.annotations`, `instance.subtitles`, `instance.codeSnippets` — read access to the current model.
 - `instance.play()`, `instance.pause()`, `instance.currentTime`, `instance.duration` — playback control.
+- `instance.variables` — the viewer's variables: `get(name)`, `all()`, and `set(name, value)` or `set({ name: value, … })`, where `null` takes a value away. A value its variable cannot have is not set; `set` returns what changed, `[{ name, value, oldValue }]`. Starting values can also be given to `init()` as `variableValues`, which win over remembered ones.
 
 ## Example: minimal analytics forwarding
 

@@ -64,6 +64,13 @@
             if (_bundle.hypervideosIndex && _bundle.hypervideosIndex.overviewMap) {
                 FrameTrail.changeState('overviewMap', _bundle.hypervideosIndex.overviewMap);
             }
+            // What the library declares for its viewers: its variables, and the id their values are kept under.
+            if (_bundle.hypervideosIndex && _bundle.hypervideosIndex.variables && !FrameTrail.getState('variables')) {
+                FrameTrail.changeState('variables', _bundle.hypervideosIndex.variables);
+            }
+            if (_bundle.hypervideosIndex && typeof _bundle.hypervideosIndex.id === 'string') {
+                FrameTrail.changeState('libraryID', _bundle.hypervideosIndex.id);
+            }
             if (typeof _bundle.customCSS === 'string') {
                 // The global CSS (custom.css), in the element the settings dialog
                 // edits and exports read it from.
@@ -94,6 +101,10 @@
         // A project carries all tag definitions, a hypervideo those its items name.
         if (_bundle.tagdefinitions && !FrameTrail.getState('tagdefinitions')) {
             FrameTrail.changeState('tagdefinitions', _bundle.tagdefinitions);
+        }
+        // A hypervideo bundle carries the declarations of the variables its items name.
+        if (_bundle.bundle !== 'project' && _bundle.variables && !FrameTrail.getState('variables')) {
+            FrameTrail.changeState('variables', _bundle.variables);
         }
 
         // Each on its own first, so that the page's settings in the former form still override the bundle's.
@@ -210,6 +221,8 @@
     FrameTrail.initModule('AnimationLibrary');
     FrameTrail.initModule('Database');
     FrameTrail.initModule('TagModel');
+    // The viewer's variables, before the data is read: the Database hands me the library's declarations
+    FrameTrail.initModule('Variables');
     FrameTrail.initModule('ResourceManager');
     FrameTrail.initModule('HypervideoFormBuilder');
     FrameTrail.initModule('HypervideoModel');
@@ -236,6 +249,9 @@
     // Set up pausing at the start of items (frametrail:pause), and asking quizzes (also on a paired phone)
     FrameTrail.initModule('PauseController');
     FrameTrail.initModule('QuizController');
+
+    // What the editor shows of viewer variables: an item's "Shown when", an action's "Set variable"
+    FrameTrail.initModule('VariablesEditor');
 
     // Set up the edit API (instance.edit), before the extensions that use it
     FrameTrail.initModule('EditAPI');

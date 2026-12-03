@@ -520,11 +520,13 @@ FrameTrail.defineModule('OverlayAnimator', function(FrameTrail){
      * I arm or disarm an overlay depending on whether time t lies inside its
      * animation window (lead-in … trail-out). Called by the OverlaysController
      * for every overlay on each state update, before activation.
+     * An overlay whose condition does not hold (hidden) is never armed: it is not there for this viewer.
      * @method updatePresence
      * @param {Overlay} overlay
      * @param {Number} t
+     * @param {Boolean} [hidden]
      */
-    function updatePresence(overlay, t) {
+    function updatePresence(overlay, t, hidden) {
 
         var entry = getEntry(overlay);
         if (!entry) { return; }
@@ -535,7 +537,7 @@ FrameTrail.defineModule('OverlayAnimator', function(FrameTrail){
         }
 
         var win = entry.win || computeWin(entry),
-            inWindow = (t >= win.windowStart - LOOKAHEAD) && (t <= win.windowEnd);
+            inWindow = !hidden && (t >= win.windowStart - LOOKAHEAD) && (t <= win.windowEnd);
 
         if (inWindow && !entry.present) {
             present(entry);

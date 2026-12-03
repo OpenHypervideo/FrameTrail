@@ -1,0 +1,734 @@
+{
+    "description": "Viewer variables: conditions of items and of subtitle cues, and what hotspots and quizzes set. The data set declares no variables: a case adds them (a hypervideo bundle's \"variables\").",
+    "data": "lecture",
+    "duration": 600,
+    "cases": [
+        {
+            "name": "conditions and sets as meant: no finding",
+            "rules": [
+                "condition-invalid",
+                "variable-unknown"
+            ],
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/variables",
+                    "value": {
+                        "region": {
+                            "label": "Region",
+                            "values": [
+                                {
+                                    "value": "north",
+                                    "label": "North"
+                                },
+                                {
+                                    "value": "south"
+                                }
+                            ]
+                        },
+                        "town": {
+                            "label": "Town"
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/0/frametrail:condition",
+                    "value": {
+                        "region": "north"
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/4/frametrail:condition",
+                    "value": {
+                        "region": {
+                            "not": null
+                        },
+                        "town": {
+                            "not": [
+                                "Leith",
+                                7
+                            ]
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/annotations/files/1/0/frametrail:condition",
+                    "value": {
+                        "region": [
+                            "north",
+                            "south",
+                            null
+                        ]
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/1/body/frametrail:attributes/set",
+                    "value": {
+                        "region": null,
+                        "town": "Leith"
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/-",
+                    "value": {
+                        "@context": [
+                            "http://www.w3.org/ns/anno.jsonld",
+                            "https://frametrail.org/ns/context.jsonld"
+                        ],
+                        "type": "Annotation",
+                        "frametrail:type": "Overlay",
+                        "creator": {
+                            "nickname": "Ada",
+                            "type": "Person",
+                            "id": "1"
+                        },
+                        "created": "2026-10-01T10:00:05.000Z",
+                        "frametrail:tags": [],
+                        "target": {
+                            "type": "Video",
+                            "source": "lecture.mp4",
+                            "selector": {
+                                "type": "FragmentSelector",
+                                "conformsTo": "http://www.w3.org/TR/media-frags/",
+                                "value": "t=300,310&xywh=percent:5,60,40,30"
+                            }
+                        },
+                        "body": {
+                            "type": "TextualBody",
+                            "frametrail:type": "quiz",
+                            "format": "text/html",
+                            "value": "",
+                            "frametrail:name": "Where?",
+                            "frametrail:attributes": {
+                                "questionType": "multipleChoice",
+                                "question": "Where are you?",
+                                "answers": [
+                                    {
+                                        "text": "North",
+                                        "action": "",
+                                        "set": {
+                                            "region": "north"
+                                        }
+                                    },
+                                    {
+                                        "text": "South",
+                                        "action": "",
+                                        "set": {
+                                            "region": "south",
+                                            "town": "Aberdeen"
+                                        }
+                                    }
+                                ]
+                            }
+                        },
+                        "frametrail:events": {},
+                        "frametrail:pause": true
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/subtitles/en",
+                    "value": "WEBVTT\n\n{\"region\": \"north\"}\n00:00:01.000 --> 00:00:06.000\nWelcome, north.\n\n2\n00:00:06.000 --> 00:00:12.500\nFor everyone.\n"
+                }
+            ],
+            "findings": []
+        },
+        {
+            "name": "a clause that is none of the forms, a name that cannot name a variable, a condition that is no object",
+            "rules": [
+                "condition-invalid",
+                "variable-unknown"
+            ],
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/variables",
+                    "value": {
+                        "region": {
+                            "label": "Region",
+                            "values": [
+                                {
+                                    "value": "north",
+                                    "label": "North"
+                                },
+                                {
+                                    "value": "south"
+                                }
+                            ]
+                        },
+                        "town": {
+                            "label": "Town"
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/0/frametrail:condition",
+                    "value": {
+                        "region": {
+                            "gt": 3
+                        },
+                        "Bad Name": "x"
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/2/frametrail:condition",
+                    "value": "north"
+                },
+                {
+                    "op": "add",
+                    "path": "/annotations/files/2/0/frametrail:condition",
+                    "value": {
+                        "region": [
+                            [
+                                "north"
+                            ]
+                        ]
+                    }
+                }
+            ],
+            "findings": [
+                {
+                    "rule": "condition-invalid",
+                    "severity": "error",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:00.000Z",
+                    "message": "Its condition has a clause for \"region\" that is none of the forms (a value, null, a list of them, or { \"not\": … }): it never holds, so the item is never shown."
+                },
+                {
+                    "rule": "condition-invalid",
+                    "severity": "error",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:00.000Z",
+                    "message": "Its condition has a clause for \"Bad Name\", which cannot name a variable (lowercase letters and digits, in parts joined by a dot or a dash): nothing can give it a value."
+                },
+                {
+                    "rule": "condition-invalid",
+                    "severity": "error",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:02.000Z",
+                    "message": "Its condition is not an object of clauses: it is ignored, and the item is shown to everyone."
+                },
+                {
+                    "rule": "condition-invalid",
+                    "severity": "error",
+                    "kind": "annotations",
+                    "ref": "2026-10-02T09:00:00.000Z",
+                    "creator": "2",
+                    "message": "Its condition has a clause for \"region\" that is none of the forms (a value, null, a list of them, or { \"not\": … }): it never holds, so the item is never shown."
+                }
+            ]
+        },
+        {
+            "name": "a variable that is not declared, a value the variable cannot have",
+            "rules": [
+                "condition-invalid",
+                "variable-unknown"
+            ],
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/variables",
+                    "value": {
+                        "region": {
+                            "label": "Region",
+                            "values": [
+                                {
+                                    "value": "north",
+                                    "label": "North"
+                                },
+                                {
+                                    "value": "south"
+                                }
+                            ]
+                        },
+                        "town": {
+                            "label": "Town"
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/0/frametrail:condition",
+                    "value": {
+                        "level": "advanced",
+                        "region": [
+                            "north",
+                            "moon"
+                        ]
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/4/frametrail:condition",
+                    "value": {
+                        "region": {
+                            "not": "east"
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/1/body/frametrail:attributes/set",
+                    "value": {
+                        "level": 2,
+                        "region": "moon",
+                        "Bad Name": 1
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/-",
+                    "value": {
+                        "@context": [
+                            "http://www.w3.org/ns/anno.jsonld",
+                            "https://frametrail.org/ns/context.jsonld"
+                        ],
+                        "type": "Annotation",
+                        "frametrail:type": "Overlay",
+                        "creator": {
+                            "nickname": "Ada",
+                            "type": "Person",
+                            "id": "1"
+                        },
+                        "created": "2026-10-01T10:00:05.000Z",
+                        "frametrail:tags": [],
+                        "target": {
+                            "type": "Video",
+                            "source": "lecture.mp4",
+                            "selector": {
+                                "type": "FragmentSelector",
+                                "conformsTo": "http://www.w3.org/TR/media-frags/",
+                                "value": "t=300,310&xywh=percent:5,60,40,30"
+                            }
+                        },
+                        "body": {
+                            "type": "TextualBody",
+                            "frametrail:type": "quiz",
+                            "format": "text/html",
+                            "value": "",
+                            "frametrail:name": "Where?",
+                            "frametrail:attributes": {
+                                "questionType": "multipleChoice",
+                                "question": "Where are you?",
+                                "answers": [
+                                    {
+                                        "text": "North",
+                                        "action": "",
+                                        "set": {
+                                            "region": "north"
+                                        }
+                                    },
+                                    {
+                                        "text": "South",
+                                        "action": "",
+                                        "set": {
+                                            "region": "south",
+                                            "town": "Aberdeen"
+                                        }
+                                    }
+                                ]
+                            }
+                        },
+                        "frametrail:events": {},
+                        "frametrail:pause": true
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/5/body/frametrail:attributes/answers/1/set/region",
+                    "value": "west"
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/5/body/frametrail:attributes/onAnswered",
+                    "value": {
+                        "action": "",
+                        "set": {
+                            "score": 1
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/2/frametrail:bindings",
+                    "value": {
+                        "alt": "town",
+                        "caption": "forecast.sky",
+                        "x": "Bad Name"
+                    }
+                }
+            ],
+            "findings": [
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:00.000Z",
+                    "message": "Its condition names the variable \"level\", which is not declared: only code or an extension can give it a value, and it is never remembered."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:00.000Z",
+                    "message": "Its condition names \"moon\" as a value of \"region\", which the variable cannot have (north, south)."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:01.000Z",
+                    "message": "A click sets the variable \"level\", which is not declared: its value lasts only as long as the page."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:01.000Z",
+                    "message": "A click sets \"region\" to \"moon\", which the variable cannot have (north, south): nothing is set."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:01.000Z",
+                    "message": "A click sets \"Bad Name\", which cannot name a variable (lowercase letters and digits, in parts joined by a dot or a dash): nothing is set."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:02.000Z",
+                    "message": "Its attribute \"caption\" is bound to the variable \"forecast.sky\", which is not declared: only code or an extension can give it a value, and it is never remembered."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:02.000Z",
+                    "message": "Its attribute \"x\" is bound to \"Bad Name\", which cannot name a variable (lowercase letters and digits, in parts joined by a dot or a dash): the stored value is always shown."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:05.000Z",
+                    "message": "Answer 2 sets \"region\" to \"west\", which the variable cannot have (north, south): nothing is set."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:05.000Z",
+                    "message": "What happens after answering sets the variable \"score\", which is not declared: its value lasts only as long as the page."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "codeSnippets",
+                    "ref": "2026-10-01T10:00:04.000Z",
+                    "message": "Its condition names \"east\" as a value of \"region\", which the variable cannot have (north, south)."
+                }
+            ]
+        },
+        {
+            "name": "conditions of subtitle cues",
+            "rules": [
+                "condition-invalid",
+                "variable-unknown"
+            ],
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/variables",
+                    "value": {
+                        "region": {
+                            "label": "Region",
+                            "values": [
+                                {
+                                    "value": "north",
+                                    "label": "North"
+                                },
+                                {
+                                    "value": "south"
+                                }
+                            ]
+                        },
+                        "town": {
+                            "label": "Town"
+                        }
+                    }
+                },
+                {
+                    "op": "replace",
+                    "path": "/subtitles/en",
+                    "value": "WEBVTT\n\n{\"region\": \"north\"}\n00:00:01.000 --> 00:00:06.000\nWelcome, north.\n\n{region: north}\n00:00:06.000 --> 00:00:12.500\nNot JSON.\n\n{\"region\": \"moon\"}\n00:02:00.000 --> 00:02:07.000\nA value it cannot have.\n\n{\"region\": {\"gt\": 1}}\n00:02:07.000 --> 00:02:15.000\nNo such clause.\n\n5\n00:03:10.000 --> 00:03:18.000\nA cue with a number as its identifier.\n"
+                }
+            ],
+            "findings": [
+                {
+                    "rule": "condition-invalid",
+                    "severity": "error",
+                    "kind": "subtitles",
+                    "ref": "en",
+                    "message": "The cue at 6 s has an identifier that begins like a condition but is not a JSON object: the cue is shown to everyone."
+                },
+                {
+                    "rule": "condition-invalid",
+                    "severity": "error",
+                    "kind": "subtitles",
+                    "ref": "en",
+                    "message": "The condition of the cue at 127 s has a clause for \"region\" that is none of the forms (a value, null, a list of them, or { \"not\": … }): it never holds, so the cue is never shown."
+                },
+                {
+                    "rule": "variable-unknown",
+                    "severity": "warning",
+                    "kind": "subtitles",
+                    "ref": "en",
+                    "message": "The condition of the cue at 120 s names \"moon\" as a value of \"region\", which the variable cannot have (north, south)."
+                }
+            ]
+        },
+        {
+            "name": "without the declarations, nothing is said about variables",
+            "rules": [
+                "condition-invalid",
+                "variable-unknown"
+            ],
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/0/frametrail:condition",
+                    "value": {
+                        "level": "advanced"
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/1/body/frametrail:attributes/set",
+                    "value": {
+                        "level": 2
+                    }
+                }
+            ],
+            "findings": []
+        },
+        {
+            "name": "overlays whose conditions cannot hold for the same viewer do not overlap",
+            "rules": [
+                "overlay-overlap"
+            ],
+            "patch": [
+                {
+                    "op": "add",
+                    "path": "/variables",
+                    "value": {
+                        "region": {
+                            "label": "Region",
+                            "values": [
+                                {
+                                    "value": "north",
+                                    "label": "North"
+                                },
+                                {
+                                    "value": "south"
+                                }
+                            ]
+                        },
+                        "town": {
+                            "label": "Town"
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/0/frametrail:condition",
+                    "value": {
+                        "region": "north"
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/-",
+                    "value": {
+                        "@context": [
+                            "http://www.w3.org/ns/anno.jsonld",
+                            "https://frametrail.org/ns/context.jsonld"
+                        ],
+                        "type": "Annotation",
+                        "frametrail:type": "Overlay",
+                        "creator": {
+                            "nickname": "Ada",
+                            "type": "Person",
+                            "id": "1"
+                        },
+                        "created": "2026-10-01T10:00:06.000Z",
+                        "frametrail:tags": [],
+                        "target": {
+                            "type": "Video",
+                            "source": "lecture.mp4",
+                            "selector": {
+                                "type": "FragmentSelector",
+                                "conformsTo": "http://www.w3.org/TR/media-frags/",
+                                "value": "t=2,6&xywh=percent:20,15,30,10"
+                            }
+                        },
+                        "body": {
+                            "type": "TextualBody",
+                            "frametrail:type": "text",
+                            "format": "text/html",
+                            "value": "",
+                            "frametrail:name": "Note",
+                            "frametrail:attributes": {
+                                "text": "&lt;p&gt;A note&lt;/p&gt;"
+                            }
+                        },
+                        "frametrail:events": {},
+                        "frametrail:condition": {
+                            "region": "south"
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/-",
+                    "value": {
+                        "@context": [
+                            "http://www.w3.org/ns/anno.jsonld",
+                            "https://frametrail.org/ns/context.jsonld"
+                        ],
+                        "type": "Annotation",
+                        "frametrail:type": "Overlay",
+                        "creator": {
+                            "nickname": "Ada",
+                            "type": "Person",
+                            "id": "1"
+                        },
+                        "created": "2026-10-01T10:00:07.000Z",
+                        "frametrail:tags": [],
+                        "target": {
+                            "type": "Video",
+                            "source": "lecture.mp4",
+                            "selector": {
+                                "type": "FragmentSelector",
+                                "conformsTo": "http://www.w3.org/TR/media-frags/",
+                                "value": "t=2,6&xywh=percent:20,15,30,10"
+                            }
+                        },
+                        "body": {
+                            "type": "TextualBody",
+                            "frametrail:type": "text",
+                            "format": "text/html",
+                            "value": "",
+                            "frametrail:name": "Note",
+                            "frametrail:attributes": {
+                                "text": "&lt;p&gt;A note&lt;/p&gt;"
+                            }
+                        },
+                        "frametrail:events": {},
+                        "frametrail:condition": {
+                            "region": {
+                                "not": "north"
+                            }
+                        }
+                    }
+                },
+                {
+                    "op": "add",
+                    "path": "/hypervideo/contents/-",
+                    "value": {
+                        "@context": [
+                            "http://www.w3.org/ns/anno.jsonld",
+                            "https://frametrail.org/ns/context.jsonld"
+                        ],
+                        "type": "Annotation",
+                        "frametrail:type": "Overlay",
+                        "creator": {
+                            "nickname": "Ada",
+                            "type": "Person",
+                            "id": "1"
+                        },
+                        "created": "2026-10-01T10:00:08.000Z",
+                        "frametrail:tags": [],
+                        "target": {
+                            "type": "Video",
+                            "source": "lecture.mp4",
+                            "selector": {
+                                "type": "FragmentSelector",
+                                "conformsTo": "http://www.w3.org/TR/media-frags/",
+                                "value": "t=2,6&xywh=percent:20,15,30,10"
+                            }
+                        },
+                        "body": {
+                            "type": "TextualBody",
+                            "frametrail:type": "text",
+                            "format": "text/html",
+                            "value": "",
+                            "frametrail:name": "Note",
+                            "frametrail:attributes": {
+                                "text": "&lt;p&gt;A note&lt;/p&gt;"
+                            }
+                        },
+                        "frametrail:events": {},
+                        "frametrail:condition": {
+                            "town": "Leith"
+                        }
+                    }
+                }
+            ],
+            "findings": [
+                {
+                    "rule": "overlay-overlap",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:07.000Z",
+                    "related": {
+                        "kind": "overlays",
+                        "ref": "2026-10-01T10:00:06.000Z"
+                    },
+                    "message": "Covers the same area as overlay 2026-10-01T10:00:06.000Z from 2 s to 6 s."
+                },
+                {
+                    "rule": "overlay-overlap",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:08.000Z",
+                    "related": {
+                        "kind": "overlays",
+                        "ref": "2026-10-01T10:00:00.000Z"
+                    },
+                    "message": "Covers the same area as overlay 2026-10-01T10:00:00.000Z from 2 s to 6 s."
+                },
+                {
+                    "rule": "overlay-overlap",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:08.000Z",
+                    "related": {
+                        "kind": "overlays",
+                        "ref": "2026-10-01T10:00:06.000Z"
+                    },
+                    "message": "Covers the same area as overlay 2026-10-01T10:00:06.000Z from 2 s to 6 s."
+                },
+                {
+                    "rule": "overlay-overlap",
+                    "severity": "warning",
+                    "kind": "overlays",
+                    "ref": "2026-10-01T10:00:08.000Z",
+                    "related": {
+                        "kind": "overlays",
+                        "ref": "2026-10-01T10:00:07.000Z"
+                    },
+                    "message": "Covers the same area as overlay 2026-10-01T10:00:07.000Z from 2 s to 6 s."
+                }
+            ]
+        }
+    ]
+}

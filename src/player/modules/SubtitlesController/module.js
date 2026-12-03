@@ -171,6 +171,38 @@ FrameTrail.defineModule('SubtitlesController', function(FrameTrail){
     };
 
 
+    // A WebVTT text without the cues whose condition does not hold for this viewer (the video's own text
+    // tracks know no conditions). A text without such cues is returned as it is.
+    function textForViewer(vtt) {
+
+        var Variables = FrameTrail.module('Variables'),
+            WebVTT    = window.FrameTrailWebVTT;
+
+        if (!Variables || !WebVTT || vtt.indexOf('{') === -1) { return vtt; }
+
+        try {
+            var doc   = WebVTT.parse(vtt),
+                count = doc.blocks.length;
+            doc.blocks = doc.blocks.filter(function(block) {
+                return block.type !== 'cue' || Variables.showsCue(block);
+            });
+            return (doc.blocks.length === count) ? vtt : WebVTT.write(doc);
+        } catch (e) {
+            return vtt;
+        }
+
+    }
+
+    /**
+     * The viewer's variables changed: where the video shows the subtitles itself (its own text tracks), they are
+     * made again without the cues that are not for this viewer.
+     *
+     * @method conditionsChanged
+     */
+    function conditionsChanged() {
+        if (subtitleFiles && subtitles && !document.fullscreenEnabled) { addTextTracks(); }
+    }
+
     /**
      * I give an HTML5 video a text track per language, made from the loaded WebVTT texts.
      *
@@ -192,7 +224,7 @@ FrameTrail.defineModule('SubtitlesController', function(FrameTrail){
 
             if (!loaded || typeof loaded.vtt !== 'string') { return; }
 
-            var url   = URL.createObjectURL(new Blob([loaded.vtt], { type: 'text/vtt' })),
+            var url   = URL.createObjectURL(new Blob([textForViewer(loaded.vtt)], { type: 'text/vtt' })),
                 track = document.createElement('track');
 
             trackURLs.push(url);
@@ -231,12 +263,16 @@ FrameTrail.defineModule('SubtitlesController', function(FrameTrail){
 
         if (!subtitles) { return; }
 
+        var Variables = FrameTrail.module('Variables');
+
         for (var i = 0; i < subtitles.length; i++) {
 
             var subtitle = subtitles[i];
 
+            // A cue with a condition (its identifier, see FrameTrailVariables.cueCondition) is for some viewers only
             if (    subtitle.data.startTime <= currentTime
-                 && subtitle.data.endTime   >= currentTime) {
+                 && subtitle.data.endTime   >= currentTime
+                 && (!Variables || Variables.showsCue(subtitle.data))) {
 
                 if (!subtitle.activeState) {
 
@@ -262,7 +298,8 @@ FrameTrail.defineModule('SubtitlesController', function(FrameTrail){
     return {
 
         initController:           initController,
-        updateStatesOfSubtitles:  updateStatesOfSubtitles
+        updateStatesOfSubtitles:  updateStatesOfSubtitles,
+        conditionsChanged:        conditionsChanged
 
     };
 

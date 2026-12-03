@@ -23,6 +23,9 @@
  * phones are paired: the room votes on it. Without phones it pauses here like any overlay and is
  * answered on the video.
  *
+ * An item with a condition (frametrail:condition) pauses, and a quiz with one is asked, only for
+ * viewers for whom the condition holds when playback crosses its start (the Variables module).
+ *
  * Not on a paired phone (the player decides for it), and not in the editing modes but the
  * Preview.
  *
@@ -57,6 +60,12 @@ FrameTrail.defineModule('PauseController', function(FrameTrail){
     function reached(item, from, to) {
         var start = parseFloat(item.data.start);
         return from < start && start <= to;
+    }
+
+    // Is the item there for this viewer (its condition holds, or it has none)?
+    function shownToViewer(item) {
+        var Variables = FrameTrail.module('Variables');
+        return !Variables || Variables.shows(item.data);
     }
 
     /**
@@ -110,7 +119,7 @@ FrameTrail.defineModule('PauseController', function(FrameTrail){
             pause           = false;
 
         HypervideoModel.overlays.forEach(function(overlay) {
-            if (!reached(overlay, from, currentTime)) { return; }
+            if (!reached(overlay, from, currentTime) || !shownToViewer(overlay)) { return; }
             // A quiz overlay is the room's question while phones are paired (it is on the video, which they follow)
             if (overlay.data.type === 'quiz' && QuizController && phonesPaired()) {
                 QuizController.ask(overlay, { pause: Serializer.pausesAtStart(overlay.data) });
@@ -120,7 +129,7 @@ FrameTrail.defineModule('PauseController', function(FrameTrail){
         });
 
         HypervideoModel.annotations.forEach(function(annotation) {
-            if (!reached(annotation, from, currentTime) || !isShown(annotation)) { return; }
+            if (!reached(annotation, from, currentTime) || !shownToViewer(annotation) || !isShown(annotation)) { return; }
             if (annotation.data.type === 'quiz' && QuizController) {
                 QuizController.ask(annotation, { pause: Serializer.pausesAtStart(annotation.data) });
             } else if (Serializer.pausesAtStart(annotation.data)) {

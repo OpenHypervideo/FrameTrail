@@ -39,7 +39,9 @@
 
     var Keyframes = (typeof window !== 'undefined' && window.FrameTrailKeyframes)
                  || (typeof require === 'function' ? require('./FrameTrailKeyframes.js') : null),
-        api       = factory(Keyframes);
+        Variables = (typeof window !== 'undefined' && window.FrameTrailVariables)
+                 || (typeof require === 'function' ? require('../variables/FrameTrailVariables.js') : null),
+        api       = factory(Keyframes, Variables);
 
     if (typeof window !== 'undefined') {
         window.FrameTrailSerializer = api;
@@ -48,7 +50,7 @@
         module.exports = api;
     }
 
-})(function(Keyframes) {
+})(function(Keyframes, Variables) {
 
 
     /**
@@ -380,6 +382,16 @@
         return (typeof value === 'boolean') ? value : undefined;
     }
 
+    // frametrail:condition as it is stored: an object of clauses (FrameTrailVariables), or nothing.
+    function conditionOf(value) {
+        return Variables.conditionOf(value) || undefined;
+    }
+
+    // frametrail:bindings as it is stored: { <attribute>: <variable name> } (FrameTrailVariables), or nothing.
+    function bindingsOf(value) {
+        return Variables.bindingsOf(value) || undefined;
+    }
+
     // frametrail:tagRelation as it is stored: how two or more values (tags) of one group on an annotation relate,
     // "evolving" or "contrasting" (see tagScheme). Another text is kept as it is (and means nothing); missing is null.
     function relationOf(value) {
@@ -479,6 +491,8 @@
             "rotation":           rotationOf(selector['frametrail:rotation']),
             "events":             objectOrEmpty(data['frametrail:events']),
             "pause":              pauseOf(data['frametrail:pause']),
+            "condition":          conditionOf(data['frametrail:condition']),
+            "bindings":           bindingsOf(data['frametrail:bindings']),
             "tags":               data['frametrail:tags'],
             "resourceId":         body['frametrail:resourceId']
         };
@@ -597,7 +611,9 @@
                 "frametrail:attributes":         overlayAttributes(overlay)
             },
             "frametrail:events": objectOrEmpty(overlay.events),
-            "frametrail:pause":  pauseOf(overlay.pause)
+            "frametrail:pause":  pauseOf(overlay.pause),
+            "frametrail:condition": conditionOf(overlay.condition),
+            "frametrail:bindings":  bindingsOf(overlay.bindings)
         };
 
     }
@@ -642,7 +658,8 @@
             "snippet":    body.value,
             "start":      timeStart(selector.value),
             "attributes": objectOrEmpty(body['frametrail:attributes'] ? body['frametrail:attributes'] : data['frametrail:attributes']) || {},
-            "tags":       data['frametrail:tags']
+            "tags":       data['frametrail:tags'],
+            "condition":  conditionOf(data['frametrail:condition'])
         };
 
         snippet[STORED] = item;
@@ -677,7 +694,8 @@
                 "frametrail:thumb":      null,
                 "frametrail:resourceId": null,
                 "frametrail:attributes": objectOrEmpty(snippet.attributes)
-            }
+            },
+            "frametrail:condition": conditionOf(snippet.condition)
         };
     }
 
@@ -744,6 +762,7 @@
             "tags":               data['frametrail:tags'],
             "tagRelation":        relationOf(data['frametrail:tagRelation']),
             "pause":              pauseOf(data['frametrail:pause']),
+            "condition":          conditionOf(data['frametrail:condition']),
             "source":             source,
             "graphData":          data['frametrail:graphdata']     || null,
             "graphDataType":      data['frametrail:graphdatatype'] || null
@@ -781,6 +800,7 @@
             "frametrail:tags": annotation.tags || [],
             "frametrail:tagRelation": relationOf(annotation.tagRelation) || undefined,
             "frametrail:pause": pauseOf(annotation.pause),
+            "frametrail:condition": conditionOf(annotation.condition),
             "frametrail:uri":  annotation.uri || null,
             "frametrail:graphdata":     (annotation.graphData != null)     ? annotation.graphData     : undefined,
             "frametrail:graphdatatype": (annotation.graphDataType != null) ? annotation.graphDataType : undefined,
@@ -1631,6 +1651,17 @@
                     bundle.tagdefinitions[tag] = definitions[tag];
                 });
             }
+            // And the declarations of the variables its items name (their conditions, what its quizzes and hotspots set).
+            // They are declared in the library's index (hypervideos/_index.json → variables).
+            var library  = folderFile(files, 'hypervideos/_index.json'),
+                declared = (isObject(library) && isObject(library.variables)) ? library.variables : null;
+            if (declared) {
+                Variables.usedNames(bundle).forEach(function(name) {
+                    if (!has(declared, name)) { return; }
+                    bundle.variables = bundle.variables || {};
+                    bundle.variables[name] = declared[name];
+                });
+            }
         }
 
         (Array.isArray(hypervideo.subtitles) ? hypervideo.subtitles : []).forEach(function(entry) {
@@ -1749,6 +1780,12 @@
                     };
                 }
                 if (isObject(bundle.tagdefinitions)) { files['tagdefinitions.json'] = clone(bundle.tagdefinitions); }
+                // The declarations of its viewer variables are the library's: they go into an index of this one hypervideo.
+                if (isObject(bundle.variables) && Object.keys(bundle.variables).length) {
+                    var library = { "hypervideo-increment": parseInt(id, 10) || 0, "hypervideos": {}, "variables": clone(bundle.variables) };
+                    library.hypervideos[String(id)] = './' + id;
+                    files['hypervideos/_index.json'] = library;
+                }
 
             } else {
                 throw new Error('Not a bundle: ' + bundle.bundle);
