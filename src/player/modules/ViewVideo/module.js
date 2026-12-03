@@ -2328,9 +2328,24 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         if (_snapKeyListenersAttached) { return; }
         _snapKeyListenersAttached = true;
 
-        document.addEventListener('keydown', function(evt) { _snapSuppressed = evt.altKey; }, true);
-        document.addEventListener('keyup',   function(evt) { _snapSuppressed = evt.altKey; }, true);
-        window.addEventListener('blur',      function() { _snapSuppressed = false; });
+        document.addEventListener('keydown', noteSnapKey, true);
+        document.addEventListener('keyup',   noteSnapKey, true);
+        window.addEventListener('blur',      forgetSnapKey);
+
+    };
+
+    function noteSnapKey(evt) { _snapSuppressed = evt.altKey; }
+    function forgetSnapKey()  { _snapSuppressed = false; }
+
+    // The instance is destroyed (onUnload): the listeners go
+    function detachSnapSuppressionListeners() {
+
+        if (!_snapKeyListenersAttached) { return; }
+        _snapKeyListenersAttached = false;
+
+        document.removeEventListener('keydown', noteSnapKey, true);
+        document.removeEventListener('keyup',   noteSnapKey, true);
+        window.removeEventListener('blur',      forgetSnapKey);
 
     };
 
@@ -2573,6 +2588,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
         onUnload: function() {
             closeControlMenus();
+            detachSnapSuppressionListeners();
             if (_videoContainerObserver) {
                 _videoContainerObserver.disconnect();
                 _videoContainerObserver = null;

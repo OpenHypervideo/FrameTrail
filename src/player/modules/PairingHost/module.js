@@ -997,12 +997,20 @@ FrameTrail.defineModule('PairingHost', function(FrameTrail){
         }
     });
 
-    window.addEventListener('pagehide', function() {
+    function sayBye() {
         guests.forEach(function(g) { send(g, { type: 'bye', reason: 'stopped' }); });
-    });
+    }
+
+    window.addEventListener('pagehide', sayBye);
 
 
     return {
+
+        // The instance is destroyed (FrameTrail's destroy()): pairing ends as if it were switched off (the phones are told, the room closed)
+        onUnload: function() {
+            window.removeEventListener('pagehide', sayBye);
+            if (status !== 'off') { close(); }
+        },
 
         onChange: {
             viewMode: function() { window.setTimeout(sample, 0); },

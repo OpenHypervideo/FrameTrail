@@ -2481,11 +2481,20 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
             }
         },
 
+        // The instance is destroyed, or a change of hypervideo made me anew: the views of the layout I held let go
+        // of what they hold outside themselves (the tag definitions they follow, their observers and timers), or
+        // each of them, with the hypervideo it showed, would stay in memory.
         onUnload: function() {
             window.clearInterval(areaOpeningTimer);
             areaOpeningTimer = null;
             cancelLayoutDrag();
             unsetLayoutInteractables();
+            Object.keys(contentViews).forEach(function(areaName) {
+                (contentViews[areaName] || []).slice().forEach(function(contentView) {
+                    try { contentView.removeDOMElement(); } catch (e) { /* half built */ }
+                });
+                contentViews[areaName] = [];
+            });
         },
 
         create: create,

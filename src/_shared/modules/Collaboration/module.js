@@ -728,6 +728,27 @@ FrameTrail.defineModule('Collaboration', function(FrameTrail){
     }
 
 
+    /**
+     * The instance is destroyed (FrameTrail's destroy()): like leaving the page. A lock we hold is released by
+     * beacon (nobody is left to hear an answer), and polling and the listeners on window and document end.
+     *
+     * @method onUnload
+     */
+    function onUnload() {
+
+        for (var key in sessions) {
+            if (holdsLock(sessions[key])) _transport.beaconRelease(sessions[key]);
+        }
+        sessions   = {};
+        primaryKey = null;
+
+        window.clearTimeout(pollTimer);
+        pollTimer = null;
+        unbindWindowHandlers();
+
+    }
+
+
     /* ------------------------------------------------------------------ *
      * Lock operations
      * ------------------------------------------------------------------ */
@@ -1417,6 +1438,8 @@ FrameTrail.defineModule('Collaboration', function(FrameTrail){
 
 
     return {
+
+        onUnload:           onUnload,
 
         start:              start,
         stop:               stop,

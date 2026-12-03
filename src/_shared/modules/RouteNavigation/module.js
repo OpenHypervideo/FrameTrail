@@ -487,6 +487,13 @@ FrameTrail.defineModule('RouteNavigation', function(FrameTrail){
 
     return {
 
+        // The instance is destroyed (FrameTrail's destroy()): it follows the address no longer. Without this its
+        // router went on answering every step back or forward, for an instance that is no longer in the page.
+        onUnload: function() {
+            window.removeEventListener('popstate', routeHasChanged);
+            window.removeEventListener('hashchange', routeHasChanged);
+        },
+
         /**
          * The hypervideoID, as parsed from the query part of the URL.
          * @attribute hypervideoID

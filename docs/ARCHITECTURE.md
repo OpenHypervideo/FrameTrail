@@ -84,7 +84,9 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
             'viewMode': function(newVal, oldVal) { /* react */ }
         },
 
-        // Called when module is unloaded
+        // Called when the module goes: the instance is destroyed, the module is unloaded,
+        // or it is initialised again. Take away what the module added outside the
+        // instance's element (see "Module Lifecycle").
         onUnload: function() { /* cleanup */ }
     };
 });
@@ -96,7 +98,9 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 2. **Initialization**: `FrameTrail.initModule('Name')` calls the factory and stores the public interface
 3. **Usage**: `FrameTrail.module('Name').method()` accesses the public interface
 4. **State reactions**: `onChange` handlers are called automatically when state changes
-5. **Unload**: `FrameTrail.unloadModule('Name')` calls `onUnload` and removes the module
+5. **Unload**: `FrameTrail.unloadModule('Name')` calls `onUnload` and removes the module. `onUnload` is also called when the module is initialised again (a change of hypervideo makes the modules of the video view anew: `ViewVideo`, `HypervideoModel`, `HypervideoController` and the controllers it initialises, `ViewLayout`, `InteractionController`; the new one replaces the old) and when the instance is destroyed (`instance.destroy()`).
+
+**What `onUnload` is for:** the instance's own element is removed with everything in it, but whatever a module added outside of it stays, and keeps the module, and through it the instance with all its elements and data, in memory: a listener on `window`, `document` or `<body>`, an observer, a timer, an element in `<body>` (a dialog), a subscription at a module that lives longer (`TagModel.subscribe()`), a setup of a library that keeps a list of its own (`Sortable.create()` → `destroy()`, `interact()` → `unset()`). A module that adds any of these takes it away in its `onUnload`. A handler has a name for that: an anonymous function passed to `addEventListener` cannot be removed.
 
 ### Module Inventory
 
@@ -773,6 +777,8 @@ var ftRight = FrameTrail.init({ target: '#right', startID: 'id-2' }, 'PlayerLaun
 // FrameTrail.instances[0] === ftLeft
 // FrameTrail.instances[1] === ftRight
 ```
+
+`instance.destroy()` ends an instance: playback stops, its extensions and modules unload (`onUnload`), its target element is removed from the page and the instance from `FrameTrail.instances`. Nothing of it stays behind (no listener on `window` or `document`, no dialog in `<body>`), so a page can make and destroy instances as often as it likes; a new instance needs a new target element.
 
 ## Debugging
 

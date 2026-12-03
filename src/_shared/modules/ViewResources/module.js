@@ -245,6 +245,14 @@ FrameTrail.defineModule('ViewResources', function(FrameTrail){
 
     return {
 
+        // The instance is destroyed (FrameTrail's destroy()): my dialog, which lies in the page's body and not in the instance's element, goes with it
+        onUnload: function() {
+            if (viewResourcesDialog) {
+                viewResourcesDialog.destroy();
+                viewResourcesDialog = null;
+            }
+        },
+
         onChange: {
             viewSize: changeViewSize,
             loggedIn: updateButtonStates

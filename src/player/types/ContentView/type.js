@@ -2079,7 +2079,7 @@ FrameTrail.defineType(
 
 
                 updateCompareTimelineItems: function() {
-                    var self = this;
+                    var self = this,
                         HypervideoDuration = FrameTrail.module('HypervideoModel').duration,
                         timelineList = self.contentViewContainer.querySelector('.timelineList');
 

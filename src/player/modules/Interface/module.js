@@ -51,6 +51,15 @@ FrameTrail.defineModule('Interface', function(FrameTrail){
     var mainContainer = document.createElement('div');
     mainContainer.className = 'mainContainer';
 
+    // What I add outside my own elements (listeners on window and document, the observer of my size) is taken away
+    // again when the instance is destroyed (onUnload)
+    var _cleanups = [];
+
+    function listen(target, type, handler, options) {
+        target.addEventListener(type, handler, options);
+        _cleanups.push(function() { target.removeEventListener(type, handler, options); });
+    }
+
 
 
 
@@ -145,15 +154,17 @@ FrameTrail.defineModule('Interface', function(FrameTrail){
         // changes even when the window does not resize (e.g. host page
         // layout changes, CSS transitions on the container).
         if (typeof ResizeObserver !== 'undefined') {
-            new ResizeObserver(onResize).observe(targetEl);
+            var sizeObserver = new ResizeObserver(onResize);
+            sizeObserver.observe(targetEl);
+            _cleanups.push(function() { sizeObserver.disconnect(); });
         }
 
         // Fallback: still listen to window resize for older browsers.
-        window.addEventListener('resize', onResize);
+        listen(window, 'resize', onResize);
 
         // Mobile orientation changes may not report new dimensions
         // immediately — re-fire after a short delay to settle.
-        window.addEventListener('orientationchange', function() {
+        listen(window, 'orientationchange', function() {
             setTimeout(onResize, 100);
             setTimeout(onResize, 300);
         });
@@ -161,16 +172,18 @@ FrameTrail.defineModule('Interface', function(FrameTrail){
         // When the tab/window becomes visible (e.g. opened via "open in
         // new tab"), layout calculations done while hidden may be stale.
         // Re-measure once the page is actually shown.
-        document.addEventListener('visibilitychange', function() {
+        listen(document, 'visibilitychange', function() {
             if (!document.hidden) {
                 onResize();
             }
         });
 
         // Also handle the pageshow event for bfcache restores.
-        window.addEventListener('pageshow', function() {
+        listen(window, 'pageshow', function() {
             onResize();
         });
+
+        _cleanups.push(function() { clearTimeout(resizeTimeout); });
 
         // Initial measurement.
         onResize();
@@ -192,9 +205,9 @@ FrameTrail.defineModule('Interface', function(FrameTrail){
      */
     function initFullscreenHandler() {
 
-        document.addEventListener('fullscreenchange', syncFullscreenState, false);
-        document.addEventListener('webkitfullscreenchange', syncFullscreenState, false);
-        document.addEventListener('mozfullscreenchange', syncFullscreenState, false);
+        listen(document, 'fullscreenchange', syncFullscreenState, false);
+        listen(document, 'webkitfullscreenchange', syncFullscreenState, false);
+        listen(document, 'mozfullscreenchange', syncFullscreenState, false);
 
     };
 
@@ -403,6 +416,11 @@ FrameTrail.defineModule('Interface', function(FrameTrail){
     return {
 
         create: create,
+
+        // The instance is destroyed (FrameTrail's destroy())
+        onUnload: function() {
+            _cleanups.splice(0).forEach(function(cleanup) { cleanup(); });
+        },
 
         toggleNativeFullscreenState: toggleNativeFullscreenState,
 

@@ -28,7 +28,7 @@ FrameTrail.defineModule('InteractionController', function(FrameTrail){
     //    form fields, contenteditable areas, and anything opting in via the
     //    .ft-selectable class. This lets users select transcript text while
     //    overlay/timeline/slider dragging is still protected.
-    document.addEventListener('pointerdown', function(e) {
+    function guardSelection(e) {
         if (e.pointerType !== 'mouse') return; // touch/pen don't trigger selectstart
         if (e.detail >= 2) return;
 
@@ -48,7 +48,10 @@ FrameTrail.defineModule('InteractionController', function(FrameTrail){
         }
         document.addEventListener('selectstart', onSelectStart);
         document.addEventListener('pointerup', onUp);
-    });
+    }
+
+    // Taken away again when the instance is destroyed (onUnload)
+    document.addEventListener('pointerdown', guardSelection);
 
 
     var keyBindings = {
@@ -513,11 +516,19 @@ FrameTrail.defineModule('InteractionController', function(FrameTrail){
 
     return {
 
-        // The instance is destroyed (FrameTrail's destroy()): the activity check stops.
+        // The instance is destroyed (FrameTrail's destroy()): the activity check stops, and the listeners on the
+        // document (keys, pointer activity, the guard against selecting text while dragging) go.
         onUnload: function() {
             clearInterval(activityCheck);
             clearTimeout(inactivityTimeout);
             activityCheck = null;
+            document.removeEventListener('pointerdown', guardSelection);
+            if (_keydownHandler) { document.removeEventListener('keydown', _keydownHandler); _keydownHandler = null; }
+            if (_mousemoveHandler) {
+                document.removeEventListener('mousemove', _mousemoveHandler);
+                document.removeEventListener('pointermove', _mousemoveHandler);
+                _mousemoveHandler = null;
+            }
         },
 
         onChange: {

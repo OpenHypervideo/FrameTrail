@@ -22,6 +22,9 @@ FrameTrail.defineModule('myAppModule', function(FrameTrail){
 
     }
 
+    // Called when the instance is destroyed, when the module is unloaded and when it is initialised again: take
+    // away what was added outside the instance's element (listeners on window and document, observers, timers,
+    // elements in <body>), or it keeps the module and its instance in memory.
     function privateFunctionUnload() {
 
     }

@@ -295,15 +295,19 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
     // Unlike the other context menus in the app, this one is not inside a panel
     // that gets torn down — it sits in the title bar for the whole session, so
     // it has to dismiss itself the way a menu is expected to.
-    document.addEventListener('click', function(evt) {
+    function closeUserMenuOnClickOutside(evt) {
         if (UserSettingsMenu.classList.contains('active') && !UserSettingsMenu.contains(evt.target)) {
             closeUserMenu();
         }
-    });
+    }
 
-    document.addEventListener('keydown', function(evt) {
+    function closeUserMenuOnEscape(evt) {
         if (evt.key === 'Escape') closeUserMenu();
-    });
+    }
+
+    // Both are taken away again when the instance is destroyed (onUnload)
+    document.addEventListener('click', closeUserMenuOnClickOutside);
+    document.addEventListener('keydown', closeUserMenuOnEscape);
 
     OverviewButton.addEventListener('click', function() {
         // Through RouteNavigation rather than straight to the state: this is
@@ -839,6 +843,12 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
 
 
     return {
+
+        // The instance is destroyed (FrameTrail's destroy()): the listeners that close the user menu from anywhere in the page go
+        onUnload: function() {
+            document.removeEventListener('click', closeUserMenuOnClickOutside);
+            document.removeEventListener('keydown', closeUserMenuOnEscape);
+        },
 
         onChange: {
             sidebarOpen:    toggleSidebarOpen,

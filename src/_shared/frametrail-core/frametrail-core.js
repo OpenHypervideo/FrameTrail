@@ -500,6 +500,14 @@
                 throw new Error('The module to initialize (named "'+name+'") is not defined.')
             }
 
+            // A module that is initialised again replaces the one before (a change of hypervideo makes the modules of
+            // the video view anew): the old one takes away what it added outside its own elements (its onUnload:
+            // listeners on window and document, timers, observers), or those would keep it, and the whole
+            // hypervideo it showed, in memory for as long as the page lives.
+            if (modules[name] && typeof modules[name].onUnload === 'function') {
+                try { modules[name].onUnload(); } catch (e) { console.error('FrameTrail: module "' + name + '" could not unload.', e); }
+            }
+
             var publicInterface = defs_modules[name].call(this, FrameTrail);
 
 

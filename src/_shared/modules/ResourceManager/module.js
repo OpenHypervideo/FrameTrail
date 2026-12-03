@@ -176,14 +176,16 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
     //Check for valid URL
     var previewTimeout = null;
-    ['input'].forEach(function(ev) {
-        document.addEventListener(ev, function(evt) {
-            if (!evt.target.matches || !evt.target.matches('#resourceInputTabURL input')) { return; }
-            clearTimeout(previewTimeout);
-            previewTimeout = setTimeout(checkURLInput, 800);
-            evt.stopPropagation();
-        });
-    });
+
+    function onURLInput(evt) {
+        if (!evt.target.matches || !evt.target.matches('#resourceInputTabURL input')) { return; }
+        clearTimeout(previewTimeout);
+        previewTimeout = setTimeout(checkURLInput, 800);
+        evt.stopPropagation();
+    }
+
+    // The listeners on the document are taken away again when the instance is destroyed (onUnload)
+    document.addEventListener('input', onURLInput);
 
     function checkURLInput() {
         previewTimeout = null;
@@ -212,16 +214,18 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
     }
 
     //Check for Name Length
-    ['change', 'paste', 'keyup', 'input'].forEach(function(ev) {
-        document.addEventListener(ev, function(evt) {
-            if (!evt.target.matches || !evt.target.matches('.resourceNameInput')) { return; }
-            var confirmBtn = document.querySelector('.newResourceConfirm');
-            if (confirmBtn) { confirmBtn.disabled = evt.target.value.length <= 2; }
-            var previewTitle = document.querySelector('.resourceURLPreview .resourceTitle');
-            if (previewTitle) { previewTitle.textContent = evt.target.value; }
-            evt.stopPropagation();
-        });
-    });
+    var NAME_INPUT_EVENTS = ['change', 'paste', 'keyup', 'input'];
+
+    function onNameInput(evt) {
+        if (!evt.target.matches || !evt.target.matches('.resourceNameInput')) { return; }
+        var confirmBtn = document.querySelector('.newResourceConfirm');
+        if (confirmBtn) { confirmBtn.disabled = evt.target.value.length <= 2; }
+        var previewTitle = document.querySelector('.resourceURLPreview .resourceTitle');
+        if (previewTitle) { previewTitle.textContent = evt.target.value; }
+        evt.stopPropagation();
+    }
+
+    NAME_INPUT_EVENTS.forEach(function(ev) { document.addEventListener(ev, onNameInput); });
 
 
 
@@ -2752,6 +2756,13 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
 
 
     return {
+
+        // The instance is destroyed (FrameTrail's destroy()): the listeners on the document go
+        onUnload: function() {
+            clearTimeout(previewTimeout);
+            document.removeEventListener('input', onURLInput);
+            NAME_INPUT_EVENTS.forEach(function(ev) { document.removeEventListener(ev, onNameInput); });
+        },
 
         renderList:             renderList,
         renderResourcePicker:   renderResourcePicker,

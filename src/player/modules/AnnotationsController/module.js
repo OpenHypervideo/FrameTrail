@@ -929,19 +929,37 @@
 
     }
 
-    // Every rendering of timelines in this instance: { scroller, playhead, interactable }. Their playheads are moved by
-    // one listener (a rendering does not add one of its own, which would stay behind after the rows are gone); one
-    // that was in the page and is not any more is let go, and its bars' drag setup with it.
+    // Every rendering of timelines in this instance: { scroller, playhead, interactable, sortable }. Their playheads are
+    // moved by one listener (a rendering does not add one of its own, which would stay behind after the rows are
+    // gone); one that was in the page and is not any more is let go, and with it its bars' drag setup and its rows'
+    // sorting (interact.js and Sortable each keep a list of what they were set up on, which holds the elements, and
+    // through them the whole rendering, until it is taken off that list).
     var timelineRenders = [],
         playheadsListening = false;
+
+    function releaseTimelineRender(render) {
+        if (render.interactable) { render.interactable.unset(); render.interactable = null; }
+        if (render.sortable) { render.sortable.destroy(); render.sortable = null; }
+    }
 
     function pruneTimelineRenders() {
         timelineRenders = timelineRenders.filter(function(render) {
             if (render.scroller.isConnected) { render.wasConnected = true; return true; }
             if (!render.wasConnected) { return true; }
-            if (render.interactable) { render.interactable.unset(); }
+            releaseTimelineRender(render);
             return false;
         });
+    }
+
+    // The instance is destroyed (FrameTrail's destroy()): every rendering is let go, also one drawn into an element
+    // outside the instance's own
+    function releaseTimelineRenders() {
+        timelineRenders.forEach(releaseTimelineRender);
+        timelineRenders = [];
+        if (playheadsListening) {
+            playheadsListening = false;
+            FrameTrail.removeEventListener('timeupdate', movePlayheads);
+        }
     }
 
     function movePlayheads() {
@@ -1486,8 +1504,8 @@
 
         targetElement.appendChild(timelineZoomWrapper);
 
-        makeTimelinesSortable(timelineZoomScroller);
-        addTimelineRender({ scroller: timelineZoomScroller, playhead: playhead, interactable: makeTimelineItemsDraggable(timelineZoomScroller) });
+        addTimelineRender({ scroller: timelineZoomScroller, playhead: playhead, interactable: makeTimelineItemsDraggable(timelineZoomScroller),
+                            sortable: makeTimelinesSortable(timelineZoomScroller) });
 
         // Set up preview popup (detach to body on hover to escape overflow clipping)
         FrameTrail.module('TimelineController').setupPreviewPopup(timelineZoomWrapper, '.compareTimelineElement');
@@ -1641,10 +1659,10 @@
      * I make all timelines inside the containerElement sortable.
      * @method makeTimelinesSortable
      * @param {HTMLElement} containerElement
-     * @param {Float} zoomLevel
+     * @return {Sortable} to be destroyed with the rendering (see timelineRenders)
      */
     function makeTimelinesSortable(containerElement) {
-        Sortable.create(containerElement, {
+        return Sortable.create(containerElement, {
             draggable:        '.userTimelineWrapper',
             ghostClass:       'sortable-placeholder',
             filter:           '.compareTimelineElement',
@@ -1656,6 +1674,8 @@
 
 
     return {
+
+        onUnload: releaseTimelineRenders,
 
         onChange: {
             editMode:        toggleEditMode,
