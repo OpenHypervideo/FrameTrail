@@ -1785,6 +1785,9 @@
 }
 
 .playerContainer .timelineZoomControlsWrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 4px 8px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.1);
 }
@@ -1811,6 +1814,120 @@
 
 .playerContainer .timelineZoomPreset.active {
     color: var(--primary-fg-color);
+}
+
+/* ===========================================
+   Timeline Filters
+   =========================================== */
+
+/* At the right of the zoom row: how many items the filters hide, "Show all", and the buttons "Types" (the
+   overlays and annotations modes) and "Viewing as" (those and the transcripts mode). TimelineController. */
+
+.playerContainer .timelineFilters {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.playerContainer .timelineFilters [hidden] {
+    display: none;
+}
+
+.playerContainer .timelineFilterStatus {
+    margin-right: 4px;
+    font-size: 11px;
+    color: var(--highlight-color);
+}
+
+.playerContainer .timelineFilterButton,
+.playerContainer .timelineFilterShowAll {
+    padding: 3px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+    /* As a zoom level that is not chosen */
+    color: #acacb3;
+    color: color-mix(in srgb, var(--primary-fg-color) 68%, transparent);
+}
+
+.playerContainer .timelineFilterButton [class^="icon-"] {
+    margin-right: 5px;
+}
+
+.playerContainer .timelineFilterCount:not(:empty) {
+    margin-left: 5px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Lit while the filter is on */
+.playerContainer .timelineFilterButton.active {
+    color: var(--highlight-color);
+}
+
+/* What a filter leaves out takes no place (and no row: stackTimeline()); the selected item stays, marked */
+.playerContainer .timeline .timelineElement.filteredOut,
+.playerContainer .otherUsersContainer .compareTimelineElement.filteredOut {
+    display: none;
+}
+
+.playerContainer .timeline .timelineElement.filterExempt {
+    opacity: .5;
+}
+
+/* The buttons' menus: popovers in the player's element */
+.contextSelectList.timelineFilterMenu,
+.timelineFilterPanel {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+}
+
+.contextSelectList.timelineFilterMenu {
+    min-width: 200px;
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.contextSelectList.timelineFilterMenu:popover-open {
+    display: block;
+}
+
+.contextSelectList.timelineFilterMenu .timelineFilterType {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.contextSelectList.timelineFilterMenu .timelineFilterTypeName {
+    flex: 1 1 auto;
+}
+
+.contextSelectList.timelineFilterMenu .timelineFilterTypeCount {
+    opacity: .65;
+    font-variant-numeric: tabular-nums;
+}
+
+.contextSelectList.timelineFilterMenu .timelineFilterType:not(.checked) .timelineFilterTypeIcon,
+.contextSelectList.timelineFilterMenu .timelineFilterType:not(.checked) .timelineFilterTypeName {
+    opacity: .55;
+}
+
+.contextSelectList.timelineFilterMenu .timelineFilterAll {
+    border-top: 1px solid var(--semi-transparent-bg-color, rgba(0, 0, 0, .2));
+}
+
+.timelineFilterPanel {
+    width: 340px;
+    max-height: 70vh;
+    overflow: auto;
+    padding: 12px;
+    box-sizing: border-box;
+    /* As the edit panel, whose fields it holds */
+    color: var(--editing-fg-color);
+    background: var(--editing-bg-color);
+    border: 1px solid var(--editing-fg-color);
+    border-radius: var(--input-border-radius);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
 }
 
 /* ===========================================

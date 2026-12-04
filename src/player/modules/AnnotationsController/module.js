@@ -65,6 +65,22 @@
 
 
     /**
+     * I return the annotations of whoever is signed in: what the annotation timeline holds while
+     * they are edited. All of them, also those whose condition does not hold for the viewer the
+     * editor is viewing as.
+     *
+     * @method ownAnnotations
+     * @return {Array}
+     */
+    function ownAnnotations() {
+        var userID = String(FrameTrail.module('UserManagement').userID || '');
+        return (FrameTrail.module('HypervideoModel').annotations || []).filter(function(annotation) {
+            return String(annotation.data.creatorId) === userID;
+        });
+    }
+
+
+    /**
      * I first empty all DOM elements, and then ask all
      * annotations of the current data model, to append new DOM elements,
      * which I the arrange and prepare for view.
@@ -344,6 +360,7 @@
      */
     function setAnnotationInFocus(annotation) {
 
+        var before = annotationInFocus;
 
         if (annotationInFocus) {
 
@@ -360,6 +377,9 @@
             // Its row may be scrolled out of the timeline
             FrameTrail.module('TimelineController').revealRow(annotationInFocus.timelineElement);
         }
+
+        // An annotation the timeline's filters leave out is in the timeline while it is selected
+        FrameTrail.module('TimelineController').selectionChanged('annotations', before, annotationInFocus);
 
         updateStatesOfAnnotations(FrameTrail.module('HypervideoController').currentTime);
 
@@ -474,15 +494,9 @@
 
         if (editMode === 'annotations' && oldEditMode !== 'annotations') {
 
-            //annotations = HypervideoModel.annotations;
-            var userAnnotations = FrameTrail.module('TagModel').getContentCollection(
-                [],
-                false,
-                true,
-                [FrameTrail.module('UserManagement').userID],
-                '',
-                []
-            );
+            // All of the user's own, whatever their conditions say: what the timeline's filters leave out is
+            // hidden there, but every annotation is rendered and can be edited once the filter is off.
+            var userAnnotations = ownAnnotations();
 
             initAnnotations(userAnnotations);
 
@@ -1699,6 +1713,7 @@
         renderAnnotationTimelines:   renderAnnotationTimelines,
         plainTextOf:                 plainTextOf,
         selectAnnotation:            selectAnnotation,
+        ownAnnotations:              ownAnnotations,
 
         /**
          * An annotation can be selected to be

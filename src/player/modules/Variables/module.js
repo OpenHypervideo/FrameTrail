@@ -11,7 +11,10 @@
  *
  * An item with a condition (frametrail:condition) is shown only while the condition holds for
  * these values: every place that decides by time what is active asks shows(item.data) as well.
- * While editing (every edit mode but the Preview) all items are shown, whatever their condition.
+ * While editing (every edit mode but the Preview) all items are shown, whatever their condition,
+ * unless the editor asks to see only what one viewer gets (filtering, the "Viewing as" button of
+ * the timelines): then the overlays, annotations and transcripts modes show what the conditions
+ * say for the editor's own values. The other edit modes keep showing everything.
  *
  * Values are set by what the viewer does (set(): a quiz that is decided, a hotspot that is
  * clicked), by event code, extensions and the page. When one changes I
@@ -47,6 +50,8 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
         values    = {},
         // While someone edits: the editor's own values, never stored. null otherwise.
         preview   = null,
+        // While someone edits: only what a viewer with the editor's own values gets is shown (in FILTER_MODES).
+        filtering = false,
         // The values were read (defaults, storage, the page's own): from then on they are mine.
         started   = false,
         // The key the values are kept under now; it changes when someone signs in or out on a server.
@@ -63,8 +68,18 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
         lastMinute = null;
 
 
+    // The edit modes that have the "Viewing as" button, and so can show one viewer's variant.
+    var FILTER_MODES = ['overlays', 'annotations', 'transcripts'];
+
+
     function isObject(value) {
         return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    // Whether everything is shown whatever its condition: while editing, but not in the Preview, and not where
+    // the editor asked for one viewer's variant.
+    function showsAll(editMode) {
+        return !!editMode && editMode !== 'preview' && !(filtering && FILTER_MODES.indexOf(editMode) !== -1);
     }
 
     function link() {
@@ -455,6 +470,11 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
             if (Subtitles && Subtitles.conditionsChanged) { Subtitles.conditionsChanged(); }
             if (Subtitles && Subtitles.updateStatesOfSubtitles) { Subtitles.updateStatesOfSubtitles(time); }
             if (Animator && Animator.syncAll) { Animator.syncAll(); }
+            // The editing timelines and the list of cues leave out what the editor's values hide
+            var Timelines   = FrameTrail.module('TimelineController'),
+                Transcripts = FrameTrail.module('TranscriptsEditor');
+            if (Timelines && Timelines.conditionsChanged) { Timelines.conditionsChanged(); }
+            if (Transcripts && Transcripts.conditionsChanged) { Transcripts.conditionsChanged(); }
         } catch (e) {
             // A hypervideo that is still being built shows its conditions once it is there.
         }
@@ -573,7 +593,8 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
 
     /**
      * I say whether an item is shown as far as its condition goes: always while editing (every
-     * edit mode but the Preview), else while its condition holds. data is the item's data (an
+     * edit mode but the Preview; with filtering on, not in the overlays, annotations and
+     * transcripts modes either), else while its condition holds. data is the item's data (an
      * overlay's, an annotation's, a code snippet's), with its condition as data.condition.
      *
      * @method shows
@@ -582,8 +603,7 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
      */
     function shows(data) {
         if (!data || !data.condition) { return true; }
-        var editMode = FrameTrail.getState('editMode');
-        if (editMode && editMode !== 'preview') { return true; }
+        if (showsAll(FrameTrail.getState('editMode'))) { return true; }
         return Rules.holds(data.condition, lookup());
     }
 
@@ -591,7 +611,7 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
      * I say whether a subtitle cue is shown as far as its condition goes: a cue whose WebVTT
      * identifier is a JSON object carries it as its condition (FrameTrailVariables.cueCondition).
      * cue is anything with the identifier as "id" (a VTTCue, a cue of FrameTrailWebVTT). While
-     * editing every cue is shown.
+     * editing every cue is shown, as shows() says.
      *
      * @method showsCue
      * @param {Object} cue
@@ -600,6 +620,76 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
     function showsCue(cue) {
         if (!cue || typeof cue.id !== 'string' || cue.id.indexOf('{') === -1) { return true; }
         return shows({ condition: Rules.cueCondition(cue.id) });
+    }
+
+    /**
+     * I switch on or off that an editor sees only what a viewer with the editor's own values
+     * gets (in the overlays, annotations and transcripts modes: see shows()). It lasts until
+     * editing ends and is never stored.
+     *
+     * @method setFiltering
+     * @param {Boolean} on
+     */
+    function setFiltering(on) {
+        on = !!on && !!preview;
+        if (on === filtering) { return; }
+        filtering = on;
+        refresh();
+    }
+
+    /**
+     * I return the value FrameTrail knows by itself under a name (the time of day, the language,
+     * whether phones are paired), whatever was set under it; null for any other name.
+     *
+     * @method automatic
+     * @param {String} name
+     * @return {String|Number|null}
+     */
+    function automatic(name) {
+        if (Rules.BUILTIN_NAMES.indexOf(name) === -1) { return null; }
+        if (name === 'paired') {
+            var pairing = FrameTrail.getState('pairing');
+            return (pairing && pairing.connected > 0) ? 'yes' : null;
+        }
+        var known = Rules.builtins(new Date(), language());
+        return Object.prototype.hasOwnProperty.call(known, name) ? known[name] : null;
+    }
+
+    /**
+     * I list the conditions of the open hypervideo: those of its overlays, annotations and code
+     * snippets, and of the cues of its transcripts.
+     *
+     * @method conditionsInUse
+     * @return {Array}
+     */
+    function conditionsInUse() {
+
+        var Model      = FrameTrail.module('HypervideoModel'),
+            Database   = FrameTrail.module('Database'),
+            conditions = [];
+
+        if (Model) {
+            ['overlays', 'annotations', 'codeSnippets'].forEach(function(kind) {
+                var items;
+                try { items = Model[kind]; } catch (e) { items = null; }
+                (items || []).forEach(function(item) {
+                    if (item && item.data && item.data.condition) { conditions.push(item.data.condition); }
+                });
+            });
+        }
+
+        var subtitles = (Database && Database.subtitles) || {};
+        Object.keys(subtitles).forEach(function(language) {
+            var cues = (subtitles[language] && subtitles[language].cues) || [];
+            for (var i = 0; i < cues.length; i++) {
+                if (typeof cues[i].id !== 'string' || cues[i].id.indexOf('{') === -1) { continue; }
+                var condition = Rules.cueCondition(cues[i].id);
+                if (condition) { conditions.push(condition); }
+            }
+        });
+
+        return conditions;
+
     }
 
     /**
@@ -795,6 +885,10 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
         subscribe:  subscribe,
         refresh:    refresh,
 
+        setFiltering:    setFiltering,
+        automatic:       automatic,
+        conditionsInUse: conditionsInUse,
+
         declarationsChanged: declarationsChanged,
 
         canDeclare: canDeclare,
@@ -820,6 +914,15 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
          */
         get previewing() { return !!preview; },
 
+        /**
+         * Whether an editor sees only what a viewer with the editor's own values gets (see
+         * setFiltering()).
+         * @attribute filtering
+         * @type Boolean
+         * @readOnly
+         */
+        get filtering() { return filtering; },
+
         onChange: {
             loggedIn: userChanged,
             // "paired" is a value conditions can ask for
@@ -832,14 +935,15 @@ FrameTrail.defineModule('Variables', function(FrameTrail){
                 if (!link() && !!editMode !== !!preview) {
                     var before = current();
                     preview = editMode ? Rules.defaults(declared.variables) : null;
+                    // One viewer's variant is asked for per editing session
+                    filtering = false;
                     changed(differences(before, current()), true);
                     return;
                 }
 
-                // Editing shows every item, the Preview and the player what the conditions say.
-                var was = !!oldEditMode && oldEditMode !== 'preview',
-                    is  = !!editMode && editMode !== 'preview';
-                if (was !== is) { refresh(); }
+                // Editing shows every item, the Preview and the player what the conditions say; so do the modes
+                // that show one viewer's variant while the editor asks for it.
+                if (showsAll(oldEditMode) !== showsAll(editMode)) { refresh(); }
 
             }
         },

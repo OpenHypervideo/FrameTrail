@@ -100,6 +100,22 @@
     border-color: #cd0a0a;
 }
 
+/* What the viewer the editor is viewing as does not get ("Viewing as" of the timelines) */
+.editingOptions .transcriptsEditor .transcriptCue.filteredOut,
+.playerContainer .transcriptTimeline .transcriptCueBlock.filteredOut {
+    display: none;
+}
+
+/* The "Shown when" button of a cue: lit while the cue has a condition */
+.editingOptions .transcriptsEditor .transcriptCueHead .transcriptCueCondition {
+    opacity: .55;
+}
+
+.editingOptions .transcriptsEditor .transcriptCueHead .transcriptCueCondition.active {
+    opacity: 1;
+    color: var(--highlight-color);
+}
+
 .editingOptions .transcriptsEditor .transcriptCue.selected {
     outline: 1px solid var(--primary-fg-color);
     outline-offset: -1px;

@@ -32,6 +32,16 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         isPlaying = false,
         timeUpdateHandler = null;
 
+    // Filters of the timelines of overlays and annotations. Never stored: they last while editing, for one hypervideo.
+    // The types that are unchecked, per timeline; the items seen so far (one that appears under an unchecked type
+    // checks it again: somebody just asked for it); the open menu and which button opened it.
+    var hiddenTypes    = { overlays: {}, annotations: {} },
+        seenItems      = new WeakSet(),
+        filterMenu     = null,
+        filterPanel    = null,
+        filterOpen     = null,
+        filterWasOpen  = null;
+
     // Constants
     var ZOOM_PRESETS = [1, 2, 4, 8];
     var MIN_ZOOM = 1;
@@ -187,10 +197,15 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         followerTimelines = [];
 
         // Remove controls
+        closeFilterMenus();
         if (controlsContainer) {
             controlsContainer.remove();
             controlsContainer = null;
         }
+
+        // The filters end with the editing
+        hiddenTypes = { overlays: {}, annotations: {} };
+        seenItems   = new WeakSet();
 
         timeRulerElement = null;
         minimapElement = null;
@@ -677,6 +692,9 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
 
         var scroller = el.querySelector(':scope > .timelineScroller');
 
+        // What the filters leave out takes no row
+        applyFilters(el);
+
         if (!scroller) {
             CollisionDetection(el, { spacing: 0, includeVerticalMargins: true });
             return;
@@ -689,7 +707,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         scroller.style.height = ''; scroller.style.flexBasis = '';
         el.style.height = ''; el.style.minHeight = ''; el.style.flexBasis = ''; el.style.flexShrink = '';
 
-        CollisionDetection(scroller, { spacing: 0, includeVerticalMargins: true, exclude: '.timelinePlayhead', containerPadding: 4 });
+        CollisionDetection(scroller, { spacing: 0, includeVerticalMargins: true, exclude: '.timelinePlayhead, .filteredOut', containerPadding: 4 });
 
         // Read the inline value CollisionDetection just wrote (not getComputedStyle which is affected by CSS min-height:100%)
         var stackedHeight = scroller.style.height,
@@ -728,10 +746,419 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         }
         (scroller || el).querySelectorAll('.timelineElement').forEach(function(item) {
             item.style.top = ''; item.style.right = ''; item.style.bottom = ''; item.style.height = '';
+            item.classList.remove('filteredOut', 'filterExempt');
         });
 
         forgetRows(el);
 
+    }
+
+
+    /* ------------------------------------------------------------------ */
+    /*  Filters                                                           */
+    /* ------------------------------------------------------------------ */
+
+    // The timelines of overlays and annotations can be filtered: by type (the "Types" button of the zoom row) and
+    // by what one viewer gets (the "Viewing as" button: Variables.filtering, which the video and the captions
+    // follow too). What a filter leaves out is hidden (.filteredOut) and takes no row; the selected item stays,
+    // marked (.filterExempt), until it is deselected. Everything goes through applyFilters(), which
+    // stackTimeline() calls first: so every place that restacks a timeline filters it.
+
+    // The kind of items the edit mode's own timeline holds: "overlays", "annotations" or null.
+    function currentKind() {
+        var mode = FrameTrail.getState('editMode');
+        return (mode === 'overlays' || mode === 'annotations') ? mode : null;
+    }
+
+    function timelineOf(kind) {
+        var ViewVideo = FrameTrail.module('ViewVideo');
+        return (kind === 'overlays') ? ViewVideo.OverlayTimeline : ViewVideo.AnnotationTimeline;
+    }
+
+    function controllerOf(kind) {
+        return FrameTrail.module(kind === 'overlays' ? 'OverlaysController' : 'AnnotationsController');
+    }
+
+    // The items of a timeline: all overlays, or the annotations of whoever is signed in.
+    function itemsOf(kind) {
+        if (kind === 'overlays') { return FrameTrail.module('HypervideoModel').overlays || []; }
+        var Annotations = FrameTrail.module('AnnotationsController');
+        return (Annotations && Annotations.ownAnnotations) ? Annotations.ownAnnotations() : [];
+    }
+
+    function focusOf(kind) {
+        var controller = controllerOf(kind);
+        if (!controller) { return null; }
+        return (kind === 'overlays') ? controller.overlayInFocus : controller.annotationInFocus;
+    }
+
+    // The bars of the other users' annotations (annotations mode): each holds its annotation's data.
+    function otherUsersBars() {
+        var container = FrameTrail.module('ViewVideo').OtherUsersContainer;
+        return container ? Array.from(container.querySelectorAll('.compareTimelineElement')) : [];
+    }
+
+    // Whether the filters leave an item's data out, whether or not it is selected.
+    function leavesOut(data, kind) {
+        var Variables = FrameTrail.module('Variables');
+        return !!hiddenTypes[kind][data.type] || !!(Variables && !Variables.shows(data));
+    }
+
+    function isFilteredOut(item, kind) {
+        return item !== focusOf(kind) && leavesOut(item.data, kind);
+    }
+
+    /**
+     * I say whether a filter is on for a kind of items ("overlays" or "annotations").
+     *
+     * @method filtersActive
+     * @param {String} kind
+     * @return {Boolean}
+     */
+    function filtersActive(kind) {
+        var Variables = FrameTrail.module('Variables');
+        return !!hiddenTypes[kind] && (Object.keys(hiddenTypes[kind]).length > 0 || !!(Variables && Variables.filtering));
+    }
+
+    // I mark what the filters leave out of a timeline. Only the timeline of the edit mode is filtered: any other
+    // one loses its marks.
+    function applyFilters(el) {
+
+        var kind = currentKind();
+
+        if (!kind || el !== timelineOf(kind)) {
+            el.querySelectorAll('.timelineElement.filteredOut, .timelineElement.filterExempt').forEach(function(item) {
+                item.classList.remove('filteredOut', 'filterExempt');
+            });
+            return;
+        }
+
+        var items = itemsOf(kind),
+            focus = focusOf(kind);
+
+        items.forEach(function(item) {
+            if (seenItems.has(item)) { return; }
+            seenItems.add(item);
+            delete hiddenTypes[kind][item.data.type];
+        });
+
+        items.forEach(function(item) {
+            if (!item.timelineElement) { return; }
+            var out = leavesOut(item.data, kind);
+            item.timelineElement.classList.toggle('filteredOut', out && item !== focus);
+            item.timelineElement.classList.toggle('filterExempt', out && item === focus);
+        });
+
+        if (kind === 'annotations') {
+            otherUsersBars().forEach(function(bar) {
+                bar.classList.toggle('filteredOut', !!bar._originResourceData && leavesOut(bar._originResourceData, kind));
+            });
+        }
+
+        updateFilterControls();
+
+    }
+
+    // I stack the edit mode's own timeline again, through its controller (which also keeps the selected item in view).
+    function restackCurrent() {
+        var kind = currentKind(),
+            el   = kind && timelineOf(kind);
+        if (el && el._ftStacked && controllerOf(kind)) {
+            controllerOf(kind).stackTimelineView();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The controllers tell me when another item is selected: the selected item is never left out,
+     * so the rows change when the filters would hide the one that was, or the one that is now.
+     *
+     * @method selectionChanged
+     * @param {String} kind "overlays" or "annotations"
+     * @param {Object} before the item selected before, or null
+     * @param {Object} after the item selected now, or null
+     */
+    function selectionChanged(kind, before, after) {
+        if (before === after || currentKind() !== kind) { return; }
+        if ((before && leavesOut(before.data, kind)) || (after && leavesOut(after.data, kind))) {
+            restackCurrent();
+        }
+    }
+
+    /**
+     * I have the timelines show what the items' conditions say now: Variables calls me when a
+     * value, a condition or "Viewing as" changed.
+     *
+     * @method conditionsChanged
+     */
+    function conditionsChanged() {
+        if (!initialized) { return; }
+        if (!restackCurrent()) {
+            renderMinimapItems();
+            updateFilterControls();
+        }
+    }
+
+    /**
+     * I switch every filter off (a change of hypervideo).
+     *
+     * @method resetFilters
+     */
+    function resetFilters() {
+        hiddenTypes = { overlays: {}, annotations: {} };
+        seenItems   = new WeakSet();
+        closeFilterMenus();
+        updateFilterControls();
+    }
+
+    // "Show all": every type checked again, and every viewer's variant shown.
+    function showAll() {
+        var Variables = FrameTrail.module('Variables'),
+            kind      = currentKind();
+        if (kind) { hiddenTypes[kind] = {}; }
+        if (Variables && Variables.filtering) {
+            // Variables tells me (and the transcripts editor) through conditionsChanged()
+            Variables.setFiltering(false);
+        } else if (!restackCurrent()) {
+            updateFilterControls();
+        }
+        if (filterOpen === 'types') { renderTypesMenu(); }
+    }
+
+    // The types of a timeline's items, each with how many there are: [{ type, name, icon, count, hidden }], by name.
+    function typesOf(kind) {
+
+        var counts = {},
+            list   = itemsOf(kind).map(function(item) { return item.data; });
+
+        if (kind === 'annotations') {
+            otherUsersBars().forEach(function(bar) { if (bar._originResourceData) { list.push(bar._originResourceData); } });
+        }
+
+        list.forEach(function(data) {
+            if (!data || !data.type) { return; }
+            counts[data.type] = (counts[data.type] || 0) + 1;
+        });
+
+        var Localization = FrameTrail.module('Localization');
+
+        return Object.keys(counts).map(function(type) {
+            var typeClass = FrameTrail.types['Resource' + type.charAt(0).toUpperCase() + type.slice(1)],
+                icon      = typeClass && typeClass.prototype && typeClass.prototype.iconClass;
+            return {
+                type:   type,
+                name:   Localization.typeName ? Localization.typeName(type) : type,
+                icon:   icon || 'icon-doc',
+                count:  counts[type],
+                hidden: !!hiddenTypes[kind][type]
+            };
+        }).sort(function(a, b) { return String(a.name).localeCompare(String(b.name)); });
+
+    }
+
+    // How many items the filters hide in the timeline of the edit mode.
+    function hiddenCount() {
+        var mode = FrameTrail.getState('editMode'),
+            kind = currentKind();
+        if (mode === 'transcripts') {
+            var Transcripts = FrameTrail.module('TranscriptsEditor');
+            return (Transcripts && Transcripts.hiddenCount) ? Transcripts.hiddenCount() : 0;
+        }
+        if (!kind) { return 0; }
+        var count = itemsOf(kind).filter(function(item) { return isFilteredOut(item, kind); }).length;
+        if (kind === 'annotations') {
+            count += otherUsersBars().filter(function(bar) { return bar.classList.contains('filteredOut'); }).length;
+        }
+        return count;
+    }
+
+    // The buttons say what is filtered: lit while their filter is on, the types as "shown/all", and beside them
+    // how many items are hidden with the way back ("Show all").
+    function updateFilterControls() {
+
+        if (!controlsContainer) { return; }
+
+        var filters = controlsContainer.querySelector('.timelineFilters');
+        if (!filters) { return; }
+
+        var mode      = FrameTrail.getState('editMode'),
+            kind      = currentKind(),
+            Variables = FrameTrail.module('Variables'),
+            viewer    = !!Variables && (kind !== null || mode === 'transcripts'),
+            filtering = viewer && !!Variables.filtering,
+            types     = kind ? typesOf(kind) : [],
+            unchecked = types.filter(function(entry) { return entry.hidden; }).length;
+
+        var typesButton  = filters.querySelector('.timelineFilterButton[data-filter="types"]'),
+            viewerButton = filters.querySelector('.timelineFilterButton[data-filter="viewer"]'),
+            status       = filters.querySelector('.timelineFilterStatus'),
+            showAllBtn   = filters.querySelector('.timelineFilterShowAll');
+
+        typesButton.hidden = !kind;
+        typesButton.classList.toggle('active', unchecked > 0);
+        typesButton.querySelector('.timelineFilterCount').textContent = unchecked > 0 ? ((types.length - unchecked) + '/' + types.length) : '';
+
+        viewerButton.hidden = !viewer;
+        viewerButton.classList.toggle('active', filtering);
+
+        var hidden = (unchecked > 0 || filtering) ? hiddenCount() : 0;
+
+        status.hidden = hidden === 0;
+        status.textContent = hidden > 0 ? labels['TimelineFilterHidden'].replace('%s', String(hidden)) : '';
+        showAllBtn.hidden = !(unchecked > 0 || filtering);
+
+    }
+
+    function closeFilterMenus() {
+        [filterMenu, filterPanel].forEach(function(menu) {
+            if (menu && menu.matches(':popover-open')) { menu.hidePopover(); }
+        });
+        filterOpen = null;
+    }
+
+    // A menu of the filters: a popover in the player's element (so it keeps the editor's typography), made once.
+    function filterPopover(className) {
+        var menu = document.createElement('div');
+        menu.className = className;
+        menu.setAttribute('popover', 'auto');
+        menu.addEventListener('toggle', function(evt) {
+            if (evt.newState === 'closed' && !(filterMenu && filterMenu.matches(':popover-open')) && !(filterPanel && filterPanel.matches(':popover-open'))) {
+                filterOpen = null;
+            }
+        });
+        var target = FrameTrail.getState('target');
+        try { target = (typeof target === 'string') ? document.querySelector(target) : target; } catch (e) { target = null; }
+        (target || document.body).appendChild(menu);
+        return menu;
+    }
+
+    // Below the button, its right edge on the button's; above it where there is no room below.
+    function placeFilterPopover(menu, anchor) {
+        var rect = anchor.getBoundingClientRect(),
+            left = Math.max(4, Math.min(window.innerWidth - menu.offsetWidth - 4, rect.right - menu.offsetWidth)),
+            top  = rect.bottom + 4;
+        if (top + menu.offsetHeight > window.innerHeight - 4) { top = rect.top - menu.offsetHeight - 4; }
+        menu.style.left = left + 'px';
+        menu.style.top  = Math.max(4, top) + 'px';
+    }
+
+    function renderTypesMenu() {
+
+        var kind = currentKind();
+        if (!filterMenu || !kind) { return; }
+
+        filterMenu.innerHTML = '';
+
+        typesOf(kind).forEach(function(entry) {
+            var row   = document.createElement('div'),
+                check = document.createElement('span'),
+                icon  = document.createElement('span'),
+                name  = document.createElement('span'),
+                count = document.createElement('span');
+            row.className = 'timelineFilterType' + (entry.hidden ? '' : ' checked');
+            row.setAttribute('role', 'menuitemcheckbox');
+            row.setAttribute('aria-checked', entry.hidden ? 'false' : 'true');
+            check.className = entry.hidden ? 'icon-check-empty' : 'icon-check';
+            icon.className  = 'timelineFilterTypeIcon ' + FrameTrailMarkup.classTokens(entry.icon);
+            name.className  = 'timelineFilterTypeName';
+            name.textContent = entry.name;
+            count.className = 'timelineFilterTypeCount';
+            count.textContent = String(entry.count);
+            row.appendChild(check); row.appendChild(icon); row.appendChild(name); row.appendChild(count);
+            row.addEventListener('click', function() {
+                if (hiddenTypes[kind][entry.type]) { delete hiddenTypes[kind][entry.type]; } else { hiddenTypes[kind][entry.type] = true; }
+                if (!restackCurrent()) { updateFilterControls(); }
+                renderTypesMenu();
+            });
+            filterMenu.appendChild(row);
+        });
+
+        var all = document.createElement('div');
+        all.className = 'timelineFilterAll';
+        all.textContent = labels['TimelineFilterShowAll'];
+        all.addEventListener('click', function() {
+            hiddenTypes[kind] = {};
+            if (!restackCurrent()) { updateFilterControls(); }
+            renderTypesMenu();
+        });
+        filterMenu.appendChild(all);
+
+    }
+
+    function openTypesMenu(anchor) {
+        if (!currentKind()) { return; }
+        if (!filterMenu) { filterMenu = filterPopover('contextSelectList timelineFilterMenu'); }
+        closeFilterMenus();
+        renderTypesMenu();
+        filterMenu.showPopover();
+        filterOpen = 'types';
+        placeFilterPopover(filterMenu, anchor);
+    }
+
+    function openViewerMenu(anchor) {
+        var Editor = FrameTrail.module('VariablesEditor');
+        if (!Editor || !Editor.renderViewerFilter) { return; }
+        if (!filterPanel) { filterPanel = filterPopover('timelineFilterPanel'); }
+        closeFilterMenus();
+        // Made anew each time: the values may have changed elsewhere (the Preview, the variables dialog)
+        filterPanel.innerHTML = '';
+        filterPanel.appendChild(Editor.renderViewerFilter({ close: closeFilterMenus }));
+        filterPanel.showPopover();
+        filterOpen = 'viewer';
+        placeFilterPopover(filterPanel, anchor);
+    }
+
+    // The filters' part of the zoom row, at its right: how many items are hidden and "Show all", then the buttons.
+    function createFilterControls(wrapper) {
+
+        var filters = document.createElement('div');
+        filters.className = 'timelineFilters';
+
+        var status = document.createElement('span');
+        status.className = 'timelineFilterStatus';
+        status.hidden = true;
+
+        var all = document.createElement('button');
+        all.type = 'button';
+        all.className = 'button timelineFilterShowAll';
+        all.textContent = labels['TimelineFilterShowAll'];
+        all.hidden = true;
+        all.addEventListener('click', showAll);
+
+        filters.appendChild(status);
+        filters.appendChild(all);
+
+        [
+            { filter: 'types',  icon: 'icon-filter',            label: labels['TimelineFilterTypes'], open: openTypesMenu },
+            { filter: 'viewer', icon: 'icon-data-unstructured', label: labels['VariablesViewingAs'],  open: openViewerMenu }
+        ].forEach(function(entry) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'button timelineFilterButton';
+            button.setAttribute('data-filter', entry.filter);
+            button.setAttribute('aria-haspopup', 'true');
+            button.innerHTML = '<span class="' + entry.icon + '"></span><span class="timelineFilterLabel"></span><span class="timelineFilterCount"></span>';
+            button.querySelector('.timelineFilterLabel').textContent = entry.label;
+            // A press on the button of the open menu closes it (the press itself dismisses the popover): it must not open again
+            button.addEventListener('pointerdown', function() { filterWasOpen = filterOpen; });
+            button.addEventListener('click', function() {
+                var was = filterWasOpen;
+                filterWasOpen = null;
+                if (was === entry.filter) { closeFilterMenus(); return; }
+                entry.open(button);
+            });
+            filters.appendChild(button);
+        });
+
+        wrapper.appendChild(filters);
+
+    }
+
+    function unload() {
+        closeFilterMenus();
+        if (filterMenu)  { filterMenu.remove();  filterMenu = null; }
+        if (filterPanel) { filterPanel.remove(); filterPanel = null; }
     }
 
 
@@ -985,7 +1412,9 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         });
 
         wrapper.appendChild(controls);
+        createFilterControls(wrapper);
         controlsContainer.appendChild(wrapper);
+        updateFilterControls();
     }
 
 
@@ -1244,17 +1673,9 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
 
         switch (editMode) {
             case 'overlays':
-                return HypervideoModel.overlays || [];
             case 'annotations':
-                // Show only the current user's annotations (matches timeline display)
-                return FrameTrail.module('TagModel').getContentCollection(
-                    [],
-                    false,
-                    true,
-                    [FrameTrail.module('UserManagement').userID],
-                    '',
-                    []
-                );
+                // What the timeline shows: all overlays, or the current user's annotations, without what the filters leave out
+                return itemsOf(editMode).filter(function(item) { return !isFilteredOut(item, editMode); });
             case 'chapters':
                 return HypervideoModel.chapters || [];
             default:
@@ -1347,6 +1768,8 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
      */
     function refreshMinimap() {
         renderMinimapItems();
+        // Whoever changed the items says so here: the filters' count follows
+        updateFilterControls();
     }
 
 
@@ -1375,9 +1798,12 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         onChange: {
             viewSizeChanged: onViewSizeChanged,
             editMode: function() {
-                if (initialized) refreshMinimap();
+                closeFilterMenus();
+                if (initialized) { refreshMinimap(); updateFilterControls(); }
             }
         },
+
+        onUnload: unload,
 
         initEditTimelines:      initEditTimelines,
         destroyEditTimelines:   destroyEditTimelines,
@@ -1396,6 +1822,11 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         stackTimeline:          stackTimeline,
         unstackTimeline:        unstackTimeline,
         revealRow:              revealRow,
+
+        conditionsChanged:      conditionsChanged,
+        selectionChanged:       selectionChanged,
+        filtersActive:          filtersActive,
+        resetFilters:           resetFilters,
 
         /**
          * @attribute initialized

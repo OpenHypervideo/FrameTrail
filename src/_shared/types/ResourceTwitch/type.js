@@ -23,6 +23,7 @@ FrameTrail.defineType(
             prototype: {
 
                 resourceData: {},
+                iconClass: 'icon-videocam',
 
                 renderContent: function() {
 

@@ -476,7 +476,7 @@ Overlays and code snippets (in `hypervideo.json` → `contents`) and annotations
 
 An item is active while playback is in its time span **and** its condition holds. The condition is checked again whenever a variable changes, also while the video is paused, so an answer shows at once. What follows from being active follows from the condition too: an overlay's `onStart` and `onEnd` code, an audio or video overlay that plays along (a narration with one clip per variant), `frametrail:pause` (an item pauses only when its condition holds as playback crosses its start), a quiz being asked, an annotation's place in the lists, timelines and Quiz Results views, and an area that opens with its annotations. A code snippet runs only for viewers for whom its condition holds. A clause that is none of these forms never holds; an item without a condition is there for everyone.
 
-While editing (every edit mode but the Preview) all items are there, whatever their condition.
+While editing (every edit mode but the Preview) all items are there, whatever their condition, unless the editor switches on "Show only what this viewer sees" (the "Viewing as" button of the timelines).
 
 A subtitle cue carries a condition as its WebVTT identifier, the line above its timing line, written as JSON on one line:
 

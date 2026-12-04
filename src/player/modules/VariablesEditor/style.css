@@ -158,6 +158,52 @@
     flex: 0 1 240px;
 }
 
+/* What the timelines' "Viewing as" button opens (renderViewerFilter): the switch, then a row per variable */
+.viewerFilter .viewerFilterOnly {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.viewerFilter .viewerFilterOnly .switch {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.viewerFilter .viewerFilterEmpty {
+    margin: 10px 0 0;
+    font-size: 13px;
+    opacity: .75;
+}
+
+.viewerFilter .viewerFilterRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.viewerFilter .viewerFilterRow label {
+    flex: 0 0 45%;
+    margin: 0;
+    line-height: 1.25;
+    opacity: .8;
+}
+
+.viewerFilter .viewerFilterRow .custom-select,
+.viewerFilter .viewerFilterRow input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.viewerFilter .viewerFilterManage {
+    margin-top: 12px;
+}
+
 /* An action's "Set variable" row */
 .variableSetRow {
     margin-top: 8px;

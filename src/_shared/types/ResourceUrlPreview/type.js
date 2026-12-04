@@ -77,6 +77,7 @@ FrameTrail.defineType(
             prototype: {
 
                 resourceData: {},
+                iconClass: 'icon-link-ext',
 
                 renderContent: function() {
 

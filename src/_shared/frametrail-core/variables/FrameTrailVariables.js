@@ -313,6 +313,99 @@
     }
 
     /**
+     * I write a condition as the identifier of a subtitle cue: its JSON on one line, or "" for
+     * no condition. An arrow in a value is written with an escape, so that the line is never
+     * read as a cue's timing.
+     * @method cueIdentifier
+     * @param {Object} condition
+     * @return {String}
+     */
+    function cueIdentifier(condition) {
+        condition = conditionOf(condition);
+        if (!condition) { return ''; }
+        return JSON.stringify(condition).replace(/-->/g, '--\\u003e');
+    }
+
+    /**
+     * I say whether two conditions say the same: the same variables, each with the same values
+     * let through or ruled out, however they are written (a value, or a list of that one value;
+     * the order of names and values). Clauses of no form are the same when they are written the same.
+     * @method sameCondition
+     * @param {Object} a
+     * @param {Object} b
+     * @return {Boolean}
+     */
+    function sameCondition(a, b) {
+        a = conditionOf(a);
+        b = conditionOf(b);
+        if (!a || !b) { return !a && !b; }
+        var names = Object.keys(a);
+        if (names.length !== Object.keys(b).length) { return false; }
+        return names.every(function(name) {
+            if (!has(b, name)) { return false; }
+            var first  = clauseOf(a[name]),
+                second = clauseOf(b[name]);
+            if (!first || !second) {
+                return !first && !second && JSON.stringify(a[name]) === JSON.stringify(b[name]);
+            }
+            if (!!first.only !== !!second.only) { return false; }
+            var one = first.only || first.except,
+                two = second.only || second.except;
+            return one.every(function(value) { return among(two, value); })
+                && two.every(function(value) { return among(one, value); });
+        });
+    }
+
+    /**
+     * I list the variables a list of conditions asks for, with the values each can be given to
+     * try the conditions out: [{ name, label, declared, builtin, values: [{ value, label,
+     * declared }] }], in the order the conditions name them. The values are the declared ones,
+     * then those the conditions name beyond them (as texts; "no value" is not listed, it is
+     * always possible). Names that cannot name a variable are left out; a clause of no form
+     * adds no values. variables is as declarationsOf() reads them.
+     * @method valuesInUse
+     * @param {Array} conditions
+     * @param {Object} [variables]
+     * @return {Array}
+     */
+    function valuesInUse(conditions, variables) {
+        var names = [],
+            used  = {};
+        (Array.isArray(conditions) ? conditions : []).forEach(function(condition) {
+            condition = conditionOf(condition);
+            if (!condition) { return; }
+            Object.keys(condition).forEach(function(name) {
+                if (!isName(name)) { return; }
+                if (!has(used, name)) { used[name] = []; names.push(name); }
+                var clause = clauseOf(condition[name]);
+                if (!clause) { return; }
+                (clause.only || clause.except).forEach(function(value) {
+                    value = valueOf(value);
+                    if (value !== null && !among(used[name], value)) { used[name].push(String(value)); }
+                });
+            });
+        });
+        return names.map(function(name) {
+            var entry  = variables && has(variables, name) ? variables[name] : null,
+                values = (entry && entry.values) ? entry.values.map(function(declared) {
+                    return { value: declared.value, label: declared.label, declared: true };
+                }) : [];
+            used[name].forEach(function(value) {
+                if (!values.some(function(listed) { return same(listed.value, value); })) {
+                    values.push({ value: value, label: value, declared: false });
+                }
+            });
+            return {
+                name:     name,
+                label:    (entry && entry.label) ? entry.label : name,
+                declared: !!entry,
+                builtin:  BUILTIN_NAMES.indexOf(name) !== -1,
+                values:   values
+            };
+        });
+    }
+
+    /**
      * I say whether a condition holds for the values given ({ <name>: value }; a missing name
      * has no value). No condition always holds.
      * @method holds
@@ -727,6 +820,9 @@
 
         conditionOf:    conditionOf,
         cueCondition:   cueCondition,
+        cueIdentifier:  cueIdentifier,
+        sameCondition:  sameCondition,
+        valuesInUse:    valuesInUse,
         holds:          holds,
         problemsOf:     problemsOf,
         mayCoincide:    mayCoincide,

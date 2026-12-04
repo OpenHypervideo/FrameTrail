@@ -204,20 +204,18 @@ FrameTrail.defineModule('VariablesEditor', function(FrameTrail){
     }
 
     /**
-     * I open the dialog "Shown when" of an overlay or annotation and write its condition when it
-     * is applied: item.data.condition, as one undo step. onChange() is called after a change
-     * (also after its undo and redo).
+     * I open the dialog "Shown when" for a condition, whatever carries it (an item's data, a
+     * subtitle cue's identifier). When it is applied with a change, options.onApply(after,
+     * before) is called with the condition as edited and as it was (undefined for none): the
+     * caller writes it and registers the undo step.
      *
-     * @method editCondition
-     * @param {Overlay|Annotation} item
-     * @param {Function} [onChange]
+     * @method openConditionDialog
+     * @param {Object} condition
+     * @param {Object} options { onApply }
      */
-    function editCondition(item, onChange) {
+    function openConditionDialog(condition, options) {
 
-        var category = item.overlayElement ? 'overlays' : 'annotations',
-            itemId   = item.data.created,
-            creator  = item.data.creatorId,
-            before   = Rules.conditionOf(item.data.condition) ? JSON.parse(JSON.stringify(item.data.condition)) : undefined,
+        var before   = Rules.conditionOf(condition) ? JSON.parse(JSON.stringify(condition)) : undefined,
             rows     = Object.keys(before || {}).map(function(name) { return rowOf(name, before[name]); }),
             content  = element('div', 'variablesConditionEditor'),
             list     = element('div', 'variableConditionRows'),
@@ -296,6 +294,44 @@ FrameTrail.defineModule('VariablesEditor', function(FrameTrail){
         content.appendChild(bar);
         render();
 
+        dialog = Dialog({
+            title:     labels['VariablesShownWhen'],
+            icon:      'icon-data-unstructured',
+            content:   content,
+            modal:     true,
+            resizable: false,
+            width:     620,
+            classes:   'variablesDialog',
+            buttons: [
+                { text: labels['GenericApply'], click: function() {
+                    var after = conditionOfRows(rows);
+                    if (JSON.stringify(after) !== JSON.stringify(before) && options && options.onApply) {
+                        options.onApply(after, before);
+                    }
+                    dialog.close();
+                } },
+                { text: labels['GenericCancel'], click: function() { dialog.close(); } }
+            ],
+            close: function() { dialog.destroy(); }
+        });
+
+    }
+
+    /**
+     * I open the dialog "Shown when" of an overlay or annotation and write its condition when it
+     * is applied: item.data.condition, as one undo step. onChange() is called after a change
+     * (also after its undo and redo).
+     *
+     * @method editCondition
+     * @param {Overlay|Annotation} item
+     * @param {Function} [onChange]
+     */
+    function editCondition(item, onChange) {
+
+        var category = item.overlayElement ? 'overlays' : 'annotations',
+            itemId   = item.data.created,
+            creator  = item.data.creatorId;
+
         // Undo may run when another item is shown, or none.
         function findItem() {
             var items = FrameTrail.module('HypervideoModel')[category] || [];
@@ -314,31 +350,16 @@ FrameTrail.defineModule('VariablesEditor', function(FrameTrail){
             if (onChange) { onChange(); }
         }
 
-        dialog = Dialog({
-            title:     labels['VariablesShownWhen'],
-            icon:      'icon-filter',
-            content:   content,
-            modal:     true,
-            resizable: false,
-            width:     620,
-            classes:   'variablesDialog',
-            buttons: [
-                { text: labels['GenericApply'], click: function() {
-                    var after = conditionOfRows(rows);
-                    if (JSON.stringify(after) !== JSON.stringify(before)) {
-                        write(after);
-                        FrameTrail.module('UndoManager').register({
-                            category:    category,
-                            description: labels['VariablesShownWhen'],
-                            undo: function() { write(before); },
-                            redo: function() { write(after); }
-                        });
-                    }
-                    dialog.close();
-                } },
-                { text: labels['GenericCancel'], click: function() { dialog.close(); } }
-            ],
-            close: function() { dialog.destroy(); }
+        openConditionDialog(item.data.condition, {
+            onApply: function(after, before) {
+                write(after);
+                FrameTrail.module('UndoManager').register({
+                    category:    category,
+                    description: labels['VariablesShownWhen'],
+                    undo: function() { write(before); },
+                    redo: function() { write(after); }
+                });
+            }
         });
 
     }
@@ -463,6 +484,111 @@ FrameTrail.defineModule('VariablesEditor', function(FrameTrail){
         }).join(', ');
     }
 
+    /* ------------------------------------------------------------------ */
+    /*  Viewing as                                                        */
+    /* ------------------------------------------------------------------ */
+
+    // The values FrameTrail knows by itself that are one of a few.
+    var BUILTIN_VALUES = {
+        'now.daypart': ['morning', 'afternoon', 'evening', 'night'],
+        'paired':      ['yes']
+    };
+
+    // The control of the editor's own value of a variable ("Viewing as"): a select of the values to choose from
+    // ([{ value, label }]) with "no value" first, or a field where there are none. A value FrameTrail knows by
+    // itself (the time of day) is what it is while none is set: the first option says so.
+    function viewingAsControl(name, values) {
+
+        var set      = Variables().all(),
+            current  = Object.prototype.hasOwnProperty.call(set, name) ? String(set[name]) : null,
+            known    = Variables().automatic ? Variables().automatic(name) : null,
+            builtin  = Rules.BUILTIN_NAMES.indexOf(name) !== -1,
+            choices  = (values || []).map(function(entry) { return { value: String(entry.value), label: entry.label }; });
+
+        (BUILTIN_VALUES[name] || []).forEach(function(value) {
+            if (!choices.some(function(choice) { return choice.value === value; })) { choices.push({ value: value, label: value }); }
+        });
+
+        if (!choices.length) {
+            var field = element('input');
+            field.type = 'text';
+            field.value = (current === null) ? '' : current;
+            if (builtin && known !== null) { field.placeholder = labels['VariablesAsNow'].replace('%s', String(known)); }
+            field.setAttribute('aria-label', labels['VariablesViewingAs']);
+            field.addEventListener('change', function() { Variables().set(name, field.value.trim() ? field.value.trim() : null); });
+            field.addEventListener('keydown', function(evt) { if (evt.key === 'Enter') { evt.preventDefault(); field.blur(); } });
+            return field;
+        }
+
+        if (current !== null && !choices.some(function(choice) { return choice.value === current; })) {
+            choices.push({ value: current, label: current });
+        }
+
+        var none = (builtin && known !== null) ? labels['VariablesAsNow'].replace('%s', String(known)) : '–',
+            as   = select([{ value: '\u0000', label: none }].concat(choices), (current === null) ? '\u0000' : current);
+        as.control.setAttribute('aria-label', labels['VariablesViewingAs']);
+        as.control.addEventListener('change', function() {
+            Variables().set(name, (as.control.value === '\u0000') ? null : as.control.value);
+        });
+        return as.wrapper;
+
+    }
+
+    /**
+     * I render what the "Viewing as" button of the timelines opens: the switch that shows only
+     * what one viewer gets (Variables.filtering), and for every variable the hypervideo's
+     * conditions ask for the editor's own value. options.close() closes what holds me (before
+     * the dialog of the variables opens).
+     *
+     * @method renderViewerFilter
+     * @param {Object} [options] { close }
+     * @return HTMLElement
+     */
+    function renderViewerFilter(options) {
+
+        var holder  = element('div', 'viewerFilter'),
+            only    = element('div', 'viewerFilterOnly'),
+            toggle  = element('label', 'switch'),
+            box     = element('input'),
+            used    = Rules.valuesInUse(Variables().conditionsInUse(), Variables().declared);
+
+        box.type = 'checkbox';
+        box.checked = !!Variables().filtering;
+        box.addEventListener('change', function() { Variables().setFiltering(box.checked); });
+        toggle.appendChild(box);
+        toggle.appendChild(element('span', 'slider round'));
+        only.appendChild(element('span', 'viewerFilterOnlyLabel', labels['TimelineFilterViewer']));
+        only.appendChild(toggle);
+        holder.appendChild(only);
+
+        if (!used.length) {
+            holder.appendChild(element('p', 'viewerFilterEmpty', labels['VariablesNoConditions']));
+        }
+
+        used.forEach(function(entry) {
+            var row   = element('div', 'viewerFilterRow'),
+                label = element('label', '', entry.label);
+            if (entry.label !== entry.name) { label.title = entry.name; }
+            row.appendChild(label);
+            row.appendChild(viewingAsControl(entry.name, entry.values));
+            holder.appendChild(row);
+        });
+
+        var vars = element('button', 'button viewerFilterManage');
+        vars.type = 'button';
+        vars.innerHTML = '<span class="icon-sliders"></span> ';
+        vars.appendChild(document.createTextNode(labels['VariablesManage']));
+        vars.addEventListener('click', function() {
+            if (options && options.close) { options.close(); }
+            manage();
+        });
+        holder.appendChild(vars);
+
+        return holder;
+
+    }
+
+
     /**
      * I open the dialog of the library's viewer variables: declare one, change or delete one
      * (admins), and set the values the editor views the film as. options.onChanged is called
@@ -549,24 +675,9 @@ FrameTrail.defineModule('VariablesEditor', function(FrameTrail){
                 remember.addEventListener('change', save);
 
                 // Viewing as: the editor's own value of this variable (the Preview shows the film for it)
-                var viewing = element('div', 'variableViewingAs'),
-                    current = Variables().get(name);
+                var viewing = element('div', 'variableViewingAs');
                 viewing.appendChild(element('label', '', labels['VariablesViewingAs']));
-                if (entry.values) {
-                    var as = select([{ value: '\u0000', label: '–' }].concat(entry.values.map(function(declaredValue) {
-                        return { value: declaredValue.value, label: declaredValue.label };
-                    })), (current === null) ? '\u0000' : String(current));
-                    as.control.addEventListener('change', function() {
-                        Variables().set(name, (as.control.value === '\u0000') ? null : as.control.value);
-                    });
-                    viewing.appendChild(as.wrapper);
-                } else {
-                    var asField = element('input');
-                    asField.type = 'text';
-                    asField.value = (current === null) ? '' : String(current);
-                    asField.addEventListener('change', function() { Variables().set(name, asField.value.trim() ? asField.value.trim() : null); });
-                    viewing.appendChild(asField);
-                }
+                viewing.appendChild(viewingAsControl(name, entry.values));
                 body.appendChild(viewing);
 
                 if (mayManage) {
@@ -652,10 +763,12 @@ FrameTrail.defineModule('VariablesEditor', function(FrameTrail){
 
 
     return {
-        editCondition:    editCondition,
-        renderSetControl: renderSetControl,
-        manage:           manage,
-        describe:         describe,
+        editCondition:       editCondition,
+        openConditionDialog: openConditionDialog,
+        renderSetControl:    renderSetControl,
+        renderViewerFilter:  renderViewerFilter,
+        manage:              manage,
+        describe:            describe,
         onUnload:         unload
     };
 

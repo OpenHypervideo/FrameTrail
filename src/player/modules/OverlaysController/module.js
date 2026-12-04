@@ -78,8 +78,9 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
 
             overlay = overlays[idx];
 
-            // An overlay with a condition is there only for viewers for whom it holds (while editing: for everyone).
-            shown = !Variables || Variables.shows(overlay.data);
+            // An overlay with a condition is there only for viewers for whom it holds (while editing: for everyone,
+            // or for the viewer the editor is viewing as). The selected one is always there, so that it can be edited.
+            shown = !Variables || Variables.shows(overlay.data) || overlay === overlayInFocus;
 
             // Media that play along are asked for a little before their time, whatever their condition (an answer
             // may show another variant from one moment to the next): see preloadSyncedMedia.
@@ -933,6 +934,8 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
             TextInlineEditor.stop();
         }
 
+        var before = overlayInFocus;
+
         if (overlayInFocus) {
 
             overlayInFocus.permanentFocusState = false;
@@ -959,6 +962,9 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
         if (FreeformShapeEditor) {
             FreeformShapeEditor.select(overlayInFocus);
         }
+
+        // An overlay the timeline's filters leave out is in the timeline while it is selected
+        FrameTrail.module('TimelineController').selectionChanged('overlays', before, overlayInFocus);
 
         updateStatesOfOverlays(FrameTrail.module('HypervideoController').currentTime);
 

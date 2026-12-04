@@ -323,6 +323,133 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
         return { type: 'cue', id: '', start: round(Math.max(0, start)), end: round(Math.max(0, end)), settings: '', text: text || '' };
     }
 
+
+    /* ------------------------------------------------------------------ */
+    /*  Conditions                                                        */
+    /* ------------------------------------------------------------------ */
+
+    // A cue is shown to some viewers only when its identifier is a condition written as JSON (FrameTrailVariables.
+    // cueCondition; docs/DATA-MODEL.md, "Conditions"). The row's "Shown when" button edits it. Cues whose conditions
+    // never hold together are alternatives: they may lie at the same time, and are no neighbours to each other.
+
+    function Variables() {
+        return FrameTrail.module('Variables');
+    }
+
+    function conditionOf(cue) {
+        return (cue && typeof cue.id === 'string' && cue.id.indexOf('{') !== -1) ? window.FrameTrailVariables.cueCondition(cue.id) : null;
+    }
+
+    // A cue's condition in a line, as the items' "Shown when" button says it.
+    function conditionText(cue) {
+        var Editor = FrameTrail.module('VariablesEditor');
+        return (Editor && Editor.describe) ? Editor.describe(conditionOf(cue)) : labels['VariablesShownWhen'];
+    }
+
+    // Whether the viewer the editor is viewing as does not get a cue ("Viewing as": Variables.filtering). The
+    // selected cue is always there, so that it can be edited.
+    function hidden(cue) {
+        var variables = Variables();
+        return cue !== selectedCue && !!variables && !variables.showsCue(cue);
+    }
+
+    // The nearest cue before (step -1) or after (step 1) a cue that a viewer can get together with it.
+    function coinciding(cue, step) {
+
+        var own       = conditionOf(cue),
+            variables = Variables(),
+            declared  = variables ? variables.declared : null;
+
+        for (var i = cues.indexOf(cue) + step; i >= 0 && i < cues.length; i += step) {
+            var other = conditionOf(cues[i]);
+            if ((!own && !other) || window.FrameTrailVariables.mayCoincide(own, other, declared)) { return cues[i]; }
+        }
+
+        return null;
+
+    }
+
+    // The next cue in the list that is shown.
+    function nextShown(cue) {
+        for (var i = cues.indexOf(cue) + 1; i < cues.length; i++) {
+            if (!hidden(cues[i])) { return cues[i]; }
+        }
+        return null;
+    }
+
+    function overlapsBefore(cue) {
+        var before = coinciding(cue, -1);
+        return !!before && cue.start < before.end;
+    }
+
+    /**
+     * I open the dialog "Shown when" of a cue and write its condition as the cue's identifier, as one undo step.
+     * @method editCondition
+     * @param {Object} cue
+     * @private
+     */
+    function editCondition(cue) {
+
+        var Editor = FrameTrail.module('VariablesEditor');
+
+        if (!Editor || !Editor.openConditionDialog) { return; }
+
+        var was = { start: cue.start, end: cue.end, id: cue.id, text: cue.text };
+
+        Editor.openConditionDialog(conditionOf(cue), {
+            onApply: function(after) {
+
+                // The list may have been made again under the dialog (an undo, a transcriber): the same cue, by what it was.
+                var target = (cues.indexOf(cue) !== -1) ? cue : cues.filter(function(other) {
+                    return other.start === was.start && other.end === was.end && other.id === was.id && other.text === was.text;
+                })[0];
+
+                if (!target) {
+                    showMessage(labels['TranscriptsCueGone'], true);
+                    return;
+                }
+
+                target.id = window.FrameTrailVariables.cueIdentifier(after);
+                commit(labels['SidebarTranscripts'] + ' ' + labels['VariablesShownWhen']);
+                renderCues({ cue: target });
+
+            }
+        });
+
+    }
+
+    /**
+     * I say how many cues the viewer the editor is viewing as does not get (they are hidden in the list and on
+     * the timeline).
+     * @method hiddenCount
+     * @return {Number}
+     */
+    function hiddenCount() {
+        if (!isActive()) { return 0; }
+        return cues.filter(hidden).length;
+    }
+
+    /**
+     * Variables tells me that a value, or "Viewing as", changed: the list and the timeline show what the cues'
+     * conditions say now.
+     * @method conditionsChanged
+     */
+    function conditionsChanged() {
+
+        if (!isActive() || !cueList) { return; }
+
+        updateRowStates();
+        updateBlockStates();
+        refreshMinimap();
+        updateActiveCue(FrameTrail.module('HypervideoController').currentTime, true);
+
+    }
+
+    function refreshMinimap() {
+        var TimelineController = FrameTrail.module('TimelineController');
+        if (TimelineController && TimelineController.initialized) { TimelineController.refreshMinimap(); }
+    }
+
     /**
      * I put a new cue into the document: after the given cue, or after the last one.
      * @method insertCue
@@ -395,29 +522,34 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
 
         takeText(field, cue);
 
-        var time = currentTime(),
-            next = cues[cues.indexOf(cue) + 1];
+        // The next cue this cue's viewers get (an alternative at the same time is none), and the next one in the list.
+        // A cue made here is for the same viewers: it takes the cue's condition.
+        var time   = currentTime(),
+            next   = coinciding(cue, 1),
+            onward = nextShown(cue);
 
         if (time > cue.start + MIN_CUE_LENGTH && (!next || time < next.start - MIN_CUE_LENGTH)) {
 
             var voice   = VTT().speakerOf(cue.text),
                 created = newCue(time, endFor(time, next), VTT().withSpeaker(voice.speaker, '', voice.classes));
 
+            created.id = cue.id;
             cue.end = time;
             insertCue(created, cue);
             commit(describe('GenericAdd'));
             renderCues({ cue: created, field: 'text' });
 
-        } else if (next) {
+        } else if (onward) {
 
             commit(describe('GenericChange'));
-            focusCue(next, 'text');
+            focusCue(onward, 'text');
 
         } else {
 
             var voiceLast = VTT().speakerOf(cue.text),
                 appended  = newCue(cue.end, cue.end + NEW_CUE_LENGTH, VTT().withSpeaker(voiceLast.speaker, '', voiceLast.classes));
 
+            appended.id = cue.id;
             insertCue(appended, cue);
             commit(describe('GenericAdd'));
             renderCues({ cue: appended, field: 'text' });
@@ -469,6 +601,8 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
             later = newCue(time, cue.end, VTT().withSpeaker(voice.speaker, VTT().encodeText(rest), voice.classes));
 
         later.settings = cue.settings;
+        // Both halves are for the same viewers
+        later.id = cue.id;
         cue.end  = time;
         cue.text = VTT().withSpeaker(voice.speaker, VTT().encodeText(first), voice.classes);
 
@@ -479,16 +613,29 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
     }
 
     /**
-     * I merge a cue with the next one: one text, up to the later end.
+     * I merge a cue with the next one shown: one text, up to the later end, for the viewers of the first. Two cues
+     * that no viewer gets together (alternatives) are not merged: the text would join what was meant for different people.
      * @method mergeCue
      * @param {Object} cue
      * @private
      */
     function mergeCue(cue) {
 
-        var next = cues[cues.indexOf(cue) + 1];
+        var next = nextShown(cue);
 
         if (!next) { return; }
+
+        var Rules     = window.FrameTrailVariables,
+            variables = Variables(),
+            own       = conditionOf(cue),
+            other     = conditionOf(next);
+
+        if ((own || other) && !Rules.mayCoincide(own, other, variables ? variables.declared : null)) {
+            showMessage(labels['TranscriptsMergeDifferent'], true);
+            return;
+        }
+
+        var kept = !Rules.sameCondition(own, other);
 
         var a = VTT().speakerOf(cue.text),
             b = VTT().speakerOf(next.text);
@@ -499,6 +646,9 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
         doc.blocks.splice(doc.blocks.indexOf(next), 1);
         commit(describe('TranscriptsMerge'));
         renderCues({ cue: cue, field: 'text' });
+
+        // The two were for different viewers: the merged cue is for those of the first
+        if (kept) { showMessage(labels['TranscriptsMergeKept'].replace('%s', function() { return conditionText(cue); })); }
 
     }
 
@@ -645,7 +795,9 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
             captions = FrameTrail.module('HypervideoModel').subtitles || [];
 
         for (var i = 0; i < captions.length; i++) {
-            if (Math.abs(captions[i].data.startTime - cue.start) < 0.0005 && Math.abs(captions[i].data.endTime - cue.end) < 0.0005) {
+            // (alternatives lie at the same time: the caption with the cue's identifier)
+            if (Math.abs(captions[i].data.startTime - cue.start) < 0.0005 && Math.abs(captions[i].data.endTime - cue.end) < 0.0005
+                    && String(captions[i].data.id || '') === String(cue.id || '')) {
                 captions[i].setText(payload);
                 break;
             }
@@ -750,6 +902,7 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
 
             if (button) {
                 if (button.classList.contains('transcriptCueSeek'))   { FrameTrail.module('HypervideoController').currentTime = cue.start + 0.05; }
+                if (button.classList.contains('transcriptCueCondition')) { editCondition(cue); }
                 if (button.classList.contains('transcriptCueSplit'))  { splitCue(cue); }
                 if (button.classList.contains('transcriptCueMerge'))  { mergeCue(cue); }
                 if (button.classList.contains('transcriptCueDelete')) { deleteCue(cue); }
@@ -1054,17 +1207,19 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
 
     function rowHTML(cue, index) {
 
-        var voice = VTT().speakerOf(cue.text);
+        var voice       = VTT().speakerOf(cue.text),
+            conditional = !!conditionOf(cue);
 
-        return '<div class="transcriptCue" data-index="' + index + '">'
+        return '<div class="transcriptCue' + (conditional ? ' conditional' : '') + '" data-index="' + index + '">'
             + '<div class="transcriptCueHead">'
             + '<button type="button" class="transcriptCueSeek" title="' + esc(labels['TranscriptsJumpTo']) + '"><span class="icon-play-1"></span></button>'
             + '<input type="text" class="transcriptCueStart" value="' + esc(VTT().formatTime(cue.start)) + '" aria-label="' + esc(labels['TranscriptsStart']) + '">'
             + '<span class="transcriptCueArrow">&rarr;</span>'
             + '<input type="text" class="transcriptCueEnd" value="' + esc(VTT().formatTime(cue.end)) + '" aria-label="' + esc(labels['TranscriptsEnd']) + '">'
             + '<input type="text" class="transcriptCueSpeaker" list="' + idPrefix + '-speakers" placeholder="' + esc(labels['TranscriptsSpeaker']) + '" value="' + esc(voice.speaker) + '">'
+            + '<button type="button" class="transcriptCueCondition' + (conditional ? ' active' : '') + '" title="' + esc(conditionText(cue)) + '" aria-label="' + esc(labels['VariablesShownWhen']) + '"><span class="icon-data-unstructured"></span></button>'
             + '<button type="button" class="transcriptCueSplit" title="' + esc(labels['TranscriptsSplit']) + '"><span class="icon-scissors"></span></button>'
-            + '<button type="button" class="transcriptCueMerge" title="' + esc(labels['TranscriptsMerge']) + '"' + (index === cues.length - 1 ? ' disabled' : '') + '><span class="icon-merge"></span></button>'
+            + '<button type="button" class="transcriptCueMerge" title="' + esc(labels['TranscriptsMerge']) + '"><span class="icon-merge"></span></button>'
             + '<button type="button" class="transcriptCueDelete" title="' + esc(labels['GenericDelete']) + '"><span class="icon-cancel"></span></button>'
             + '</div>'
             + '<textarea class="transcriptCueText" rows="1" placeholder="' + esc(labels['TranscriptsCueText']) + '">' + esc(VTT().decodeText(voice.text)) + '</textarea>'
@@ -1123,12 +1278,16 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
         cueList.querySelectorAll('.transcriptCue').forEach(function(row, i) {
 
             var cue      = cues[i],
-                overlaps = i > 0 && cue.start < cues[i - 1].end,
+                overlaps = overlapsBefore(cue),
                 outside  = cue.end <= from || cue.start >= to;
 
             row.classList.toggle('overlap', overlaps);
             row.classList.toggle('outside', outside);
             row.title = outside ? labels['TranscriptsOutsideVideo'] : (overlaps ? labels['TranscriptsOverlap'] : '');
+
+            // What the viewer the editor is viewing as does not get is hidden, not left out: row i stays cue i
+            row.classList.toggle('filteredOut', hidden(cue));
+            row.querySelector('.transcriptCueMerge').disabled = !nextShown(cue);
 
         });
 
@@ -1140,6 +1299,9 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
             row   = cueList && cueList.querySelector('.transcriptCue[data-index="' + index + '"]');
 
         if (!row) { return; }
+
+        // A cue the viewer filter hides is shown while it is selected
+        if (hidden(cue)) { selectCue(cue, true); }
 
         row.scrollIntoView({ block: 'nearest' });
 
@@ -1160,18 +1322,18 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
      * @method updateActiveCue
      * @param {Number} time
      */
-    function updateActiveCue(time) {
+    function updateActiveCue(time, again) {
 
         if (!cueList || !isActive()) { return; }
 
         var found = null;
 
         for (var i = 0; i < cues.length; i++) {
-            if (cues[i].start <= time && time < cues[i].end) { found = cues[i]; break; }
             if (cues[i].start > time) { break; }
+            if (cues[i].start <= time && time < cues[i].end && !hidden(cues[i])) { found = cues[i]; break; }
         }
 
-        if (found === activeCue) { return; }
+        if (found === activeCue && !again) { return; }
 
         var previous = activeCue ? cueList.querySelector('.transcriptCue[data-index="' + cues.indexOf(activeCue) + '"]') : null;
         if (previous) { previous.classList.remove('active'); }
@@ -1208,7 +1370,8 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
      * @return {Array} [{ start, end }]
      */
     function cueRanges() {
-        return blocks.map(function(block) { return { start: block.cue.start, end: block.cue.end }; });
+        return blocks.filter(function(block) { return !hidden(block.cue); })
+            .map(function(block) { return { start: block.cue.start, end: block.cue.end }; });
     }
 
     /**
@@ -1221,7 +1384,17 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
      */
     function selectCue(cue, fromList) {
 
+        var before = selectedCue;
+
         selectedCue = (cue && cues.indexOf(cue) !== -1) ? cue : null;
+
+        // The selected cue is never hidden by the viewer filter: the one that was may go, this one comes
+        if (before !== selectedCue && Variables() && Variables().filtering) {
+            updateRowStates();
+            // (the minimap, and how many cues the zoom row says are hidden)
+            var Timelines = FrameTrail.module('TimelineController');
+            if (Timelines && Timelines.conditionsChanged) { Timelines.conditionsChanged(); }
+        }
 
         if (cueList) {
             cueList.querySelectorAll('.transcriptCue.selected').forEach(function(row) { row.classList.remove('selected'); });
@@ -1274,9 +1447,9 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
             to              = HypervideoModel.duration ? from + HypervideoModel.duration : Infinity;
 
         blocks.forEach(function(block) {
-            var cue   = block.cue,
-                index = cues.indexOf(cue);
-            block.element.classList.toggle('overlap', index > 0 && cue.start < cues[index - 1].end);
+            var cue   = block.cue;
+            block.element.classList.toggle('overlap', overlapsBefore(cue));
+            block.element.classList.toggle('filteredOut', hidden(cue));
             block.element.classList.toggle('outside', cue.end <= from || cue.start >= to);
             block.element.classList.toggle('active', cue === activeCue);
             block.element.classList.toggle('highlighted', cue === selectedCue);
@@ -1323,6 +1496,13 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
                 element.querySelector('.timelineElementLabel').textContent = blockLabel(cue);
                 element.title = VTT().formatTime(cue.start) + ' → ' + VTT().formatTime(cue.end);
 
+                // A cue for some viewers only says so
+                if (conditionOf(cue)) {
+                    element.classList.add('conditional');
+                    element.querySelector('.timelineElementLabel').insertAdjacentHTML('afterbegin', '<span class="icon-data-unstructured"></span> ');
+                    element.title += '\n' + conditionText(cue);
+                }
+
                 placeBlock(element, cue.start, cue.end);
                 host.appendChild(element);
                 blocks.push({ cue: cue, element: element });
@@ -1334,8 +1514,7 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
 
         }
 
-        var TimelineController = FrameTrail.module('TimelineController');
-        if (TimelineController && TimelineController.initialized) { TimelineController.refreshMinimap(); }
+        refreshMinimap();
 
     }
 
@@ -1380,14 +1559,17 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
 
         var host            = timelineHost(),
             HypervideoModel = FrameTrail.module('HypervideoModel'),
-            index           = cues.indexOf(cue),
-            prev            = cues[index - 1] || null,
-            next            = cues[index + 1] || null;
+            prev,
+            next;
 
         // What is being written goes in first: the list is drawn again at the end.
         flush();
 
         selectCue(cue);
+
+        // Its neighbours are the cues its viewers get too: alternatives at the same time pass each other
+        prev = coinciding(cue, -1);
+        next = coinciding(cue, 1);
 
         gesture = {
             cue:           cue,
@@ -2146,6 +2328,8 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
         },
 
         subtitlesChanged: subtitlesChanged,
+        conditionsChanged: conditionsChanged,
+        hiddenCount:      hiddenCount,
         updateActiveCue:  updateActiveCue,
         cueRanges:        cueRanges,
         selectCue:        selectCue,

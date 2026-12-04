@@ -2081,6 +2081,11 @@
             FrameTrail.module('TranscriptsEditor').reset();
         }
 
+        // The timelines' filters were for its items.
+        if (FrameTrail.module('TimelineController')) {
+            FrameTrail.module('TimelineController').resetFilters();
+        }
+
         // And text being edited on the video.
         if (FrameTrail.module('TextInlineEditor')) {
             FrameTrail.module('TextInlineEditor').stop({ discard: true });

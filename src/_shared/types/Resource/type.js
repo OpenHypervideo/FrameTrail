@@ -766,7 +766,7 @@ FrameTrail.defineType(
 
                     return '    <button type="button" class="shownWhenButton' + (item.data.condition ? ' active' : '') + '" aria-label="'+ this.labels['VariablesShownWhen'] +'"'
                          + ' data-tooltip-bottom-right="'+ FrameTrailMarkup.escapeAttribute(FrameTrail.module('VariablesEditor').describe(item.data.condition)) +'">'
-                         + '<span class="icon-filter"></span></button>';
+                         + '<span class="icon-data-unstructured"></span></button>';
 
                 },
 

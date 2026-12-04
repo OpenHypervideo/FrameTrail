@@ -23,6 +23,7 @@ FrameTrail.defineType(
             prototype: {
 
                 resourceData: {},
+                iconClass: 'icon-share',
 
                 renderContent: function() {
 

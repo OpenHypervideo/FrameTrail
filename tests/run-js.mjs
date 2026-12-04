@@ -2477,6 +2477,57 @@ describe('FrameTrailVariables', () => {
         }
     });
 
+    test('cueIdentifier: a condition written as a cue\'s identifier, read back the same', () => {
+        assert.equal(Variables.cueIdentifier(undefined), '');
+        assert.equal(Variables.cueIdentifier({}), '');
+        assert.equal(Variables.cueIdentifier({ region: 'north' }), '{"region":"north"}');
+        const condition = { region: ['a --> b', null], town: { not: 'two\nlines' } },
+              id        = Variables.cueIdentifier(condition);
+        assert.equal(id.indexOf('-->'), -1, 'never read as a timing line');
+        assert.equal(id.indexOf('\n'), -1, 'one line');
+        assert.deepStrictEqual(Variables.cueCondition(id), condition);
+        const doc = WebVTT.parse('WEBVTT\n\n00:01.000 --> 00:02.000\nA\n');
+        WebVTT.cuesOf(doc)[0].id = id;
+        const cues = WebVTT.cuesOf(WebVTT.parse(WebVTT.write(doc)));
+        assert.equal(cues.length, 1);
+        assert.deepStrictEqual([cues[0].start, cues[0].end, cues[0].text], [1, 2, 'A']);
+        assert.deepStrictEqual(Variables.cueCondition(cues[0].id), condition);
+    });
+
+    test('sameCondition: whether two conditions say the same, however they are written', () => {
+        assert.equal(Variables.sameCondition(undefined, {}), true, 'none and none');
+        assert.equal(Variables.sameCondition({ region: 'north' }, undefined), false);
+        assert.equal(Variables.sameCondition({ region: 'north', level: 1 }, { level: '1', region: ['north'] }), true, 'order of names, a value or a list of it, values as texts');
+        assert.equal(Variables.sameCondition({ region: ['north', null] }, { region: [null, 'north'] }), true);
+        assert.equal(Variables.sameCondition({ region: 'north' }, { region: 'harbour' }), false);
+        assert.equal(Variables.sameCondition({ region: 'north' }, { town: 'north' }), false);
+        assert.equal(Variables.sameCondition({ region: 'north' }, { region: 'north', level: 1 }), false);
+        assert.equal(Variables.sameCondition({ region: { not: 'north' } }, { region: { not: ['north'] } }), true);
+        assert.equal(Variables.sameCondition({ region: { not: 'north' } }, { region: 'north' }), false);
+        assert.equal(Variables.sameCondition({ region: null }, { region: { not: null } }), false);
+        assert.equal(Variables.sameCondition({ region: { gt: 1 } }, { region: { gt: 1 } }), true, 'clauses of no form, written the same');
+        assert.equal(Variables.sameCondition({ region: { gt: 1 } }, { region: { gt: 2 } }), false);
+    });
+
+    test('valuesInUse: the variables conditions ask for, with the values to try them with', () => {
+        const variables = declared().variables,
+              used = Variables.valuesInUse([
+                  { region: 'north' }, undefined, { 'now.daypart': ['evening', 'night'], region: { not: ['elsewhere', null] } },
+                  { nope: 3, town: { not: null }, 'Bad Name': 1 }, { level: { gt: 1 } }, { nope: [3, 'x'] }
+              ], variables);
+        assert.deepStrictEqual(used.map((entry) => entry.name), ['region', 'now.daypart', 'nope', 'town', 'level']);
+        assert.deepStrictEqual(used[0], { name: 'region', label: 'Where', declared: true, builtin: false, values: [
+            { value: 'north', label: 'North', declared: true }, { value: 'harbour', label: 'harbour', declared: true },
+            { value: 'highlands', label: 'highlands', declared: true }, { value: 'elsewhere', label: 'elsewhere', declared: false }] });
+        assert.deepStrictEqual(used[1], { name: 'now.daypart', label: 'now.daypart', declared: false, builtin: true, values: [
+            { value: 'evening', label: 'evening', declared: false }, { value: 'night', label: 'night', declared: false }] });
+        assert.deepStrictEqual(used[2].values.map((entry) => entry.value), ['3', 'x'], 'values as texts, each once');
+        assert.deepStrictEqual([used[3].declared, used[3].values], [true, []], 'asked only whether it has a value');
+        assert.deepStrictEqual(used[4].values.map((entry) => entry.value), ['basic', 'advanced'], 'a clause of no form adds none');
+        assert.deepStrictEqual(Variables.valuesInUse(undefined), []);
+        assert.deepStrictEqual(Variables.valuesInUse([{ region: 'north' }]), [{ name: 'region', label: 'region', declared: false, builtin: false, values: [{ value: 'north', label: 'north', declared: false }] }]);
+    });
+
     test('problemsOf: what is wrong with a condition, with and without the declarations', () => {
         const variables = declared().variables,
               condition = { region: 'elsewhere', nope: 1, town: { gt: 1 }, 'X y': 1, level: { not: ['basic', 'expert'] }, contrast: null };
