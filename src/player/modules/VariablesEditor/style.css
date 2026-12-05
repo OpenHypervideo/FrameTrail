@@ -61,8 +61,12 @@
     min-height: 32px;
 }
 
+/* (a variable without declared values, or whose declaration was deleted): on the line of the selects
+   beside it, without the margin fields have elsewhere */
 .variablesDialog .variableValues .variableValuesInput {
+    box-sizing: border-box;
     width: 100%;
+    margin: 0;
 }
 
 .variablesDialog .variableValueChoice {

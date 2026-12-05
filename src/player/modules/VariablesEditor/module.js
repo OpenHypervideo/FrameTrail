@@ -232,6 +232,9 @@ FrameTrail.defineModule('VariablesEditor', function(FrameTrail){
 
             list.innerHTML = '';
 
+            // Nothing to choose from until a variable is declared ("Viewer variables" beside it).
+            add.disabled = !Object.keys(Variables().declared).length;
+
             if (!rows.length) {
                 list.appendChild(element('p', 'message active variablesEmpty', labels['VariablesShownToEveryone']));
             }
