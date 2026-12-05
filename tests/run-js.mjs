@@ -755,6 +755,38 @@ describe('FrameTrailSerializer', () => {
         assert.equal(out.meta.lastchanged, 7);
     });
 
+    test('openAnnotations: the preview window only when the hypervideo says so, the dynamic layout otherwise', () => {
+        assert.equal(Serializer.openAnnotations({ openAnnotations: 'preview' }), 'preview');
+        assert.equal(Serializer.openAnnotations({ openAnnotations: 'dynamic' }), 'dynamic');
+        assert.equal(Serializer.openAnnotations({}), 'dynamic');
+        assert.equal(Serializer.openAnnotations(undefined), 'dynamic');
+        assert.equal(Serializer.openAnnotations({ openAnnotations: 'overlay' }), 'dynamic', 'anything else');
+        ['adjust', 'overlay', 'none'].forEach((mode) => {
+            assert.equal(Serializer.openAnnotations({ slidingMode: mode, slidingTrigger: 'key' }), 'dynamic', 'the legacy slidingMode says nothing: ' + mode);
+        });
+        assert.equal(Serializer.openAnnotations({ slidingMode: 'adjust', openAnnotations: 'preview' }), 'preview');
+    });
+
+    test('openAnnotations is written once a hypervideo has it; the legacy slidingMode and slidingTrigger stay as stored', () => {
+        const stored = hypervideo([]);
+        assert.ok(!('openAnnotations' in stored.config) && stored.config.slidingMode === 'adjust' && stored.config.slidingTrigger === 'key');
+
+        const untouched = Serializer.serializeHypervideo(Serializer.parseHypervideo(stored), {});
+        assert.deepStrictEqual(untouched.config, stored.config, 'a save that changes nothing adds no key');
+
+        const model = Serializer.parseHypervideo(stored);
+        model.config.openAnnotations = 'preview';
+        const out = Serializer.serializeHypervideo(model, {});
+        assert.equal(out.config.openAnnotations, 'preview');
+        assert.equal(out.config.slidingMode, 'adjust');
+        assert.equal(out.config.slidingTrigger, 'key');
+        assert.deepStrictEqual(Object.keys(out.config).slice(0, 2), ['slidingMode', 'slidingTrigger'], "the stored keys keep their places");
+
+        const fresh = Serializer.serializeHypervideo({ meta: {}, config: { openAnnotations: 'dynamic', autohideControls: false }, layout: {}, clips: [] }, {});
+        assert.equal(Object.keys(fresh.config)[0], 'openAnnotations');
+        assert.ok(!('slidingMode' in fresh.config) && !('slidingTrigger' in fresh.config), 'a new hypervideo has no legacy keys');
+    });
+
     test("a hypervideo's legacy theme is kept as stored; one never stored is written without one", () => {
         const stored = hypervideo([]);
         stored.config.theme = 'lagoon';

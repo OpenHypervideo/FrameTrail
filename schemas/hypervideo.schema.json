@@ -679,16 +679,20 @@
             "description": "Settings of the hypervideo. Keys other than layoutArea become the hv_config_<key> states.",
             "type": "object",
             "properties": {
-                "slidingMode": {
-                    "description": "How the top and bottom layout areas appear: adjust (the video makes room), overlay (they slide over the video) or none.",
+                "openAnnotations": {
+                    "description": "How an annotation of a small or medium collection view in the top or bottom area opens when the viewer clicks it: dynamic (its details open in the layout, between the area and the video, and the video makes room) or preview (in the preview window on the video, as annotations of the left and right areas and the ring always do). Optional: missing means dynamic.",
                     "type": "string",
-                    "enum": ["adjust", "overlay", "none"],
-                    "default": "adjust"
+                    "enum": ["dynamic", "preview"],
+                    "default": "dynamic"
+                },
+                "slidingMode": {
+                    "description": "Legacy. Not used, whatever its value: config.openAnnotations says how annotations open. Written by earlier versions (adjust, overlay or none) and kept in the file as it is.",
+                    "type": "string",
+                    "enum": ["adjust", "overlay", "none"]
                 },
                 "slidingTrigger": {
-                    "description": "Not used by the current player. Written as \"key\".",
-                    "type": "string",
-                    "default": "key"
+                    "description": "Legacy. Never used. Written by earlier versions (as \"key\" or \"click\") and kept in the file as it is.",
+                    "type": "string"
                 },
                 "autohideControls": {
                     "description": "Hide the player controls while playing.",

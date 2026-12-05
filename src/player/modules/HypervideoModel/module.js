@@ -105,13 +105,15 @@
         // Read in config of Hypervideo. A theme there is legacy and not used: the theme is the instance's (Database.applyTheme).
         for (var key in hypervideo.config) {
 
-            if (key === 'layoutArea' || key === 'theme') { continue; }
+            if (key === 'layoutArea' || key === 'theme' || key === 'openAnnotations') { continue; }
 
             FrameTrail.changeState('hv_config_' + key, hypervideo.config[key]);
         }
 
         // The loop sets what this hypervideo has, so a setting missing here would keep the last hypervideo's value. Autoplay is optional.
         FrameTrail.changeState('hv_config_autoplay', !!hypervideo.config && hypervideo.config.autoplay === true);
+        // Optional too, and the state is always what applies: 'dynamic' or 'preview' (FrameTrailSerializer.openAnnotations).
+        FrameTrail.changeState('hv_config_openAnnotations', FrameTrailSerializer.openAnnotations(hypervideo.config));
 
         /**
         * This state (as well as the "livestream" boolean) should 
@@ -824,9 +826,18 @@
                 delete config[key];
             }
 
+            // Its state is what applies, set below
+            if (key === 'openAnnotations') { return; }
+
             FrameTrail.changeState('hv_config_' + key, config[key]);
 
         });
+
+        // Without the key (or with it removed) annotations open in the dynamic layout
+        var opening = FrameTrailSerializer.openAnnotations(config);
+        if (FrameTrail.getState('hv_config_openAnnotations') !== opening) {
+            FrameTrail.changeState('hv_config_openAnnotations', opening);
+        }
 
         newUnsavedChange('config');
 

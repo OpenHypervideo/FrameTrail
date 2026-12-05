@@ -372,7 +372,7 @@ FrameTrail.changeState('editMode', 'overlays');
 | `viewSize` | Array | `[width, height]` of viewport |
 | `unsavedChanges` | Boolean | Dirty flag for editing |
 | `editBusy` | Object/Boolean | `{ description }` while an async transaction of the edit API is open (editing by hand waits), otherwise `false` |
-| `slidePosition` | String | `'middle'`, `'bottom'`, `'top'`: the details slid open or not |
+| `slidePosition` | String | `'middle'`, `'bottom'`, `'top'`: the details of the bottom or top area open in the layout, or not (only with `config.openAnnotations` `dynamic`; with `preview` annotations open in the preview window and it stays `'middle'`) |
 | `muted` | Boolean | The sound is off. A state, not a property of `HypervideoController` (made again for every hypervideo), so it outlives a change of hypervideo |
 | `videoElement` | String/Element | Selector or ref to an existing `<video>` to adopt (shorthand API) |
 | `videoSource` | String | Video URL to use when creating a new `<video>` (shorthand API) |

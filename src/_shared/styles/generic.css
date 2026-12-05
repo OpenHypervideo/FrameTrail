@@ -1051,6 +1051,67 @@ input:checked + .slider:before {
     width: 130%;
 }
 
+/* Open Annotations Schematics */
+/* Miniatures for the two cards of "Open annotations" in the hypervideo settings: the video above the bottom area's thumbnails, one of them opened. In the dynamic layout its details lie below the area and the video makes room; in the preview window they lie on the video. */
+
+.schematicOpening {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px;
+}
+
+.schematicOpeningStrip {
+    display: flex;
+    gap: 3px;
+    flex: 0 0 8px;
+    align-self: stretch;
+}
+
+.schematicOpeningStrip > span {
+    flex: 1 1 0;
+    background: var(--primary-fg-color);
+    opacity: 0.35;
+}
+
+.schematicOpeningStrip > span.open {
+    opacity: 0.8;
+}
+
+.schematicOpeningVideo {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    background: rgba(127, 127, 127, 0.45);
+}
+
+.schematicOpeningDetails {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    box-sizing: border-box;
+    padding: 0 5px;
+    background: var(--secondary-bg-color);
+    border: 1px solid var(--primary-fg-color);
+}
+
+.schematicOpeningDetails .schematicOverviewTitle + .schematicOverviewTitle {
+    width: 60%;
+}
+
+.schematicOpeningDynamic .schematicOpeningDetails {
+    flex: 0 0 18px;
+    align-self: stretch;
+}
+
+.schematicOpeningPreview .schematicOpeningDetails {
+    position: absolute;
+    inset: 18% 20%;
+}
+
 /* Messages */
 
 .message {
@@ -1502,41 +1563,6 @@ input:checked + .slider:before {
 .hypervideoLayout .settingsContainer [data-config="areaBottomVisible"] {
     clear: both;
     height: 22px;
-}
-
-.hypervideoLayout .settingsContainer .genericSettingsWrapper {
-    float: left;
-    height: 50px;
-    margin: 10px;
-    width: 110px;
-}
-
-.hypervideoLayout .settingsContainer .genericSettingsWrapper [data-config="slidingMode"] {
-    height: 20px;
-    padding-top: 0;
-    background: #f8f8f8;
-}
-
-.hypervideoLayout .settingsContainer .genericSettingsWrapper [data-config="slidingMode"] .slidingMode {
-    float: left;
-    pointer-events: none;
-    height: 100%;
-    width: 50%;
-    outline: 1px solid #333;
-    background-color: #959698;
-    color: #333;
-}
-
-.hypervideoLayout .settingsContainer .genericSettingsWrapper [data-config="slidingMode"] .slidingMode[data-value="adjust"] {
-    background-color: #F8F8F8;
-}
-
-.hypervideoLayout .settingsContainer .genericSettingsWrapper [data-config="slidingMode"].active .slidingMode[data-value="adjust"] {
-    background-color: #959698;
-}
-
-.hypervideoLayout .settingsContainer .genericSettingsWrapper [data-config="slidingMode"].active .slidingMode[data-value="overlay"] {
-    background-color: #F8F8F8;
 }
 
 /* Generic User Management CSS */

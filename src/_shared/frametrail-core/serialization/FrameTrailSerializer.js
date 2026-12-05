@@ -1363,8 +1363,9 @@
                 "lastchanged": (context.now !== undefined) ? context.now : meta.lastchanged
             }, meta),
             "config": withRest({
-                "slidingMode":      config.slidingMode,
-                "slidingTrigger":   config.slidingTrigger,
+                // Optional: written only for a hypervideo that has it. The legacy slidingMode and
+                // slidingTrigger are not mine any more: a file that has them keeps them as stored.
+                "openAnnotations":  config.openAnnotations,
                 "autohideControls": config.autohideControls,
                 // Optional: written only for a hypervideo that has it.
                 "autoplay":         config.autoplay,
@@ -1432,6 +1433,24 @@
     /* ------------------------------------------------------------------ */
     /*  Configuration                                                     */
     /* ------------------------------------------------------------------ */
+
+    /**
+     * I tell how a hypervideo opens the annotations of its top and bottom
+     * areas when the viewer clicks them (hypervideo.json → config.openAnnotations):
+     * 'preview' (the preview window on the video, as the left and right areas
+     * and the ring do) or 'dynamic' (the details open in the layout and the
+     * video makes room), which is the default and what everything else means.
+     * The legacy config.slidingMode says nothing about it, whatever its value.
+     *
+     * @method openAnnotations
+     * @param {Object} config a hypervideo's config
+     * @return {String} 'dynamic' or 'preview'
+     */
+    function openAnnotations(config) {
+
+        return (isObject(config) && config.openAnnotations === 'preview') ? 'preview' : 'dynamic';
+
+    }
 
     /**
      * I bring a config into its current form, in place, and return it: the
@@ -2221,6 +2240,7 @@
         setAnnotationIndexEntry: setAnnotationIndexEntry,
         guestUserID:             guestUserID,
         normalizeConfig:         normalizeConfig,
+        openAnnotations:         openAnnotations,
 
         tagEntry:                tagEntry,
         tagFields:               tagFields,

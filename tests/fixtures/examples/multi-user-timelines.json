@@ -42,7 +42,7 @@
                         "areaLeft": [],
                         "areaRight": []
                     },
-                    "slidingMode": "overlay"
+                    "openAnnotations": "dynamic"
                 },
                 "clips": [
                     {

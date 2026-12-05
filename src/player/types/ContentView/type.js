@@ -1261,7 +1261,13 @@ FrameTrail.defineType(
                         self.appendElementAtIndex(self.contentViewDetailsContainer.querySelector('.contentViewDetailsContents'), detailElement, appendAtIndex);
                         contentItem.contentViewDetailElements.push(detailElement);
 
-                        collectionElement.addEventListener('click', function() {
+                        collectionElement.addEventListener('click', function(evt) {
+                            // How annotations of the top and bottom areas open is the hypervideo's setting (config.openAnnotations),
+                            // asked at the click, so a change of it needs no new rendering
+                            if ( FrameTrail.getState('hv_config_openAnnotations') === 'preview' ) {
+                                self._openItemPreview(this, contentItem, evt);
+                                return;
+                            }
                             if ( !this.classList.contains('open') ) {
                                 Array.from(this.parentElement.children).forEach(function(s) { if (s.classList.contains('collectionElement')) s.classList.remove('open'); });
                                 self.contentViewDetailsContainer.querySelectorAll('.collectionElement').forEach(function(el) { el.classList.remove('open'); });
@@ -1294,25 +1300,40 @@ FrameTrail.defineType(
                     if ( self.isVerticalArea() || self.isCircularArea() ) {
                         collectionElement.addEventListener('click', function(evt) {
                             if ( self.contentViewData.contentSize == 'small' || self.contentViewData.contentSize == 'medium' ) {
-                                // A preview opened from here belongs to the video: it pauses it and is shown on it (where there is room: ViewVideo.previewBox()). Types without a preview have no button.
-                                var _thumb = this.querySelector('.resourceThumb');
-                                // A text card (see _watchTextCard) shows its whole text: there is nothing to open, unless it is cut. A click on a link in it is the link's.
-                                if (_thumb && self._isTextCard(_thumb)
-                                    && (!_thumb.classList.contains('cut') || (evt.target.closest && evt.target.closest('a')))) {
-                                    return;
-                                }
-                                if (_thumb && _thumb.querySelector('.resourcePreviewButton')) {
-                                    contentItem.resourceItem.openPreview(_thumb, { onVideo: true });
-                                }
-
-                                var annoData = contentItem.data;
-                                FrameTrail.triggerEvent('userAction', {
-                                    action: 'AnnotationOpen',
-                                    annotation: annoData
-                                });
+                                self._openItemPreview(this, contentItem, evt);
                             }
                         });
                     }
+
+                },
+
+                /**
+                 * I open the preview of a thumbnail of mine that was clicked: in the left and right areas and the ring,
+                 * and in the top and bottom areas of a hypervideo that opens its annotations in the preview window
+                 * (config.openAnnotations).
+                 *
+                 * @method _openItemPreview
+                 * @param {HTMLElement} collectionElement
+                 * @param {Object} contentItem
+                 * @param {Event} evt the click
+                 */
+                _openItemPreview: function(collectionElement, contentItem, evt) {
+
+                    // A preview opened from here belongs to the video: it pauses it and is shown on it (where there is room: ViewVideo.previewBox()). Types without a preview have no button.
+                    var _thumb = collectionElement.querySelector('.resourceThumb');
+                    // A text card (see _watchTextCard) shows its whole text: there is nothing to open, unless it is cut. A click on a link in it is the link's.
+                    if (_thumb && this._isTextCard(_thumb)
+                        && (!_thumb.classList.contains('cut') || (evt && evt.target.closest && evt.target.closest('a')))) {
+                        return;
+                    }
+                    if (_thumb && _thumb.querySelector('.resourcePreviewButton')) {
+                        contentItem.resourceItem.openPreview(_thumb, { onVideo: true });
+                    }
+
+                    FrameTrail.triggerEvent('userAction', {
+                        action: 'AnnotationOpen',
+                        annotation: contentItem.data
+                    });
 
                 },
 

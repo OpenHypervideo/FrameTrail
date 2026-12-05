@@ -161,8 +161,7 @@
                         lastchanged: Date.now()
                     },
                     config: {
-                        slidingMode:       'none',
-                        slidingTrigger:    'click',
+                        openAnnotations:   'dynamic',
                         autohideControls:  false,
                         captionsVisible:   false,
                         clipTimeVisible:   false,

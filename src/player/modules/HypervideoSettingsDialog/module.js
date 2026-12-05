@@ -470,6 +470,20 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
 
         var autohideControls = hypervideo.config && hypervideo.config.autohideControls && hypervideo.config.autohideControls.toString() === 'true';
         var autoplay = !!hypervideo.config && hypervideo.config.autoplay === true;
+        var openAnnotations = FrameTrailSerializer.openAnnotations(hypervideo.config);
+
+        // Miniatures for the two cards of "Open annotations": the video above the bottom area's thumbnails, one of them opened.
+        // In the dynamic layout its details lie below the area and the video makes room; in the preview window they lie on the video.
+        var openingStrip = '<div class="schematicOpeningStrip">' + '<span></span>'.repeat(2) + '<span class="open"></span>' + '<span></span>'.repeat(3) + '</div>',
+            openingDetails = '<div class="schematicOpeningDetails"><span class="schematicOverviewTitle"></span><span class="schematicOverviewTitle"></span></div>',
+            openingSchematics = {
+                dynamic: '<div class="schematicOverview schematicOpening schematicOpeningDynamic">'
+                       + '<div class="schematicOpeningVideo"></div>' + openingStrip + openingDetails
+                       + '</div>',
+                preview: '<div class="schematicOverview schematicOpening schematicOpeningPreview">'
+                       + '<div class="schematicOpeningVideo">' + openingDetails + '</div>' + openingStrip
+                       + '</div>'
+            };
 
         var _efw = document.createElement('div');
         _efw.innerHTML = '<form method="POST" class="editHypervideoForm">'
@@ -487,6 +501,21 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                         + '    <hr>'
                         + '    <details class="hypervideoAdvancedOptions">'
                         + '        <summary>'+ labels['GenericAdvancedOptions'] +'</summary>'
+                        + '        <div class="layoutRow">'
+                        + '            <div class="column-12">'
+                        + '                <label>'+ labels['SettingsOpenAnnotations'] +'</label>'
+                        + '                <div class="openAnnotationsSelect optionCards" data-property="openAnnotations" data-value="'+ openAnnotations +'">'
+                        + ['dynamic', 'preview'].map(function(value) {
+                              return '                    <div '+ (openAnnotations === value ? 'class="active"' : '') +' data-value="'+ value +'">'
+                                   + '                        <div class="optionCardThumb">'+ openingSchematics[value] +'</div>'
+                                   + '                        <span>'+ labels[value === 'preview' ? 'SettingsOpenAnnotationsPreview' : 'SettingsOpenAnnotationsDynamic'] +'</span>'
+                                   + '                    </div>';
+                          }).join('')
+                        + '                </div>'
+                        + '                <div class="fieldHint">'+ labels['MessageOpenAnnotations'] +'</div>'
+                        + '            </div>'
+                        + '        </div>'
+                        + '        <hr>'
                         + '        <div class="layoutRow">'
                         + '            <div class="column-12">'
                         + '                <div class="checkboxRow"><label class="switch"><input type="checkbox" name="config[autohideControls]" id="autohideControls" '+ (autohideControls ? 'checked' : '') +'><span class="slider round"></span></label><label for="autohideControls">'+ labels['SettingsAutohideControls'] +'</label></div>'
@@ -518,6 +547,17 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                         + '    <div class="message error"></div>'
                         + '</form>';
         var EditHypervideoForm = _efw.firstElementChild;
+
+        var openAnnotationsSelect = EditHypervideoForm.querySelector('.openAnnotationsSelect');
+        openAnnotationsSelect.querySelectorAll(':scope > div[data-value]').forEach(function(card) {
+            card.addEventListener('click', function() {
+                openAnnotationsSelect.querySelectorAll(':scope > div[data-value]').forEach(function(sibling) {
+                    sibling.classList.remove('active');
+                });
+                this.classList.add('active');
+                openAnnotationsSelect.setAttribute('data-value', this.getAttribute('data-value'));
+            });
+        });
         
         // Helper to get duration from form input
         function getDurationFromForm() {
@@ -851,7 +891,7 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
 
             if (DatabaseEntry.config) {
                 for (var configKey in DatabaseEntry.config) {
-                    if (configKey === 'layoutArea' || configKey === 'theme' || configKey === 'autohideControls' || configKey === 'autoplay') { continue; }
+                    if (configKey === 'layoutArea' || configKey === 'theme' || configKey === 'autohideControls' || configKey === 'autoplay' || configKey === 'openAnnotations') { continue; }
                     var newConfigVal = (EditHypervideoForm.querySelector('input[data-configkey="' + configKey + '"]') || {value: undefined}).value;
                     newConfigVal = (newConfigVal === 'true')
                                     ? true
@@ -875,6 +915,17 @@ FrameTrail.defineModule('HypervideoSettingsDialog', function(FrameTrail){
                     DatabaseEntry.config.autoplay = autoplayCheckbox.checked;
                     if (thisID == FrameTrail.module('RouteNavigation').hypervideoID) {
                         FrameTrail.changeState('hv_config_autoplay', autoplayCheckbox.checked);
+                    }
+                }
+                // How annotations of the top and bottom areas open is optional as well: written once it is the preview window, or when
+                // the hypervideo has the key already. The legacy slidingMode and slidingTrigger stay in the file as they are.
+                var openingSelect = EditHypervideoForm.querySelector('.openAnnotationsSelect'),
+                    opening       = openingSelect && FrameTrailSerializer.openAnnotations({ openAnnotations: openingSelect.getAttribute('data-value') });
+                if (openingSelect && (opening === 'preview' || DatabaseEntry.config.openAnnotations !== undefined)) {
+                    DatabaseEntry.config.openAnnotations = opening;
+                    if (thisID == FrameTrail.module('RouteNavigation').hypervideoID
+                        && FrameTrail.getState('hv_config_openAnnotations') !== opening) {
+                        FrameTrail.changeState('hv_config_openAnnotations', opening);
                     }
                 }
             }

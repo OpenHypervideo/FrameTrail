@@ -25,8 +25,7 @@
                     "lastchanged": 1790000300000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -63,8 +62,7 @@
                     "lastchanged": 1790000500000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": true,
                     "clipTimeVisible": false,

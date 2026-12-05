@@ -20,8 +20,7 @@
                         "lastchanged": 1791366000000
                     },
                     "config": {
-                        "slidingMode": "adjust",
-                        "slidingTrigger": "key",
+                        "openAnnotations": "dynamic",
                         "autohideControls": false,
                         "captionsVisible": false,
                         "clipTimeVisible": false,
@@ -175,8 +174,7 @@
                         "lastchanged": 1791366000000
                     },
                     "config": {
-                        "slidingMode": "adjust",
-                        "slidingTrigger": "key",
+                        "openAnnotations": "dynamic",
                         "autohideControls": false,
                         "captionsVisible": false,
                         "clipTimeVisible": false,
@@ -329,8 +327,7 @@
                         "lastchanged": 1791366000000
                     },
                     "config": {
-                        "slidingMode": "adjust",
-                        "slidingTrigger": "key",
+                        "openAnnotations": "dynamic",
                         "autohideControls": false,
                         "captionsVisible": false,
                         "clipTimeVisible": false,
@@ -529,8 +526,7 @@
                                 "lastchanged": 1791366000000
                             },
                             "config": {
-                                "slidingMode": "adjust",
-                                "slidingTrigger": "key",
+                                "openAnnotations": "dynamic",
                                 "autohideControls": false,
                                 "captionsVisible": false,
                                 "clipTimeVisible": false,

@@ -212,8 +212,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
         WorkingIndicator            = VideoContainer.querySelector('.workingIndicator'),
 
-        shownDetails                = null,
-        wasPlaying                  = false;
+        shownDetails                = null;
 
 
     // Adopt existing <video> element when videoElement init option is set (Scenario A).
@@ -271,7 +270,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     // When true, changeSlidePosition will NOT add the is-sliding class.
     // Used by leaveEditMode to prevent slide animations during the restore sequence,
     // which internally triggers FrameTrail.changeState('slidePosition', 'middle')
-    // via toggleConfig_areaTopVisible / toggleConfig_slidingMode — those calls arrive
+    // via toggleConfig_areaTopVisible / toggleConfig_areaBottomVisible — those calls arrive
     // with a real oldState and would otherwise trigger a CSS transition.
     var _suppressSlideAnimation = false;
 
@@ -1121,99 +1120,41 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             playerMargin        = parseInt(getComputedStyle(PlayerContainer).marginTop),
             editBorder          = (editMode != false) ? 20 : 0,
             slidePosition       = (editMode == 'layout') ? 'middle' : FrameTrail.getState('slidePosition'),
-            slidingMode         = FrameTrail.getState('hv_config_slidingMode'),
 
             areaTopVisible      = ( inEditMode ? false : FrameTrail.getState('hv_config_areaTopVisible') ),
             areaBottomVisible   = ( inEditMode ? false : FrameTrail.getState('hv_config_areaBottomVisible') ),
             areaLeftVisible     = ( inEditMode ? false : FrameTrail.getState('hv_config_areaLeftVisible') ),
             areaRightVisible    = ( inEditMode ? false : FrameTrail.getState('hv_config_areaRightVisible') );
 
-        if (slidingMode == 'overlay') {
-            var _abcH = areaBottomVisible ? AreaBottomContainer.offsetHeight : 0;
-            var _atcH = areaTopVisible ? AreaTopContainer.offsetHeight : 0;
-            var _mcH = mainContainer.offsetHeight;
-            var _fb = _mcH - (areaTopVisible ? (_atcH + playerMargin) : 0) - (areaBottomVisible ? (_abcH + playerMargin) : 0) - editBorder;
-            PlayerContainer.style.flexGrow = '0';
-            PlayerContainer.style.flexShrink = '0';
-            PlayerContainer.style.flexBasis = _fb + 'px';
-        } else {
-            PlayerContainer.style.flex = '';
-        }
-
+        // Details opened in the top or bottom area (slidePosition, only with config.openAnnotations 'dynamic') lie
+        // between their area and the video: the slide area moves up so that they are in view, and the video makes room.
         if ( slidePosition == 'top' ) {
 
-            if ( slidingMode == 'adjust' ) {
-
-                slideArea.style.marginTop = (
-                    - (inEditMode ? playerMargin : 0)
-                ) + 'px';
-                slideArea.style.minHeight = (
-                    mainContainer.offsetHeight
-                    + (areaBottomVisible ? AreaBottomDetails.offsetHeight + AreaBottomContainer.offsetHeight : 0)
-                    + playerMargin
-                    - editBorder
-                ) + 'px';
-
-            } else if ( slidingMode == 'overlay' ) {
-
-                slideArea.style.marginTop = (
-                    - (areaTopVisible ? AreaTopDetails.offsetHeight : 0)
-                    - (areaBottomVisible ? AreaBottomDetails.offsetHeight : 0)
-                    - playerMargin
-                ) + 'px';
-
-                // slidingMode overlay top behaviour
-                var targetOffset = playerMargin + ( (PlayerContainer.offsetHeight - Controls.offsetHeight)/2 ),
-                    thisOffset;
-
-                thisOffset = AreaBottomDetails.offsetHeight + AreaBottomContainer.offsetHeight + targetOffset - (AreaBottomDetails.offsetHeight / 2);
-
-                AreaBottomDetails.style.marginTop = thisOffset + 'px';
-
-                AreaBottomContainer.style.marginTop = - thisOffset + 'px';
-
-                AreaTopDetails.style.marginTop = '';
-
-                AreaTopContainer.style.marginTop = '';
-
-            }
+            slideArea.style.marginTop = (
+                - (inEditMode ? playerMargin : 0)
+            ) + 'px';
+            slideArea.style.minHeight = (
+                mainContainer.offsetHeight
+                + (areaBottomVisible ? AreaBottomDetails.offsetHeight + AreaBottomContainer.offsetHeight : 0)
+                + playerMargin
+                - editBorder
+            ) + 'px';
 
         } else if ( slidePosition == 'bottom' ) {
 
-            if ( slidingMode == 'adjust' ) {
-
-                slideArea.style.marginTop = (
-                    - (areaTopVisible ? AreaTopDetails.offsetHeight + AreaTopContainer.offsetHeight : 0)
-                    - playerMargin
-                ) + 'px';
-                slideArea.style.minHeight = (
-                    mainContainer.offsetHeight
-                    + (areaTopVisible ? AreaTopDetails.offsetHeight + AreaTopContainer.offsetHeight : 0)
-                    - editBorder
-                ) + 'px';
-
-            } else if ( slidingMode == 'overlay' ) {
-
-                slideArea.style.marginTop = (
-                    - (areaTopVisible ? AreaTopDetails.offsetHeight : 0)
-                    - playerMargin
-                ) + 'px';
-
-                var targetOffset = playerMargin + (PlayerContainer.offsetHeight/2) + (OverlayTimeline.offsetHeight*2) + (Controls.offsetHeight/2);
-
-                // slidingMode overlay bottom behaviour
-                AreaBottomDetails.style.marginTop = - (targetOffset + AreaBottomContainer.offsetHeight + (AreaBottomDetails.offsetHeight / 2)) + 'px';
-
-                AreaTopDetails.style.marginTop = '';
-
-                AreaTopContainer.style.marginTop = '';
-
-            }
+            slideArea.style.marginTop = (
+                - (areaTopVisible ? AreaTopDetails.offsetHeight + AreaTopContainer.offsetHeight : 0)
+                - playerMargin
+            ) + 'px';
+            slideArea.style.minHeight = (
+                mainContainer.offsetHeight
+                + (areaTopVisible ? AreaTopDetails.offsetHeight + AreaTopContainer.offsetHeight : 0)
+                - editBorder
+            ) + 'px';
 
         } else {
 
             var topMargin = areaTopVisible ? AreaTopDetails.offsetHeight : playerMargin;
-
 
             slideArea.style.marginTop = - topMargin + 'px';
             slideArea.style.minHeight = (
@@ -1222,14 +1163,6 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                 + (areaBottomVisible ? AreaBottomDetails.offsetHeight : playerMargin)
                 - editBorder
             ) + 'px';
-
-            AreaBottomDetails.style.marginTop = '';
-
-            AreaBottomContainer.style.marginTop = '';
-
-            AreaTopDetails.style.marginTop = '';
-
-            AreaTopContainer.style.marginTop = '';
 
         }
 
@@ -1683,7 +1616,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
         // Suppress slide animations for the entire restore sequence.
         // toggleConfig_areaTopVisible / toggleConfig_areaBottomVisible /
-        // toggleConfig_slidingMode may call FrameTrail.changeState('slidePosition', 'middle')
+        // the reset of the slide position below may call FrameTrail.changeState('slidePosition', 'middle')
         // which would otherwise fire onChange with a real oldState, causing is-sliding
         // to be added and producing an unwanted CSS transition during exit.
         _suppressSlideAnimation = true;
@@ -1696,7 +1629,9 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
         toggleConfig_overlaysVisible(FrameTrail.getState('hv_config_overlaysVisible'));
 
-        toggleConfig_slidingMode(FrameTrail.getState('hv_config_slidingMode'));
+        if ( FrameTrail.getState('slidePosition') != 'middle' ) {
+            FrameTrail.changeState('slidePosition', 'middle');
+        }
 
         changeSlidePosition(FrameTrail.getState('slidePosition'));
 
@@ -1939,15 +1874,15 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
 
     /**
-     * I am called when the global state "hv_config_slidingMode" changes.
+     * I close the details of the top and bottom area, if they are open, and place the video again.
      *
-     * This is a configuration option (saved in the hypervideo's index.json entry).
-     *
-     * @method toggleConfig_slidingMode
-     * @param {String} newState
-     * @param {String} oldState
+     * @method closeDetails
      */
-    function toggleConfig_slidingMode(newState, oldState) {
+    function closeDetails() {
+
+        [AreaTopContainer, AreaBottomContainer, AreaTopDetails, AreaBottomDetails].forEach(function(area) {
+            area.querySelectorAll('.collectionElement.open').forEach(function(element) { element.classList.remove('open'); });
+        });
 
         if ( FrameTrail.getState('slidePosition') != 'middle' ) {
             FrameTrail.changeState('slidePosition', 'middle');
@@ -1960,15 +1895,22 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
 
     /**
-     * I am called when the global state "hv_config_slidingTrigger" changes.
+     * I am called when the global state "hv_config_openAnnotations" changes.
      *
-     * This is a configuration option (saved in the hypervideo's index.json entry).
+     * This is a configuration option (hypervideo.json → config.openAnnotations): how an annotation of the top and
+     * bottom areas opens when the viewer clicks it. 'dynamic': its details open in the layout and the video makes
+     * room (slidePosition); 'preview': in the preview window on the video, as in the left and right areas and the
+     * ring (ContentView asks at the click). Details that are open belong to the setting that was: they close.
      *
-     * @method toggleConfig_slidingTrigger
+     * @method toggleConfig_openAnnotations
      * @param {String} newState
      * @param {String} oldState
      */
-    function toggleConfig_slidingTrigger(newState, oldState) {
+    function toggleConfig_openAnnotations(newState, oldState) {
+
+        if ( newState === oldState ) { return; }
+
+        closeDetails();
 
     };
 
@@ -2030,8 +1972,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         adjustLayout();
         adjustHypervideo();
 
-        // A second pass 300 ms later corrects dimensions that depend on the
-        // post-transition layout (e.g. overlay mode offset calculations).
+        // A second pass 300 ms later, as a net: the video follows its container frame by frame
+        // (followVideoContainer), and this finds it fitted.
         // Store the ref so resize handlers can cancel it.
         // Also removes is-sliding so subsequent adjustLayout calls (e.g. from resize)
         // don't accidentally animate.
@@ -2059,53 +2001,6 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             shownDetails = null;
         }
 
-        if ( newState != oldState && FrameTrail.getState('hv_config_slidingMode') == 'overlay' ) {
-
-            if ( shownDetails != null ) {
-
-                VideoContainer.style.transition = 'opacity 500ms';
-                VideoContainer.style.opacity = '0.2';
-
-                AreaLeftContainer.style.transition = 'opacity 500ms';
-                AreaLeftContainer.style.opacity = '0.2';
-
-                AreaRightContainer.style.transition = 'opacity 500ms';
-                AreaRightContainer.style.opacity = '0.2';
-
-                wasPlaying = FrameTrail.module('HypervideoController').isPlaying;
-
-                window.setTimeout(function() {
-                    FrameTrail.module('HypervideoController').pause();
-                }, 500);
-
-            } else if ( wasPlaying ) {
-
-                VideoContainer.style.transition = 'opacity 500ms';
-                VideoContainer.style.opacity = '1';
-
-                AreaLeftContainer.style.transition = 'opacity 500ms';
-                AreaLeftContainer.style.opacity = '1';
-
-                AreaRightContainer.style.transition = 'opacity 500ms';
-                AreaRightContainer.style.opacity = '1';
-
-                window.setTimeout(function() {
-                    FrameTrail.module('HypervideoController').play();
-                }, 500);
-
-            } else {
-                VideoContainer.style.transition = 'opacity 500ms';
-                VideoContainer.style.opacity = '1';
-
-                AreaLeftContainer.style.transition = 'opacity 500ms';
-                AreaLeftContainer.style.opacity = '1';
-
-                AreaRightContainer.style.transition = 'opacity 500ms';
-                AreaRightContainer.style.opacity = '1';
-            }
-
-
-        }
     };
 
     /**
@@ -2581,8 +2476,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
             hv_config_areaCircularVisible:          toggleConfig_areaCircularVisible,
             hv_config_autohideControls:             toggleConfig_autohideControls,
             hv_config_overlaysVisible:              toggleConfig_overlaysVisible,
-            hv_config_slidingMode:                  toggleConfig_slidingMode,
-            hv_config_slidingTrigger:               toggleConfig_slidingTrigger,
+            hv_config_openAnnotations:              toggleConfig_openAnnotations,
             hv_config_captionsVisible:              toggleConfig_captionsVisible
         },
 

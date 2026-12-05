@@ -187,8 +187,7 @@
                 "lastchanged": now
             },
             "config": {
-                "slidingMode": "adjust",
-                "slidingTrigger": "key",
+                "openAnnotations": "dynamic",
                 "autohideControls": false,
                 "captionsVisible": false,
                 "clipTimeVisible": false,

@@ -16,8 +16,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -167,8 +166,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -318,8 +316,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -465,8 +462,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -899,8 +895,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -1049,8 +1044,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -1196,8 +1190,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -1342,8 +1335,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -1470,7 +1462,153 @@
             ]
         },
         {
-            "name": "sliding mode sideways",
+            "name": "open annotations sideways",
+            "schema": "hypervideo.schema.json",
+            "data": {
+                "meta": {
+                    "name": "Small",
+                    "description": "",
+                    "thumb": null,
+                    "posterFrame": null,
+                    "creator": "demo",
+                    "creatorId": "1",
+                    "created": 1791361800000,
+                    "lastchanged": 1791366000000
+                },
+                "config": {
+                    "openAnnotations": "sideways",
+                    "autohideControls": false,
+                    "captionsVisible": false,
+                    "clipTimeVisible": false,
+                    "theme": "",
+                    "layoutArea": {
+                        "areaTop": [],
+                        "areaBottom": [
+                            {
+                                "type": "TimedContent",
+                                "name": "",
+                                "contentSize": "medium"
+                            }
+                        ],
+                        "areaLeft": [],
+                        "areaRight": [
+                            {
+                                "type": "Transcript",
+                                "name": "",
+                                "transcriptSource": "en",
+                                "contentSize": "large"
+                            }
+                        ]
+                    }
+                },
+                "clips": [
+                    {
+                        "resourceId": "1",
+                        "src": "video.mp4",
+                        "duration": 0,
+                        "in": 0,
+                        "out": 0
+                    }
+                ],
+                "globalEvents": {},
+                "customCSS": "",
+                "contents": [
+                    {
+                        "@context": [
+                            "http://www.w3.org/ns/anno.jsonld",
+                            "https://frametrail.org/ns/context.jsonld"
+                        ],
+                        "creator": {
+                            "nickname": "demo",
+                            "type": "Person",
+                            "id": "1"
+                        },
+                        "created": "2026-10-07T09:30:00.137Z",
+                        "type": "Annotation",
+                        "frametrail:type": "Overlay",
+                        "frametrail:tags": [],
+                        "target": {
+                            "type": "Video",
+                            "source": "video.mp4",
+                            "selector": {
+                                "conformsTo": "http://www.w3.org/TR/media-frags/",
+                                "type": "FragmentSelector",
+                                "value": "t=4,12&xywh=percent:10,20,30,15"
+                            }
+                        },
+                        "body": {
+                            "type": "TextualBody",
+                            "frametrail:type": "text",
+                            "format": "text/html",
+                            "value": "",
+                            "frametrail:name": "Text",
+                            "frametrail:attributes": {
+                                "text": "&lt;p&gt;Hello&lt;/p&gt;"
+                            }
+                        },
+                        "frametrail:events": {}
+                    },
+                    {
+                        "@context": [
+                            "http://www.w3.org/ns/anno.jsonld",
+                            "https://frametrail.org/ns/context.jsonld"
+                        ],
+                        "creator": {
+                            "nickname": "demo",
+                            "type": "Person",
+                            "id": "1"
+                        },
+                        "created": "2026-10-07T09:31:00.000Z",
+                        "type": "Annotation",
+                        "frametrail:type": "CodeSnippet",
+                        "frametrail:tags": [],
+                        "target": {
+                            "type": "Video",
+                            "source": "video.mp4",
+                            "selector": {
+                                "conformsTo": "http://www.w3.org/TR/media-frags/",
+                                "type": "FragmentSelector",
+                                "value": "t=3.5"
+                            }
+                        },
+                        "body": {
+                            "type": "TextualBody",
+                            "frametrail:type": "codesnippet",
+                            "format": "text/javascript",
+                            "value": "console.log('hello');",
+                            "frametrail:name": "Log",
+                            "frametrail:thumb": null,
+                            "frametrail:resourceId": null,
+                            "frametrail:attributes": {}
+                        }
+                    }
+                ],
+                "chapters": [
+                    {
+                        "start": 0,
+                        "title": "Start"
+                    },
+                    {
+                        "start": 30,
+                        "title": "Middle"
+                    }
+                ],
+                "subtitles": [
+                    {
+                        "src": "en.vtt",
+                        "srclang": "en"
+                    }
+                ]
+            },
+            "errors": [
+                {
+                    "path": "/config/openAnnotations",
+                    "message": "must be one of \"dynamic\", \"preview\""
+                }
+            ]
+        },
+        {
+            "name": "legacy sliding mode sideways",
             "schema": "hypervideo.schema.json",
             "data": {
                 "meta": {
@@ -1485,7 +1623,6 @@
                 },
                 "config": {
                     "slidingMode": "sideways",
-                    "slidingTrigger": "key",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -1621,8 +1758,7 @@
             "schema": "hypervideo.schema.json",
             "data": {
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -1767,8 +1903,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -1914,8 +2049,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -2062,8 +2196,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,
@@ -2211,8 +2344,7 @@
                     "lastchanged": 1791366000000
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,

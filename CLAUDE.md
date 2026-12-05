@@ -123,7 +123,7 @@ Any data can come from elsewhere (an import, a folder copied in, a static host),
 |---|---|
 | `storage.md` | Storage Modes (CAS tokens, `Collaboration`, local folders and project files) |
 | `server.md` | Server Configuration, External Authentication, External Settings, Personal API Tokens, Server Extensions |
-| `content-views.md` | Content View Sizes, Lists of Annotations, Edges of Views That Scroll, Chapters View, Quiz Results View |
+| `content-views.md` | Content View Sizes, Lists of Annotations, Opening Annotations, Edges of Views That Scroll, Chapters View, Quiz Results View |
 | `layout-areas.md` | Circular Layout Area, Layout Area Actions, Areas That Open With Their Annotations, Control Bar Menus |
 | `layout-editor.md` | Dragging in the Layout Editor, Annotation Properties |
 | `video-view.md` | Fitting the Video, Loading, Errors and Notices, Clips and the End of a Hypervideo |

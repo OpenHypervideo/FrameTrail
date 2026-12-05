@@ -179,8 +179,7 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
                 "lastchanged": Date.now()
             },
             "config": {
-                "slidingMode": "adjust",
-                "slidingTrigger": "key",
+                "openAnnotations": "dynamic",
                 "autohideControls": (newDialogCtrl.element.querySelector('input[name="config[autohideControls]"]') || {}).checked || false,
                 "captionsVisible": false,
                 "clipTimeVisible": false,
@@ -440,8 +439,7 @@ FrameTrail.defineModule('Sidebar', function(FrameTrail){
                     "lastchanged": Date.now()
                 },
                 "config": {
-                    "slidingMode": "adjust",
-                    "slidingTrigger": "key",
+                    "openAnnotations": "dynamic",
                     "autohideControls": (newDialog.querySelector('input[name="config[autohideControls]"]') || {}).checked || false,
                     "captionsVisible": false,
                     "clipTimeVisible": false,

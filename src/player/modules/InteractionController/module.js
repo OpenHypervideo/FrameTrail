@@ -230,6 +230,9 @@ FrameTrail.defineModule('InteractionController', function(FrameTrail){
 
         var ViewVideo = FrameTrail.module('ViewVideo');
 
+        // Details open only in the dynamic layout (config.openAnnotations): no key clicks a thumbnail into a preview
+        if ( FrameTrail.getState('hv_config_openAnnotations') === 'preview' ) { return; }
+
         if ( FrameTrail.getState('slidePosition') == 'middle'
             && ViewVideo.AreaTopContainer.getAttribute('data-size') != 'large'
             && !!ViewVideo.AreaTopDetails.querySelector('.collectionElement') ) {
@@ -273,6 +276,9 @@ FrameTrail.defineModule('InteractionController', function(FrameTrail){
     function interfaceDown(evt) {
 
         var ViewVideo = FrameTrail.module('ViewVideo');
+
+        // Details open only in the dynamic layout (config.openAnnotations): no key clicks a thumbnail into a preview
+        if ( FrameTrail.getState('hv_config_openAnnotations') === 'preview' ) { return; }
 
         if ( FrameTrail.getState('slidePosition') == 'middle'
             && ViewVideo.AreaBottomContainer.getAttribute('data-size') != 'large'

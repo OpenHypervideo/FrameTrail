@@ -47,6 +47,18 @@ What a collection view (TimedContent) shows of an item in its thumbnail, beyond 
 - **A URL preview's embed** scrolls where it is higher than its place (`ResourceUrlPreview/style.css`).
 - **Checks:** `.claude/size-check/` (not in git): `nopic.mjs` (every place a view shows thumbnails, dark and light), `cards.mjs` (`_data-cards`: texts with and without title, a long one, a link; `VIEW='{"showTags":true}'`), `click.mjs` (what a click opens), `gallery-edit.mjs` (the editing galleries), `dossier.mjs` (the three examples, copies in `src/_data-dossier-*`).
 
+## Opening Annotations
+
+How a clicked thumbnail of a small or medium collection view opens is `hypervideo.json` → `config.openAnnotations` (hypervideo settings → Advanced Options, "Open annotations": two option cards, `HypervideoSettingsDialog`), for the top and bottom areas only: the left and right areas and the ring always open the preview window.
+
+- **`dynamic`** (the default): the annotation's details (`.areaTopDetails` / `.areaBottomDetails`, a second rendering of every item, hidden until opened) open between the area and the video, and the video makes room: `ViewVideo.shownDetails` → the state `slidePosition` (`top` / `bottom` / `middle`), `adjustLayout()` moves the slide area. Arrow up and down open and close them, left and right step (`InteractionController`).
+- **`preview`**: the preview window on the video (`Resource.openPreview(thumb, { onVideo: true })`, see Resource Preview), through `ContentView._openItemPreview()`, the one handler of every area. `slidePosition` stays `middle`; the arrow keys do nothing.
+- **The rule is `FrameTrailSerializer.openAnnotations(config)`** (pure, tested): `preview` only when the key says so, `dynamic` for everything else. The state `hv_config_openAnnotations` is always that answer (`HypervideoModel` sets it after its config loops, also for a hypervideo without the key, and after an Edit API `setConfig`), so nothing else reads the config.
+- **Asked at the click**, never at rendering: a change of the setting needs no new rendering. `ViewVideo.toggleConfig_openAnnotations()` closes details that are open (`closeDetails()`).
+- **Optional key:** the settings dialog writes it once it is `preview` or the hypervideo has it already (as `autoplay`); new hypervideos are written with `dynamic`.
+- **Legacy:** `config.slidingMode` (`adjust`, `overlay`, `none`) and `config.slidingTrigger` are not used, whatever they say (an old `overlay`, which slid the details over the video and no longer worked, is the dynamic layout too). They are valid in the schema and stay in a file as stored (`writeHypervideo()` no longer names them, so `withRest()` carries them); nothing new writes them. A player before this change lays out open details wrongly for a hypervideo without `slidingMode`: data written without it needs this version of the player.
+- **Checks:** `.claude/open-check/` (not in git), against `src/_data-openanno` (a copy of `_data`; hypervideo 1 with a medium top, small bottom and medium right collection, 29 with medium top and bottom ones): `dynamic.mjs <hypervideo> [width height]` (the details measured), `preview.mjs [language]` (the settings' cards, saving, the preview window, playback, a hypervideo that is not loaded; enlarged pictures of the cards), `narrow.mjs`, `setconfig.mjs`, `example.mjs`. `with-chrome.mjs <script>` runs one in a Chrome of its own. This headless Chrome's own process spins on the third real key press sent over CDP, whatever the page (`keys-hang.mjs`), so the checks dispatch the arrow keys in the page.
+
 ## The Settings Dialog
 
 A view's settings (`ContentView.editContentView()`, built by `renderContentViewPreviewEditingUI()`, read back by `getDataFromEditingUI()`).

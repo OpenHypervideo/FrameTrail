@@ -21,7 +21,7 @@
                         "areaLeft": [],
                         "areaRight": []
                     },
-                    "slidingMode": "overlay"
+                    "openAnnotations": "dynamic"
                 },
                 "clips": [
                     {
@@ -144,7 +144,7 @@
                         "areaLeft": [],
                         "areaRight": []
                     },
-                    "slidingMode": "overlay"
+                    "openAnnotations": "dynamic"
                 },
                 "clips": [
                     {
@@ -190,7 +190,7 @@
                         "areaLeft": [],
                         "areaRight": []
                     },
-                    "slidingMode": "overlay"
+                    "openAnnotations": "dynamic"
                 },
                 "clips": [
                     {

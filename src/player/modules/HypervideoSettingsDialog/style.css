@@ -4,3 +4,8 @@
     background: #f8f9fa;
     line-height: 1.8;
 }
+
+/* The two cards of "Open annotations" are wider than the usual option cards (140px): their labels are one line in every language ("Im dynamischen Layout") */
+.editHypervideoForm .openAnnotationsSelect > div[data-value] {
+    width: 170px;
+}
