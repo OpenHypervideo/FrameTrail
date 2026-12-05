@@ -37,11 +37,20 @@ FrameTrail.defineType(
                     if (this.resourceData.attributes.html) {
                         resourceContent.innerHTML = this.resourceData.attributes.html;
                     } else {
-                        resourceContent.innerHTML =
-                            '<iframe scrolling="no" frameborder="no" '
-                            + 'src="https://w.soundcloud.com/player/?url=' + encodeURIComponent(this.resourceData.src.replace(/^\/\//, 'https://'))
-                            + '&color=%23ff5500&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false">'
-                            + '</iframe>';
+                        var src = this.resourceData.src.replace(/^\/\//, 'https://'),
+                            widgetURL;
+                        if (/^https:\/\/w\.soundcloud\.com\/player\//.test(src)) {
+                            // already a widget URL (what the Resource Manager stores)
+                            widgetURL = src;
+                        } else {
+                            widgetURL = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(src)
+                                + '&color=%23ff5500&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false';
+                        }
+                        var iframe = document.createElement('iframe');
+                        iframe.setAttribute('scrolling', 'no');
+                        iframe.setAttribute('frameborder', 'no');
+                        iframe.setAttribute('src', FrameTrailMarkup.safeURL(widgetURL, { relative: false }) || 'about:blank');
+                        resourceContent.appendChild(iframe);
                     }
 
                     container.appendChild(resourceContent);
