@@ -1432,8 +1432,8 @@
                             +   '    <div class="userLabel">'
                             +   '        <span class="'+ row.icon +'"></span>'
                             +   '        <span class="userLabelText"></span>'
-                            +   '        <a class="exportTimelineDataButton" href="#" title="'+ labels['MessageAnnotationExportAsCSV'] +'" download="'+ FrameTrailMarkup.escapeAttribute(exportFileName) +'.csv">'+ labels['GenericExportData'] +' (CSV)</a>'
                             +   '        <div class="timelineValues"></div>'
+                            +   '        <a class="exportTimelineDataButton" href="#" title="'+ labels['MessageAnnotationExportAsCSV'] +'" download="'+ FrameTrailMarkup.escapeAttribute(exportFileName) +'.csv">'+ labels['GenericExportData'] +' (CSV)</a>'
                             +   '    </div>'
                             +   '    <div class="userTimeline"></div>'
                             +   '</div>';

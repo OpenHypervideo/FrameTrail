@@ -811,7 +811,14 @@ FrameTrail.defineType(
                     compareTimelineElement._buildPreview = function() {
                         var wrapper = compareTimelineElement.querySelector('.previewWrapper');
                         if (wrapper && !wrapper.children.length) {
-                            wrapper.appendChild(self.resourceItem.renderThumb());
+                            var thumb = self.resourceItem.renderThumb();
+                            // In a Timelines view a thumbnail without a picture is marked as the views mark theirs
+                            // (.noPicture), so it is drawn in the theme's colours (Annotation/style.css); the editor's
+                            // rows of other users keep theirs
+                            if (compareTimelineElement.closest('.layoutArea')) {
+                                FrameTrail.type('ContentView').prototype._markThumb(thumb);
+                            }
+                            wrapper.appendChild(thumb);
                         }
                         if (!compareTimelineElement.hasAttribute('title') && (self.data.type == 'text' || self.data.type == 'html' || self.data.type == 'entity')) {
                             // Its text as plain text (AnnotationsController.plainTextOf: never parsed in this page, where an <img onerror> would load)

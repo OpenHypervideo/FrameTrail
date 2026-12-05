@@ -278,6 +278,17 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
     }
 
 
+    // The colours a detached preview copies from its bar: on the page's body it would have the default palette,
+    // so in a Timelines view of the player it takes the view's (the theme's ground and content colours), and in
+    // the editor's timelines the default palette they have themselves
+    var PREVIEW_COLOURS = [
+        '--primary-bg-color', '--secondary-bg-color', '--primary-fg-color', '--secondary-fg-color',
+        '--semi-transparent-bg-color', '--semi-transparent-fg-color', '--semi-transparent-fg-highlight-color',
+        '--text-color', '--accent-color', '--on-accent-color',
+        '--thumb-title-bg', '--thumb-title-color', '--thumb-title-shadow', '--thumb-icon-color', '--thumb-icon-shadow'
+    ];
+
+
     /**
      * Return a detached preview popup to its original element.
      * @method returnPreviewToElement
@@ -376,6 +387,12 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
             wrapper.style.height = previewHeight + 'px';
             wrapper.style.zIndex = '200000';
             wrapper.style.pointerEvents = 'none';
+
+            var barStyle = getComputedStyle(el);
+            PREVIEW_COLOURS.forEach(function(name) {
+                var value = barStyle.getPropertyValue(name).trim();
+                if (value) { wrapper.style.setProperty(name, value); }
+            });
 
             preview.style.display = 'block';
             preview.style.position = 'static';

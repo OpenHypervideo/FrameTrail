@@ -155,24 +155,35 @@
     opacity: 0.8;
 }
 
+/* A row's export link, shown while the row is hovered. It takes no room: absolute without left, it lies where it
+   would stand (after the label and its legend), centred on the label's height (.userLabel is its containing
+   block), so neither the line's height nor the legend changes when it appears. As high as the label's line in a
+   view (12px + padding + border). */
 .timelineList .userTimelineWrapper .exportTimelineDataButton {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
     margin-left: 10px;
     text-decoration: none;
+    white-space: nowrap;
     padding: 1px 4px;
     border: 1px solid;
     border-radius: 4px;
     color: inherit;
     font-size: 12px;
-    line-height: 16px;
+    line-height: 12px;
     display: none;
 }
 
+/* inline-block, not block: its place is worked out from the display it has (a block would start a new line) */
 .timelineList .userTimelineWrapper:hover .exportTimelineDataButton {
     display: inline-block;
 }
 
+/* The colour of its text, lightly: it reads on any ground (white made light text invisible) */
 .timelineList .userTimelineWrapper .exportTimelineDataButton:hover {
-    background: #fff;
+    background: rgba(128, 128, 128, .15);
+    background: color-mix(in srgb, currentColor 15%, transparent);
 }
 
 .timelineList .timelineProgressWrapper {
@@ -246,7 +257,7 @@
     left: 0px;
     width: 100%;
     height: 20px;
-    background-color: #b5b5bc;
+    background-color: rgba(200,200,200,.2);
     box-shadow: 0 0 2px 0px #303030 inset;
     background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.3) -1px, rgba(255,255,255,0.3) 1px, transparent 1px, transparent 3px);
 }
@@ -549,7 +560,8 @@ body > .timelineElement .previewWrapper .resourceThumb .resourceTitle {
     height: auto;
     font-size: 11px;
     padding: 0 3px 3px 3px;
-    color: var(--primary-fg-color);
+    /* on the dark strip over a picture, which is the same in every theme (the theme's text colour is dark in light ones) */
+    color: var(--thumb-title-color);
     box-sizing: border-box;
 }
 
@@ -573,6 +585,45 @@ body > .timelineElement .previewWrapper .resourceThumb .resourceOverlay .resourc
     bottom: 5px;
     width: 25px;
     height: auto;
+}
+
+/* A bar's preview in a Timelines view without a picture (.noPicture, Annotation.renderCompareTimelineItem): no
+   picture to lay a dark strip over, so it is drawn as the views draw such thumbnails, a quiet pane in the content's
+   colours with the icon dimmed, and its title is text on it, as light or dark as the theme */
+:is(.compareTimelineElement, .timelineElement) .previewWrapper .resourceThumb.noPicture {
+    --thumb-icon-color: color-mix(in srgb, var(--primary-fg-color) 60%, transparent);
+    --thumb-icon-shadow: none;
+}
+
+:is(.compareTimelineElement, .timelineElement) .previewWrapper .resourceThumb.noPicture:not([data-type="location"], [data-type="pdf"]) {
+    --thumb-placeholder: none;
+    --thumb-color: color-mix(in srgb, var(--primary-fg-color) 9%, var(--primary-bg-color));
+    background-image: none;
+}
+
+:is(.compareTimelineElement, .timelineElement) .previewWrapper .resourceThumb.noPicture .resourceOverlay {
+    background: none;
+}
+
+/* Four whole lines of the title (the preview is 56px inside its frame), never a line cut in half */
+:is(.compareTimelineElement, .timelineElement) .previewWrapper .resourceThumb.noPicture:not([data-type="location"], [data-type="pdf"]) .resourceTitle {
+    height: calc(4 * 13px);
+    max-height: none;
+    padding: 0 3px;
+    line-height: 13px;
+    background: none;
+    color: var(--primary-fg-color);
+    text-shadow: none;
+}
+
+/* Its lower two lines make way for the icon in the corner: a float as high as the title whose shape is only the
+   icon's corner */
+:is(.compareTimelineElement, .timelineElement) .previewWrapper .resourceThumb.noPicture:not([data-type="location"], [data-type="pdf"]) .resourceTitle::before {
+    content: '';
+    float: right;
+    width: 30px;
+    height: 100%;
+    shape-outside: polygon(0 calc(100% - 24px), 100% calc(100% - 24px), 100% 100%, 0 100%);
 }
 
 .compareTimelineElement .previewWrapper .resourcePreviewButton,
