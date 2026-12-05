@@ -834,9 +834,9 @@ FrameTrail.defineType(
                         }
                     }
 
-                    // Store origin data directly on element so drop handlers can read it. Dragging, and a click
-                    // that goes to the start, are set up once for all the bars of a rendering
-                    // (AnnotationsController.renderAnnotationTimelines).
+                    // Store origin data directly on element so drop handlers can read it. Dragging (in the editor's
+                    // rows of other users only), and a click that goes to the start, are set up once for all the bars
+                    // of a rendering (AnnotationsController.renderAnnotationTimelines).
                     compareTimelineElement._originResourceData = self.data;
 
                     return compareTimelineElement;

@@ -155,13 +155,14 @@
     opacity: 0.8;
 }
 
-/* A row's export link, shown while the row is hovered. It takes no room: absolute without left, it lies where it
-   would stand (after the label and its legend), centred on the label's height (.userLabel is its containing
-   block), so neither the line's height nor the legend changes when it appears. As high as the label's line in a
-   view (12px + padding + border). */
+/* A row's export link, shown while the row is hovered. It takes no room: absolute in .userLabel (which is as wide
+   as its icon, name and legend), it starts right after the label's end and is centred on its height, so neither
+   the line's height nor the legend changes when it appears. Placed by left, not by where it would stand in the
+   text, which browsers work out differently. As high as the label's line in a view (12px + padding + border). */
 .timelineList .userTimelineWrapper .exportTimelineDataButton {
     position: absolute;
     top: 50%;
+    left: 100%;
     transform: translateY(-50%);
     margin-left: 10px;
     text-decoration: none;
@@ -175,7 +176,6 @@
     display: none;
 }
 
-/* inline-block, not block: its place is worked out from the display it has (a block would start a new line) */
 .timelineList .userTimelineWrapper:hover .exportTimelineDataButton {
     display: inline-block;
 }
@@ -693,4 +693,10 @@ body > .timelineElement .previewWrapper .resourceThumb .resourceOverlay .resourc
     opacity: 1 !important;
     z-index: 101;
     cursor: move;
+}
+
+/* Bars that cannot be dragged (a Timelines view: only the editor's rows of other users are copied by dragging,
+   renderAnnotationTimelines' editorRows) go to their start on a click */
+.timelineList:not(.copyableBars) .compareTimelineElement:hover {
+    cursor: pointer;
 }

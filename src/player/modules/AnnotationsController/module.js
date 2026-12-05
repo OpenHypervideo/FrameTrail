@@ -648,7 +648,7 @@
             timelineList.className = 'timelineList';
             timelineList.dataset.zoomLevel = '1';
             otherUsersContainer.appendChild(timelineList);
-            renderAnnotationTimelines(annotations, timelineList, 'creatorId', 'label', false);
+            renderAnnotationTimelines(annotations, timelineList, 'creatorId', 'label', false, null, true);
 
             // Register the timeline zoom wrapper as a follower to sync zoom/scroll with main timelines
             var timelineZoomWrapper = timelineList.querySelector('.timelineZoomWrapper');
@@ -1347,8 +1347,9 @@
      * I render a list of annotation timelines: a row of bars over the hypervideo's time per user, per type of
      * annotation, per tag or per value of another field of the annotations (filterAspect), with the row's name, a
      * CSV export of its annotations and, by tags, a legend; a playhead; rows that can be dragged into another order;
-     * a preview on hovering a bar, a seek on clicking it, and bars that can be dragged (onto the editor's annotation
-     * timeline, which copies them).
+     * a preview on hovering a bar and a seek on clicking it. As the annotations edit mode's rows of other users
+     * (editorRows) it leaves out the user's own row (theirs is the timeline they edit) and its bars can be dragged,
+     * onto that timeline, which copies them; a Timelines view shows every user's row and has nothing to drop bars on.
      *
      * @method renderAnnotationTimelines
      * @param {Array|Object} annotationCollection
@@ -1357,8 +1358,9 @@
      * @param {String} sortBy a property of the rows by a field (label); rows by tags keep their scheme's order
      * @param {Boolean} zoomControls
      * @param {Array} [rowTags] by tags: only these tags' rows (a view's collectionFilter.tags)
+     * @param {Boolean} [editorRows] the annotations edit mode's rows of other users: no own row, bars copied by dragging
      */
-    function renderAnnotationTimelines(annotationCollection, targetElement, filterAspect, sortBy, zoomControls, rowTags) {
+    function renderAnnotationTimelines(annotationCollection, targetElement, filterAspect, sortBy, zoomControls, rowTags, editorRows) {
 
         var aspect      = filterAspect || 'creatorId',
             byTags      = aspect === 'tags',
@@ -1373,6 +1375,7 @@
 
         timelineZoomWrapper.appendChild(timelineZoomScroller);
         targetElement.classList.toggle('rowsByTags', byTags);
+        targetElement.classList.toggle('copyableBars', !!editorRows);
 
         // Keep userLabels visible when scrolling horizontally
         timelineZoomWrapper.addEventListener('scroll', function(evt) {
@@ -1417,7 +1420,7 @@
 
         rows.forEach(function(row) {
 
-            if (aspect === 'creatorId' && row.userID === ownUserID) {
+            if (editorRows && aspect === 'creatorId' && row.userID === ownUserID) {
                 return;
             }
 
@@ -1519,7 +1522,7 @@
 
         targetElement.appendChild(timelineZoomWrapper);
 
-        addTimelineRender({ scroller: timelineZoomScroller, playhead: playhead, interactable: makeTimelineItemsDraggable(timelineZoomScroller),
+        addTimelineRender({ scroller: timelineZoomScroller, playhead: playhead, interactable: editorRows ? makeTimelineItemsDraggable(timelineZoomScroller) : null,
                             sortable: makeTimelinesSortable(timelineZoomScroller) });
 
         // Set up preview popup (detach to body on hover to escape overflow clipping)
