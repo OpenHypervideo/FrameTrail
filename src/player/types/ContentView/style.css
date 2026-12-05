@@ -1760,14 +1760,30 @@
     height: 108px;
 }
 
-/* Vertical: list row — thumb beside the text */
+/* Vertical: list row — thumb beside the text. Centred "safe": text higher than its row starts at the row's top
+   instead of losing its first and last lines at both edges. */
 
 .layoutArea[data-area="areaLeft"] .contentViewContainer:is([data-type="Chapters"], [data-type="QuizResults"]) .chapterElement,
 .layoutArea[data-area="areaRight"] .contentViewContainer:is([data-type="Chapters"], [data-type="QuizResults"]) .chapterElement {
     flex-direction: row;
-    align-items: center;
+    align-items: safe center;
     gap: 8px;
     flex-shrink: 0;
+}
+
+/* A row with a thumbnail is as high as the thumbnail (see the sizes below): a long title ends with an ellipsis after
+   the lines that fit beside the time and the description, 3 at medium (74px of text), 4 at large (96px). Rows
+   without thumbnails are as high as their text. */
+:is(.layoutArea[data-area="areaLeft"], .layoutArea[data-area="areaRight"]):is([data-size="medium"], [data-size="large"]) .contentViewContainer[data-type="Chapters"] .chaptersContainer:not(.chapterSteps, .noThumbs) .chapterCardTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+:is(.layoutArea[data-area="areaLeft"], .layoutArea[data-area="areaRight"])[data-size="large"] .contentViewContainer[data-type="Chapters"] .chaptersContainer:not(.chapterSteps, .noThumbs) .chapterCardTitle {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
 }
 
 .layoutArea[data-area="areaLeft"] .contentViewContainer:is([data-type="Chapters"], [data-type="QuizResults"]) .chapterCardText,
