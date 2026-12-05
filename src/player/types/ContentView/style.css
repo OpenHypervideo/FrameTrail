@@ -1162,6 +1162,15 @@
     padding-top: 4px;
 }
 
+/* What scrolls is as high as its rows: the first row's margin stays inside (flow-root; through it, the rows were
+   4px higher than ContentView.fitExtent measured, which always left 4px to scroll and showed the fade). After the
+   last row room for the times below its bar while it plays or is pointed at (20px, of which a row has 10) and 4px
+   of air. */
+.layoutArea .contentViewContainer[data-type="Timelines"] .timelineList .timelineZoomScroller {
+    display: flow-root;
+    padding-bottom: 14px;
+}
+
 .layoutArea .contentViewContainer[data-type="Timelines"] .timelineList .userLabel {
     font-size: 12px;
     line-height: 16px;

@@ -113,6 +113,9 @@ FrameTrail.defineType(
 
         // The rows a Timelines view shows per size in the top and bottom areas before it scrolls (see fitExtent)
         var FIT_TIMELINE_ROWS = { small: 2, medium: 4, large: 8 };
+        // Where more rows follow, a view shows the first pixels of the next one: the fade over the end lies on it,
+        // not on the bar of the last whole row (which ends 14px above the next row; the fade is 32px)
+        var TIMELINE_PEEK = 20;
 
         // What scrolls by itself inside a view's contents (the view's own .contentViewScroll aside): the box of a Custom HTML or Transcript view, the rows of a Timelines view. Where any of them goes on beyond an edge, it fades out there (updateScrollEdges).
         var INNER_SCROLLER = '.contentViewContents > .customhtmlContainer, .contentViewContents > .transcriptContainer, .contentViewContents .timelineZoomWrapper';
@@ -2835,12 +2838,20 @@ FrameTrail.defineType(
                         case 'Timelines':
                             element = container.querySelector('.timelineZoomScroller');
                             if (element) {
-                                // As many rows as my size shows (FIT_TIMELINE_ROWS); more are scrolled to
+                                // Whole rows: as many as my size shows (FIT_TIMELINE_ROWS) and as fit within the most
+                                // my area may take (else the area cuts a row anywhere, and a few pixels left to scroll
+                                // put the fade over the last bar), and where more follow, the first pixels of the next
+                                // (TIMELINE_PEEK). All of them: the rows and the room after them (ContentView/style.css).
                                 var rows     = element.querySelectorAll(':scope > .userTimelineWrapper'),
-                                    limit    = FIT_TIMELINE_ROWS[data.contentSize] || FIT_TIMELINE_ROWS.medium,
-                                    controls = container.querySelector('.zoomControlsWrapper');
-                                extent = (rows.length > limit) ? rows[limit].offsetTop : (rows.length ? element.offsetHeight : 0);
-                                if (extent && controls) { extent += controls.offsetHeight; }
+                                    controls = container.querySelector('.zoomControlsWrapper'),
+                                    above    = controls ? controls.offsetHeight : 0,
+                                    most     = this._viewSizeMax(),
+                                    shown    = Math.min(rows.length, FIT_TIMELINE_ROWS[data.contentSize] || FIT_TIMELINE_ROWS.medium),
+                                    upTo     = function(count) {
+                                        return (count >= rows.length) ? element.offsetHeight : rows[count].offsetTop + TIMELINE_PEEK;
+                                    };
+                                while (shown > 1 && most && above + upTo(shown) > most) { shown--; }
+                                extent = rows.length ? above + upTo(shown) : 0;
                             }
                             break;
 
@@ -2854,6 +2865,30 @@ FrameTrail.defineType(
                     if (!extent && container.getClientRects().length) { extent = 1; }
 
                     return { element: element, extent: extent };
+
+                },
+
+
+                /**
+                 * The most my view may take in my area, in pixels: --view-size-max of the top and bottom areas
+                 * (ViewVideo/style.css), a length worked out from the player's height, read from a probe of that
+                 * height. 0 where my area sets none.
+                 *
+                 * @method _viewSizeMax
+                 * @private
+                 * @return {Number}
+                 */
+                _viewSizeMax: function() {
+
+                    var area = this.getLayoutAreaContainer && this.getLayoutAreaContainer();
+                    if (!area) { return 0; }
+
+                    var probe = document.createElement('div');
+                    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:0;height:var(--view-size-max, 0px)';
+                    area.appendChild(probe);
+                    var most = probe.offsetHeight;
+                    probe.remove();
+                    return most;
 
                 },
 

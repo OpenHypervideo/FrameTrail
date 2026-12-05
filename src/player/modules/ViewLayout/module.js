@@ -2412,6 +2412,10 @@ FrameTrail.defineModule('ViewLayout', function(FrameTrail){
         var currentTime = FrameTrail.module('HypervideoController').currentTime;
         updateTimedStateOfContentViews(currentTime);
 
+        // The most a top or bottom view may take follows the player's height, and a Timelines view shows the whole
+        // rows that fit in it (ContentView.fitExtent): fitted again once the player has its new size
+        fitAreas(false);
+
         if ( FrameTrail.module('ViewVideo').shownDetails == 'top' ) {
             for (var i in contentViews.top) {
                 contentViews.top[i].updateCollectionSlider(true);
