@@ -1056,7 +1056,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
                 icon  = document.createElement('span'),
                 name  = document.createElement('span'),
                 count = document.createElement('span');
-            row.className = 'timelineFilterType' + (entry.hidden ? '' : ' checked');
+            row.className = 'timelineFilterType ft-menu-item' + (entry.hidden ? '' : ' checked');
             row.setAttribute('role', 'menuitemcheckbox');
             row.setAttribute('aria-checked', entry.hidden ? 'false' : 'true');
             check.className = entry.hidden ? 'icon-check-empty' : 'icon-check';
@@ -1074,8 +1074,12 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
             filterMenu.appendChild(row);
         });
 
+        var separator = document.createElement('div');
+        separator.className = 'ft-menu-separator';
+        filterMenu.appendChild(separator);
+
         var all = document.createElement('div');
-        all.className = 'timelineFilterAll';
+        all.className = 'timelineFilterAll ft-menu-item';
         all.textContent = labels['TimelineFilterShowAll'];
         all.addEventListener('click', function() {
             hiddenTypes[kind] = {};
@@ -1088,7 +1092,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
 
     function openTypesMenu(anchor) {
         if (!currentKind()) { return; }
-        if (!filterMenu) { filterMenu = filterPopover('contextSelectList timelineFilterMenu'); }
+        if (!filterMenu) { filterMenu = filterPopover('ft-menu ft-menu-list timelineFilterMenu'); }
         closeFilterMenus();
         renderTypesMenu();
         filterMenu.showPopover();
@@ -1099,11 +1103,18 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
     function openViewerMenu(anchor) {
         var Editor = FrameTrail.module('VariablesEditor');
         if (!Editor || !Editor.renderViewerFilter) { return; }
-        if (!filterPanel) { filterPanel = filterPopover('timelineFilterPanel'); }
+        if (!filterPanel) { filterPanel = filterPopover('ft-menu timelineFilterPanel'); }
         closeFilterMenus();
         // Made anew each time: the values may have changed elsewhere (the Preview, the variables dialog)
         filterPanel.innerHTML = '';
-        filterPanel.appendChild(Editor.renderViewerFilter({ close: closeFilterMenus }));
+        var header = document.createElement('div'),
+            body   = document.createElement('div');
+        header.className = 'ft-menu-header';
+        header.textContent = labels['VariablesViewingAs'];
+        body.className = 'ft-menu-body';
+        body.appendChild(Editor.renderViewerFilter({ close: closeFilterMenus }));
+        filterPanel.appendChild(header);
+        filterPanel.appendChild(body);
         filterPanel.showPopover();
         filterOpen = 'viewer';
         placeFilterPopover(filterPanel, anchor);

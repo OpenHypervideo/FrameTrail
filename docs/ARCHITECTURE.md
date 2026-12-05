@@ -569,7 +569,7 @@ Themes are activated by setting `data-frametrail-theme` on `.frametrail-body`. T
 ### CSS Organization
 
 - `src/_shared/styles/variables.css` — Theme definitions (CSS custom properties)
-- `src/_shared/styles/generic.css` — Common styles, custom select dropdowns
+- `src/_shared/styles/generic.css` — Common styles, custom select dropdowns, menus (`.ft-menu`)
 - `src/_shared/styles/frametrail-webfont.css` — FrameTrail icon font
 - `src/player/types/[Type]/style.css` — Player type styles
 - `src/_shared/types/[Type]/style.css` — Resource type styles

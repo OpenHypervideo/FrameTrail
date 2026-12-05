@@ -548,7 +548,7 @@ FrameTrail.defineType(
                         + '        <button type="button" class="locationSearchButton">' + labels['GenericSearch'] + '</button>'
                         + '    </div>'
                         + '</div>'
-                        + '<div class="contextSelectList locationSearchResults" popover="auto" role="listbox"></div>'
+                        + '<div class="ft-menu ft-menu-list locationSearchResults" popover="auto" role="listbox"></div>'
                         + '<div class="locationEditorMap"></div>'
                         + '<div class="fieldHint">Data © OpenStreetMap contributors, ODbL 1.0.</div>'
                         + '<div class="layoutRow">'
@@ -791,7 +791,7 @@ FrameTrail.defineType(
                     var message = function(text) {
                         resultList.innerHTML = '';
                         var item = document.createElement('div');
-                        item.className = 'locationSearchMessage';
+                        item.className = 'locationSearchMessage ft-menu-note';
                         item.textContent = text;
                         resultList.appendChild(item);
                         showResults();
@@ -837,6 +837,7 @@ FrameTrail.defineType(
                             resultList.innerHTML = '';
                             results.forEach(function(result) {
                                 var item = document.createElement('div');
+                                item.className = 'ft-menu-item';
                                 item.tabIndex = 0;
                                 item.setAttribute('role', 'option');
                                 item.textContent = result.display_name;

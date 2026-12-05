@@ -32,9 +32,12 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
                             + '      </div>'
                             + '      <button class="adminSettingsButton" data-tooltip-bottom-right="'+ labels['GenericAdministration'] +'"><span class="icon-cog"></span></button>'
                             + '      <button class="manageResourcesButton resourceManagerIcon" data-tooltip-bottom-right="'+ labels['ResourcesManage'] +'"><span class="icon-folder-open"></span></button>'
-                            + '      <div class="contextSelectButton userSettingsMenu">'
+                            + '      <div class="userSettingsMenu">'
                             + '          <button class="userSettingsButton collaborationChip"></button>'
-                            + '          <div class="contextSelectList"></div>'
+                            + '          <div class="ft-menu">'
+                            + '              <div class="ft-menu-header userMenuName"></div>'
+                            + '              <div class="ft-menu-list"></div>'
+                            + '          </div>'
                             + '      </div>'
                             + '      <button class="startEditButton" data-tooltip-bottom-right="'+ labels['GenericEditStart'] +'"><span class="icon-edit"></span></button>'
                             + '      <button class="leaveEditModeButton" data-tooltip-bottom-right="'+ labels['GenericEditEnd'] +'"><span class="icon-ok-squared"></span></button>'
@@ -53,7 +56,9 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
         LeaveEditModeButton     = domElement.querySelector('.leaveEditModeButton'),
         UserSettingsMenu        = domElement.querySelector('.userSettingsMenu'),
         UserSettingsButton      = domElement.querySelector('.userSettingsButton'),
-        UserSettingsList        = domElement.querySelector('.userSettingsMenu .contextSelectList'),
+        UserSettingsPanel       = domElement.querySelector('.userSettingsMenu .ft-menu'),
+        UserSettingsName        = domElement.querySelector('.userSettingsMenu .userMenuName'),
+        UserSettingsList        = domElement.querySelector('.userSettingsMenu .ft-menu-list'),
         CollaborationPresence   = domElement.querySelector('.collaborationPresence'),
         TitlebarSearch          = domElement.querySelector('.titlebarSearch'),
         TitlebarSearchButton    = domElement.querySelector('.titlebarSearchButton'),
@@ -197,11 +202,11 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
             settingsOwner  = UserManagement.externalSettings(),
             entries        = [];
 
+        // The menu's header names the logged-in user (this replaced the chip's tooltip)
         var username = FrameTrail.getState('username') || '';
 
-        if (username) {
-            entries.push({ label: username, className: 'userMenuName' });
-        }
+        UserSettingsName.textContent = username;
+        UserSettingsName.hidden = !username;
 
         if (!isGuest) {
             entries.push({ label: labels['UserMySettings'], icon: 'icon-user', action: function() {
@@ -258,13 +263,13 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
 
         entries.forEach(function(entry) {
             var item = document.createElement('div');
+            item.className = 'ft-menu-item' + (entry.className ? ' ' + entry.className : '');
             if (entry.icon) {
                 var icon = document.createElement('span');
-                icon.className = entry.icon + ' mr-1';
+                icon.className = entry.icon;
                 item.appendChild(icon);
             }
             item.appendChild(document.createTextNode(entry.label));
-            if (entry.className) item.className = entry.className;
             if (entry.action) {
                 item.addEventListener('click', function() {
                     closeUserMenu();
@@ -279,6 +284,7 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
 
     function closeUserMenu() {
         UserSettingsMenu.classList.remove('active');
+        UserSettingsPanel.classList.remove('active');
     }
 
 
@@ -290,6 +296,7 @@ FrameTrail.defineModule('Titlebar', function(FrameTrail){
         }
         renderUserMenu();
         UserSettingsMenu.classList.add('active');
+        UserSettingsPanel.classList.add('active');
     });
 
     // Unlike the other context menus in the app, this one is not inside a panel

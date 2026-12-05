@@ -186,7 +186,7 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
         input.autocomplete = 'off';
 
         list.id = uid + '-list';
-        list.className = 'contextSelectList tagPickerList';
+        list.className = 'ft-menu ft-menu-list tagPickerList';
         list.setAttribute('popover', 'manual');
         list.setAttribute('role', 'listbox');
 
@@ -247,7 +247,7 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
         function option(className, text, choose) {
             var row = document.createElement('div');
-            row.className = className;
+            row.className = className + ' ft-menu-item';
             row.id = uid + '-option-' + choices.length;
             row.setAttribute('role', 'option');
             row.textContent = text;
@@ -261,7 +261,7 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
         function hint(text) {
             var row = document.createElement('div');
-            row.className = 'tagPickerHint';
+            row.className = 'tagPickerHint ft-menu-note';
             row.textContent = text;
             row.addEventListener('mousedown', function(evt) { evt.preventDefault(); });
             list.appendChild(row);
@@ -300,6 +300,9 @@ FrameTrail.defineModule('TagPicker', function(FrameTrail){
 
             var manage = source.manage();
             if (manage) {
+                var separator = document.createElement('div');
+                separator.className = 'ft-menu-separator';
+                list.appendChild(separator);
                 option('tagPickerOption tagPickerManage', manage.label, function() {
                     close();
                     manage.open();

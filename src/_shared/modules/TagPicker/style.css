@@ -60,40 +60,17 @@
     outline: none;
 }
 
-/* The list, a popover in the top layer */
-.contextSelectList.tagPickerList {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: 2px 0;
+/* The list, a popover in the top layer: a menu (.ft-menu, generic.css) */
+.ft-menu.tagPickerList {
     max-height: 240px;
-    overflow-y: auto;
 }
 
-.contextSelectList.tagPickerList:popover-open {
-    display: block;
+.tagPickerList .tagPickerCreate::before {
+    content: '+';
 }
 
-.contextSelectList.tagPickerList .tagPickerOption.focused {
-    color: var(--primary-fg-color);
-    background: var(--primary-bg-color);
-}
-
-.contextSelectList.tagPickerList .tagPickerCreate::before {
-    content: '+ ';
-}
-
-.contextSelectList.tagPickerList .tagPickerManage {
-    border-top: 1px solid var(--secondary-bg-color);
-}
-
-.contextSelectList.tagPickerList .tagPickerHint,
-.contextSelectList.tagPickerList .tagPickerHint:hover {
-    color: var(--primary-bg-color);
-    background: var(--primary-fg-color);
-    opacity: .7;
-    cursor: default;
-    white-space: normal;
+.tagPickerList .tagPickerDot {
+    margin-right: 0;
 }
 
 /* The dot of a tag drawn in a colour, before its name in a chip or the list */

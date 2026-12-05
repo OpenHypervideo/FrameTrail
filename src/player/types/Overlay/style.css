@@ -302,29 +302,6 @@
     cursor: grabbing;
 }
 
-/* Menu of a keyframe diamond (a popover in the top layer) */
-.contextSelectList.keyframeMenu {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: 0 0 2px 0;
-    max-height: none;
-    overflow: visible;
-}
-
-.contextSelectList.keyframeMenu:popover-open {
-    display: block;
-}
-
-.contextSelectList.keyframeMenu label {
-    display: block;
-    margin: 0;
-    padding: 6px 10px 2px 10px;
-    font-size: 12px;
-    color: var(--primary-bg-color);
-    opacity: 0.7;
-}
-
 /* Hover States */
 
 .overlayContainer .overlayElement.hasHoverStyle.active {

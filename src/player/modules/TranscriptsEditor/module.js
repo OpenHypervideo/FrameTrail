@@ -1747,7 +1747,7 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
 
         if (!menu) {
             menu = document.createElement('div');
-            menu.className = 'contextSelectList transcriptsMenu';
+            menu.className = 'ft-menu ft-menu-list transcriptsMenu';
             menu.setAttribute('popover', 'auto');
             (document.querySelector(FrameTrail.getState('target')) || document.body).appendChild(menu);
         }
@@ -1766,10 +1766,15 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
             items.push({ icon: 'icon-magic', label: transcriberLabel(offered), run: function() { startGeneration(lang); }, disabled: !!generation });
         }
 
+        items.push({ separator: true });
         items.push({ icon: 'icon-trash', label: labels['TranscriptsDelete'], run: confirmDelete });
 
         items.forEach(function(item) {
-            var row = el('<div><span class="' + item.icon + '"></span> ' + esc(item.label) + '</div>');
+            if (item.separator) {
+                menu.appendChild(el('<div class="ft-menu-separator"></div>'));
+                return;
+            }
+            var row = el('<div class="ft-menu-item"><span class="' + item.icon + '"></span> ' + esc(item.label) + '</div>');
             if (item.disabled) {
                 row.classList.add('disabled');
             } else {

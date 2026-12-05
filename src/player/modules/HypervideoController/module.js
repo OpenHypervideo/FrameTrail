@@ -1293,7 +1293,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 title       = document.createElement('span'),
                 description = chapter.data.description;
 
-            entry.className = 'chapterSelect controlMenuItem';
+            entry.className = 'chapterSelect ft-menu-item';
 
             // Chapter starts are absolute times; the player clock and the
             // progress markers are both relative to the clip's in-point, so

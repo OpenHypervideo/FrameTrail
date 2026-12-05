@@ -483,7 +483,7 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
 
         if (!keyframeMenu) {
             keyframeMenu = document.createElement('div');
-            keyframeMenu.className = 'contextSelectList keyframeMenu';
+            keyframeMenu.className = 'ft-menu keyframeMenu';
             keyframeMenu.setAttribute('popover', 'auto');
             (document.querySelector(FrameTrail.getState('target')) || document.body).appendChild(keyframeMenu);
         }
@@ -497,6 +497,8 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
 
         keyframeMenu.innerHTML = '';
 
+        var list = el('<div class="ft-menu-list"></div>');
+
         // The last keyframe has no segment after it, so nothing to ease
         if (idx < kfs.length - 1) {
 
@@ -507,10 +509,10 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
                 eases.push(current);
             }
 
-            keyframeMenu.appendChild(el('<label>' + labels['SettingsMotionEase'] + '</label>'));
+            keyframeMenu.appendChild(el('<div class="ft-menu-header">' + labels['SettingsMotionEase'] + '</div>'));
 
             eases.forEach(function(id) {
-                var row = el('<div data-ease="' + escapeAttr(id) + '"><span class="' + (id === current ? 'icon-check' : 'icon-blank') + '"></span> ' + easeLabel(id) + '</div>');
+                var row = el('<div class="ft-menu-item' + (id === current ? ' current' : '') + '" data-ease="' + escapeAttr(id) + '">' + easeLabel(id) + '</div>');
                 row.addEventListener('click', function() {
                     closeKeyframeMenu();
                     if (id === current) { return; }
@@ -523,12 +525,14 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
                         return list;
                     });
                 });
-                keyframeMenu.appendChild(row);
+                list.appendChild(row);
             });
+
+            list.appendChild(el('<div class="ft-menu-separator"></div>'));
 
         }
 
-        var deleteRow = el('<div class="keyframeMenuDelete"><span class="icon-trash"></span> ' + labels['SettingsMotionDeleteKeyframe'] + '</div>');
+        var deleteRow = el('<div class="ft-menu-item keyframeMenuDelete"><span class="icon-trash"></span> ' + labels['SettingsMotionDeleteKeyframe'] + '</div>');
         deleteRow.addEventListener('click', function() {
             closeKeyframeMenu();
             overlay.editKeyframes(labels['SettingsMotionDeleteKeyframe'], function(list) {
@@ -536,7 +540,8 @@ FrameTrail.defineModule('OverlayAnimationEditor', function(FrameTrail){
                 return list;
             });
         });
-        keyframeMenu.appendChild(deleteRow);
+        list.appendChild(deleteRow);
+        keyframeMenu.appendChild(list);
 
         keyframeMenu.showPopover();
         placeKeyframeMenu(anchor);

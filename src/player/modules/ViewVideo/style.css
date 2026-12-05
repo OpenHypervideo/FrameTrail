@@ -627,34 +627,6 @@
     content: "\e8a9";
 }
 
-.playerContainer .controls .playerControl.annotationSearchButton {
-    display: none;
-}
-
-.playerContainer .controls .playerControl.annotationSearchButton.active {
-    opacity: 1;
-}
-
-.playerContainer .controls .playerControl.contextButton .contextButtonContainer {
-    background: var(--primary-bg-color);
-    display: none;
-    height: auto;
-    position: absolute;
-    right: 4px;
-    font-size: 12px;
-    color: var(--primary-fg-color);
-    bottom: 38px;
-    width: 315px;
-    border: 5px solid var(--primary-bg-color);
-    box-shadow: 0 0 3px 2px #000;
-    overflow: hidden;
-    cursor: default;
-}
-
-.playerContainer .controls .playerControl.contextButton.active .contextButtonContainer {
-    display: block;
-}
-
 .playerContainer .controls .playerControl.captionsButton.active [class^="icon-"]::before, .playerContainer .controls .playerControl.captionsButton.active [class*=" icon-"]::before {
     content: "\e8e6";
 }
@@ -715,45 +687,25 @@
     display: block;
 }
 
-/* Control Menus (Chapters, Captions) */
+/* Control Menus (Chapters, Captions, Layout Areas) */
 
-/* The menus of the control bar (.controlMenu): chapters and captions. A header, then a list of rows that scrolls.
-   How high and wide a menu may grow (--menu-room-y, --menu-room-x) is set by ViewVideo's fitControlMenu() as it opens. */
+/* The menus of the control bar: .ft-menu.ft-menu-player (generic.css) above their buttons. How high and wide a menu may grow
+   (--menu-room-y, --menu-room-x) is set by ViewVideo's fitControlMenu() as it opens. */
 
-.playerContainer .controls .controlMenu {
-    --menu-line: color-mix(in srgb, var(--primary-fg-color) 14%, transparent);
-    display: none;
-    flex-direction: column;
+.playerContainer .controls .ft-menu {
     position: absolute;
     bottom: 54px;
-    box-sizing: border-box;
-    width: max-content;
-    min-width: 180px;
     max-width: min(420px, var(--menu-room-x, 420px));
     max-height: min(460px, var(--menu-room-y, 320px));
-    background: var(--primary-bg-color);
-    color: var(--primary-fg-color);
-    border: 1px solid var(--frame-color, var(--menu-line));
-    border-radius: var(--panel-radius, 8px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
-    overflow: hidden;
-    font-size: 14px;
-    font-weight: normal;
-    line-height: 1.35;
-    text-align: left;
-    cursor: default;
 }
 
-.playerContainer .controls .chapterButton .controlMenu {
+.playerContainer .controls .chapterButton .ft-menu {
     left: 4px;
 }
 
-.playerContainer .controls .captionsButton .controlMenu {
+.playerContainer .controls .captionsButton .ft-menu,
+.playerContainer .controls .layoutAreasButton .ft-menu {
     right: 4px;
-}
-
-.playerContainer .controls .controlMenu.active {
-    display: flex;
 }
 
 /* While a menu of the control bar is open (chapters, captions, layout areas: .controlMenuOpen, ViewVideo's
@@ -796,55 +748,18 @@
 }
 
 /* A control is drawn at .9 while not hovered: not its open menu, which would show the video through it */
-.playerContainer .controls .playerControl:has(> .controlMenu.active) {
+.playerContainer .controls .playerControl:has(> .ft-menu.active) {
     opacity: 1;
 }
 
-.playerContainer .controls .controlMenu .controlMenuHeader {
-    flex: none;
-    padding: 10px 16px 9px;
-    border-bottom: 1px solid var(--menu-line);
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.playerContainer .controls .controlMenu .controlMenuList {
-    position: relative;
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 6px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-}
-
-.playerContainer .controls .controlMenu .controlMenuItem {
-    display: grid;
-    align-items: center;
-    column-gap: 12px;
-    padding: 8px 10px;
-    /* Square on the left, where the chosen row has its bar */
-    border-radius: 0 calc(var(--panel-radius, 8px) * .6) calc(var(--panel-radius, 8px) * .6) 0;
-    cursor: pointer;
-    transition: background-color 150ms;
-}
-
-.playerContainer .controls .controlMenu .controlMenuItem:hover {
-    background: color-mix(in srgb, var(--primary-fg-color) 10%, transparent);
-}
-
-/* The current chapter, the shown captions */
-.playerContainer .controls .controlMenu .controlMenuItem.current,
-.playerContainer .controls .controlMenu .controlMenuItem.active {
-    background: color-mix(in srgb, var(--accent-color) 18%, transparent);
-    box-shadow: inset 3px 0 0 var(--accent-color);
-    font-weight: 600;
-}
-
 /* Chapters: time | title and description. The list is the grid and every row a subgrid of it, so the times are one column, as wide as the widest. */
-.playerContainer .controls .chapterButton .controlMenu {
+.playerContainer .controls .chapterButton .ft-menu {
     min-width: 240px;
+}
+
+.playerContainer .controls .chapterButton .chapterSelect {
+    display: grid;
+    column-gap: 12px;
 }
 
 .playerContainer .controls .chapterButton .chapterSelectList:not(.withThumbs) {
@@ -894,7 +809,7 @@
 }
 
 /* With pictures from the scrub sprite: the picture of the chapter's start, its time on it */
-.playerContainer .controls .chapterButton .controlMenu:has(.withThumbs) {
+.playerContainer .controls .chapterButton .ft-menu:has(.withThumbs) {
     min-width: 320px;
 }
 
@@ -952,22 +867,13 @@
 
 /* Layout Areas Button & Panel */
 
+/* A menu of the control bar (.ft-menu): a header, then the layout diagram (320px wide) in its body */
 .playerContainer .controls .playerControl.layoutAreasButton .layoutAreasPanel {
-    background: var(--primary-bg-color);
-    display: none;
-    color: var(--primary-fg-color);
-    border: 5px solid var(--primary-bg-color);
-    box-shadow: 0 0 3px 2px #000;
-    position: absolute;
-    right: 4px;
-    bottom: 46px;
-    width: 320px;
-    padding: 4px;
-    cursor: default;
+    width: 342px;
 }
 
-.playerContainer .controls .playerControl.layoutAreasButton .layoutAreasPanel.active {
-    display: block;
+.playerContainer .controls .layoutAreasPanel .layoutAreasDiagram {
+    padding: 10px;
 }
 
 /* The layout diagram (ViewLayout/style.css) as the viewer's toggles: an open area filled, a closed one dashed */
@@ -1874,60 +1780,29 @@
     opacity: .5;
 }
 
-/* The buttons' menus: popovers in the player's element */
-.contextSelectList.timelineFilterMenu,
-.timelineFilterPanel {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-}
-
-.contextSelectList.timelineFilterMenu {
+/* The buttons' menus (.ft-menu, generic.css): popovers in the player's element. "Viewing as" holds fields in its body. */
+.ft-menu.timelineFilterMenu {
     min-width: 200px;
     max-height: 60vh;
-    overflow: auto;
 }
 
-.contextSelectList.timelineFilterMenu:popover-open {
-    display: block;
-}
-
-.contextSelectList.timelineFilterMenu .timelineFilterType {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.contextSelectList.timelineFilterMenu .timelineFilterTypeName {
+.timelineFilterMenu .timelineFilterTypeName {
     flex: 1 1 auto;
 }
 
-.contextSelectList.timelineFilterMenu .timelineFilterTypeCount {
+.timelineFilterMenu .timelineFilterTypeCount {
     opacity: .65;
     font-variant-numeric: tabular-nums;
 }
 
-.contextSelectList.timelineFilterMenu .timelineFilterType:not(.checked) .timelineFilterTypeIcon,
-.contextSelectList.timelineFilterMenu .timelineFilterType:not(.checked) .timelineFilterTypeName {
+.timelineFilterMenu .timelineFilterType:not(.checked) .timelineFilterTypeIcon,
+.timelineFilterMenu .timelineFilterType:not(.checked) .timelineFilterTypeName {
     opacity: .55;
 }
 
-.contextSelectList.timelineFilterMenu .timelineFilterAll {
-    border-top: 1px solid var(--semi-transparent-bg-color, rgba(0, 0, 0, .2));
-}
-
-.timelineFilterPanel {
+.ft-menu.timelineFilterPanel {
     width: 340px;
     max-height: 70vh;
-    overflow: auto;
-    padding: 12px;
-    box-sizing: border-box;
-    /* As the edit panel, whose fields it holds */
-    color: var(--editing-fg-color);
-    background: var(--editing-bg-color);
-    border: 1px solid var(--editing-fg-color);
-    border-radius: var(--input-border-radius);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
 }
 
 /* ===========================================
@@ -2236,7 +2111,7 @@
     /* Layout areas panel: the areas stacked, as the player has them, the ring as the strip below the video */
 
     .playerContainer .controls .playerControl.layoutAreasButton .layoutAreasPanel {
-        width: 200px;
+        width: 222px;
     }
 
     .playerContainer .controls .layoutAreasPanel .layoutDiagram {

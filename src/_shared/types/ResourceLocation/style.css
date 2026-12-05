@@ -76,20 +76,9 @@
     margin-top: 8px;
 }
 
-/* The search results, a popover in the top layer */
-.contextSelectList.locationSearchResults {
-    position: fixed;
-    inset: auto;
-    margin: 0;
+/* The search results, a popover in the top layer: a menu (.ft-menu, generic.css), as wide as the search row (set
+   as it opens) */
+.ft-menu.locationSearchResults {
+    max-width: none;
     max-height: 240px;
-    overflow-y: auto;
-}
-
-.contextSelectList.locationSearchResults:popover-open {
-    display: block;
-}
-
-.contextSelectList.locationSearchResults .locationSearchMessage {
-    pointer-events: none;
-    opacity: 0.7;
 }

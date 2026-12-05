@@ -159,25 +159,6 @@
     min-height: 2.2em;
 }
 
-/* The language's menu */
-
-.contextSelectList.transcriptsMenu {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    max-height: none;
-    overflow: visible;
-}
-
-.contextSelectList.transcriptsMenu:popover-open {
-    display: block;
-}
-
-.contextSelectList.transcriptsMenu div.disabled {
-    opacity: 0.5;
-    pointer-events: none;
-}
-
 /* The transcript timeline (editMode "transcripts"): the cues of the language shown */
 
 .playerContainer .transcriptTimeline {

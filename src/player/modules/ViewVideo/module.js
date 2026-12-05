@@ -99,30 +99,28 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                    </div>'
                         + '                    <div class="chapterButton playerControl" style="display:none">'
                         + '                        <span class="icon-list-bullet"></span>'
-                        + '                        <div class="chapterSelectContainer controlMenu">'
-                        + '                            <div class="controlMenuHeader">'+ labels['GenericChapters'] +'</div>'
-                        + '                            <div class="chapterSelectList controlMenuList"></div>'
+                        + '                        <div class="chapterSelectContainer ft-menu ft-menu-player">'
+                        + '                            <div class="ft-menu-header">'+ labels['GenericChapters'] +'</div>'
+                        + '                            <div class="chapterSelectList ft-menu-list"></div>'
                         + '                        </div>'
                         + '                    </div>'
                         + '                </div>'
                         + '                <div class="rightControlPanel">'
                         + '                    <div class="pairingButton playerControl" style="display:none"><span class="icon-mobile-1"></span></div>'
                         + '                    <div class="sharingWidget playerControl"><span class="icon-share"></span></div>'
-                        + '                    <div class="annotationSearchButton playerControl contextButton">'
-                        + '                        <span class="icon-search"></span>'
-                        + '                        <div class="annotationSearchContainer contextButtonContainer">'
-                        + '                        </div>'
-                        + '                    </div>'
                         + '                    <div class="layoutAreasButton playerControl" style="display:none">'
                         + '                        <span class="icon-th-large-1"></span>'
-                        + '                        <div class="layoutAreasPanel"></div>'
+                        + '                        <div class="layoutAreasPanel ft-menu ft-menu-player">'
+                        + '                            <div class="ft-menu-header">'+ labels['GenericLayoutAreas'] +'</div>'
+                        + '                            <div class="layoutAreasDiagram ft-menu-body"></div>'
+                        + '                        </div>'
                         + '                    </div>'
                         + '                    <div class="captionsButton playerControl">'
                         + '                        <span class="icon-captions-off"></span>'
-                        + '                        <div class="captionSelectContainer controlMenu">'
-                        + '                            <div class="controlMenuHeader">'+ labels['GenericSubtitles'] +'</div>'
-                        + '                            <div class="controlMenuList">'
-                        + '                                <div class="captionSelect controlMenuItem none" data-lang="" data-config="hv_config_captionsVisible">'+ labels['GenericNone'] +'</div>'
+                        + '                        <div class="captionSelectContainer ft-menu ft-menu-player">'
+                        + '                            <div class="ft-menu-header">'+ labels['GenericSubtitles'] +'</div>'
+                        + '                            <div class="ft-menu-list">'
+                        + '                                <div class="captionSelect ft-menu-item none" data-lang="" data-config="hv_config_captionsVisible">'+ labels['GenericNone'] +'</div>'
                         + '                                <div class="captionSelectList"></div>'
                         + '                            </div>'
                         + '                        </div>'
@@ -189,7 +187,6 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         ControlMenuBackdrop         = domElement.querySelector('.controlMenuBackdrop'),
         SharingWidget               = domElement.querySelector('.sharingWidget'),
         PairingButton               = domElement.querySelector('.pairingButton'),
-        AnnotationSearchButton      = domElement.querySelector('.annotationSearchButton'),
         InfoAreaRight               = domElement.querySelector('.infoAreaRight'),
         EditingOptions              = domElement.querySelector('.editingOptions'),
         OtherUsersContainer         = domElement.querySelector('.otherUsersContainer'),
@@ -527,7 +524,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     }
 
     var layoutAreasButton = Controls.querySelector('.layoutAreasButton');
-    var layoutAreasPanel = layoutAreasButton.querySelector('.layoutAreasPanel');
+    var layoutAreasPanel   = layoutAreasButton.querySelector('.layoutAreasPanel'),
+        layoutAreasDiagramEl = layoutAreasPanel.querySelector('.layoutAreasDiagram');
     layoutAreasButton.style.display = 'none';
 
     layoutAreasButton.addEventListener('click', function(evt) {
@@ -536,7 +534,9 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         if (openMenu !== layoutAreasPanel) {
             updateLayoutAreasPanel();
         }
-        toggleControlMenu(layoutAreasPanel);
+        if (toggleControlMenu(layoutAreasPanel)) {
+            fitControlMenu(layoutAreasPanel, layoutAreasButton, true);
+        }
 
     });
 
@@ -571,7 +571,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         });
 
         layoutAreasDiagram = diagram.areas;
-        layoutAreasPanel.replaceChildren(diagram.element);
+        layoutAreasDiagramEl.replaceChildren(diagram.element);
 
     }
 
@@ -773,8 +773,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         menu.style.setProperty('--menu-room-y', Math.max(120, Math.floor(anchor.top - area.top - 24)) + 'px');
         menu.style.setProperty('--menu-room-x', Math.max(160, Math.floor((fromRight ? anchor.right - area.left : area.right - anchor.left) - 16)) + 'px');
 
-        var list   = menu.querySelector('.controlMenuList'),
-            chosen = list && list.querySelector('.controlMenuItem.current, .controlMenuItem.active');
+        var list   = menu.querySelector('.ft-menu-list'),
+            chosen = list && list.querySelector('.ft-menu-item.current, .ft-menu-item.active');
 
         if (list) {
             list.scrollTop = chosen ? chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2 : 0;
@@ -784,42 +784,6 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
     Controls.querySelector('.captionSelect.none').addEventListener('click', function() {
         FrameTrail.changeState('hv_config_captionsVisible', false);
-    });
-
-    Controls.querySelector('.contextButton').addEventListener('click', function(evt) {
-
-        var contextButton = this;
-
-        if ( !contextButton.classList.contains('active') ) {
-
-            var _bodyMouseup = function(evt) {
-
-                if ( !evt.target.getAttribute('data-config') && !evt.target.classList.contains('contextButton') ) {
-                    contextButton.classList.remove('active');
-                    VideoContainer.style.opacity = '1';
-                    domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '1'; });
-                    document.body.removeEventListener('mouseup', _bodyMouseup);
-                    evt.preventDefault();
-                    evt.stopPropagation();
-                }
-
-            };
-            document.body.addEventListener('mouseup', _bodyMouseup);
-
-            Controls.querySelectorAll('.rightControlPanel .active:not([data-config]):not(.captionsButton)').forEach(function(el) { el.classList.remove('active'); });
-
-            contextButton.classList.add('active');
-            VideoContainer.style.opacity = '0.3';
-            domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '0.3'; });
-
-        } else {
-
-            contextButton.classList.remove('active');
-            VideoContainer.style.opacity = '1';
-            domElement.querySelectorAll('.areaLeftContainer, .areaRightContainer').forEach(function(el) { el.style.opacity = '1'; });
-
-        }
-
     });
 
     // The button shows the "muted" state, which outlives a change of hypervideo (this view is made again for each).
@@ -2837,13 +2801,6 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         get shownDetails()     { return shownDetails },
         set shownDetails(mode) { return showDetails(mode) },
 
-
-        /**
-         * I contain the AnnotationSearchButton element.
-         * @attribute AnnotationSearchButton
-         * @type HTMLElement
-         */
-        get AnnotationSearchButton() { return AnnotationSearchButton },
 
         /**
          * I contain the ExpandButton element.

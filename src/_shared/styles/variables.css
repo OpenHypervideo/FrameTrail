@@ -1297,7 +1297,7 @@ body > .contentViewPreview,
     .resourceDetail[data-type="quiz"] .resourceQuizQuestion,
     .resourceDetail .resourceCard .sparseCardSite,
     .transcriptContainer .transcriptSpeaker,
-    .playerContainer .controls .controlMenu .controlMenuHeader,
+    .ft-menu-player .ft-menu-header,
     .themeItem .themeName
 ) {
     font-family: var(--label-font);

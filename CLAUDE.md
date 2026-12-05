@@ -52,6 +52,7 @@ node scripts/pairing-lan.mjs --path <path to src>/   # phone trials: https://<co
 - One stylesheet per module or type, beside its JS. A new file gets its tags in `src/index.html` and `src/companion.html` (the phone's page loads the player's files), in `src/resources.html` when it is shared, and its place in the `JS_FILES` / `CSS_FILES` arrays of `scripts/build.sh`, in load order.
 - Labels go into all three locale files, `en.js`, `de.js`, `fr.js` in `src/_shared/modules/Localization/locale/` (keys in alphabetical order); a missing key falls back to English. `Localization.setLanguage(locale)` switches, `addLabels({ en: {…}, de: {…} })` merges labels at runtime (extensions). The language is `config.defaultLanguage` (`data-frametrail-language`), not an init option of its own.
 - A `<select>` is wrapped in `<div class="custom-select">` (`generic.css`).
+- A menu (choices that open from a button or drop down from a field) is `.ft-menu` (`generic.css`, its structure described there): it is drawn there only, its place sets where it opens and its rows' own parts. Menus are bright whatever the theme; only the control bar's (`.ft-menu-player`) take the player's colours.
 - Vendored libraries are in `src/_lib/` (the external ones listed in THIRD-PARTY-NOTICES.md); `tabsjs/` (FTTabs, a tab widget) and `dialog/` (a wrapper of the native `<dialog>`) are FrameTrail's own.
 
 ## Architecture Rules

@@ -413,43 +413,153 @@ details[open] > summary {
     margin-bottom: 0px !important;
 }
 
-.contextSelectButton {
-    position: relative;
-    display: inline-block;
-}
+/* Menus: choices that open from a button or drop down from a field (the control bar's chapters, captions and layout
+   areas, the title bar's user menu, the timelines' filters, the transcript and keyframe menus, the tag picker, the
+   location search). How a menu looks is set here only; where it opens, how wide and high it may grow and its rows'
+   own parts are set by its place.
 
-.contextSelectList {
-    position: absolute;
-    top: 20px;
-    left: -2px;
-    min-width: 170px;
-    min-height: 10px;
-    background: var(--primary-fg-color);
-    border: 1px solid var(--primary-bg-color);
-    box-shadow: 0 0 3px 0px var(--primary-bg-color);
-    z-index: 99;
+   .ft-menu is the frame: an optional .ft-menu-header, then the .ft-menu-list of .ft-menu-item rows, which scrolls, or
+   an .ft-menu-body of other content (fields, a diagram). A menu that is only a list is both (class="ft-menu
+   ft-menu-list"). Between rows: .ft-menu-separator; a row that is only to be read: .ft-menu-note. A row's states:
+   .current or .active (the chosen one: the current chapter, the shown captions), .focused (chosen with the
+   keyboard), .disabled.
+
+   It shows with .active or as an open popover (position: fixed, placed by its code). A menu is bright, whatever the
+   theme. The menus of the player's control bar (.ft-menu-player) take the player's colours instead, a theme's
+   included, and its style properties (--frame-color, --panel-radius, --label-font in variables.css). */
+.ft-menu {
+    --menu-bg: #fff;
+    --menu-fg: var(--editing-fg-color, rgba(47, 50, 58, 1));
+    --menu-accent: var(--menu-fg);
+    --menu-line: color-mix(in srgb, var(--menu-fg) 14%, transparent);
+    --menu-radius: 8px;
     display: none;
-    max-height: 91px;
-    overflow: auto;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 180px;
+    max-width: 420px;
+    max-height: 460px;
+    margin: 0;
+    padding: 0;
+    background: var(--menu-bg);
+    color: var(--menu-fg);
+    border: 1px solid var(--menu-line);
+    border-radius: var(--menu-radius);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .3);
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: normal;
+    line-height: 1.35;
+    text-align: left;
+    white-space: normal;
+    cursor: default;
 }
 
-.contextSelectButton.active .contextSelectList {
-    display: block;
+.ft-menu.ft-menu-player {
+    --menu-bg: var(--primary-bg-color);
+    --menu-fg: var(--primary-fg-color);
+    --menu-accent: var(--accent-color);
+    --menu-radius: var(--panel-radius, 8px);
+    border-color: var(--frame-color, var(--menu-line));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
 }
 
-.contextSelectList div {
-    display: block;
-    margin: 0px;
-    padding: 4px 10px;
-    line-height: initial;
-    color: var(--primary-bg-color);
-    background: var(--primary-fg-color);
+.ft-menu.active,
+.ft-menu:popover-open {
+    display: flex;
 }
 
-.contextSelectList div:hover {
-    color: var(--primary-fg-color);
-    background: var(--primary-bg-color);
+.ft-menu[popover] {
+    position: fixed;
+    inset: auto;
+    max-height: min(460px, calc(100vh - 8px));
+}
+
+.ft-menu-header {
+    flex: none;
+    padding: 10px 16px 9px;
+    border-bottom: 1px solid var(--menu-line);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ft-menu-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 12px 16px 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.ft-menu-list {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.ft-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 10px;
+    /* Square on the left, where the chosen row has its bar */
+    border-radius: 0 calc(var(--menu-radius) * .6) calc(var(--menu-radius) * .6) 0;
+    color: inherit;
+    background: none;
+    outline: none;
     cursor: pointer;
+    transition: background-color 150ms;
+}
+
+.ft-menu-item:hover,
+.ft-menu-item.focused,
+.ft-menu-item:focus-visible {
+    background: color-mix(in srgb, var(--menu-fg) 10%, transparent);
+}
+
+.ft-menu-item.current,
+.ft-menu-item.active {
+    background: color-mix(in srgb, var(--menu-accent) 18%, transparent);
+    box-shadow: inset 3px 0 0 var(--menu-accent);
+    font-weight: 600;
+}
+
+.ft-menu-item.disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.ft-menu-item [class^="icon-"]::before,
+.ft-menu-item [class*=" icon-"]::before {
+    margin: 0;
+}
+
+.ft-menu-separator {
+    flex: none;
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--menu-line);
+}
+
+.ft-menu-separator:first-child,
+.ft-menu-separator:last-child {
+    display: none;
+}
+
+.ft-menu-note {
+    padding: 8px 10px;
+    opacity: .7;
+    cursor: default;
 }
 
 /* Switch Button (Checkbox replacement) */
