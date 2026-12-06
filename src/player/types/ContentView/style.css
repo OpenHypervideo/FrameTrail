@@ -61,7 +61,7 @@
 /* The type's icon in a view's thumbnail is placed by the glyph's own width: the icon font's 1em box with
    side margins lets a wide glyph (the W of Wikipedia) hang out to the right, off centre in a small
    thumbnail and over the edge of a larger one. Bottom right, as everywhere … */
-:is(.layoutArea, .collectionPreview) .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
+:is(.layoutArea, .collectionPreview, .annotationsList) .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
     right: 10px;
     bottom: 7px;
     width: auto;
@@ -71,8 +71,8 @@
     justify-content: flex-end;
 }
 
-:is(.layoutArea, .collectionPreview) .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class^="icon-"]::before,
-:is(.layoutArea, .collectionPreview) .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class*=" icon-"]::before {
+:is(.layoutArea, .collectionPreview, .annotationsList) .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class^="icon-"]::before,
+:is(.layoutArea, .collectionPreview, .annotationsList) .collectionElement .resourceThumb .resourceOverlay .resourceIcon [class*=" icon-"]::before {
     display: block;
     width: auto;
     margin: 0;
@@ -218,13 +218,17 @@
    sets a row's height and its picture's width with --row-height and --row-picture (on the area, a view or a row),
    at every player width: without them a row is 96px high with a 141px picture, or 77px with 112px (see above). The title lies beside the picture, not on it, so it is text of the content, on the item's ground in the theme's
    colours, as a text card is: the dark strip and white text of --thumb-title-* are for a title over a picture. They
-   were used here too, which made every row but the text cards a grey pane with white text in a light theme. */
-.layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement, .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement {
+   were used here too, which made every row but the text cards a grey pane with white text in a light theme.
+   The list of annotations in the annotations edit mode (.annotationsList, AnnotationsList/style.css) is made of these
+   rows: its selectors stand beside the areas' in the rules of the row, its picture, title, icon and tag line. */
+.layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement, .layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement,
+.annotationsList .collectionElement {
     height: var(--row-height, var(--ft-row-height));
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb,
-.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb {
+.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb,
+.annotationsList .collectionElement .resourceThumb {
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -240,28 +244,32 @@
    above). It never gives way: in a row that custom CSS makes lower than its text, the text keeps the air above it
    and runs on into the air below (cut there, a row that misses its air by a few pixels would lose half a line). Not
    the types that show their text instead of their title (text, html, entity). In :where(), so that custom CSS for
-   these rows wins. */
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"])) {
+   these rows wins. (In the editor's list every type is such a row: it shows no text in place of a title.) */
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"])),
+.annotationsList .collectionElement .resourceThumb {
     flex-direction: column;
     justify-content: safe center;
     align-items: stretch;
     padding-block: 8px;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"])) > .resourceTitle {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"])) > .resourceTitle,
+.annotationsList .collectionElement .resourceThumb > .resourceTitle {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: var(--ft-row-lines);
     line-clamp: var(--ft-row-lines);
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"]):has(> .resourceTags)) > .resourceTitle {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"]):has(> .resourceTags)) > .resourceTitle,
+.annotationsList .collectionElement .resourceThumb:where(:has(> .resourceTags)) > .resourceTitle {
     -webkit-line-clamp: var(--ft-row-lines-tagged);
     line-clamp: var(--ft-row-lines-tagged);
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb::before,
-.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb::before {
+.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb::before,
+.annotationsList .collectionElement .resourceThumb::before {
     content: '';
     position: absolute;
     left: 0;
@@ -278,7 +286,8 @@
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb .resourceTitle,
-.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceTitle {
+.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceTitle,
+.annotationsList .collectionElement .resourceThumb .resourceTitle {
     flex: 0 0 auto;
     text-align: left;
     font-size: 13px;
@@ -292,7 +301,8 @@
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb .resourceOverlay,
-.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceOverlay {
+.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceOverlay,
+.annotationsList .collectionElement .resourceThumb .resourceOverlay {
     position: absolute;
     left: 0;
     top: 0;
@@ -301,7 +311,8 @@
 }
 
 .layoutArea[data-area="areaLeft"][data-size="medium"] .collectionElement .resourceThumb .resourceOverlay .resourceIcon,
-.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
+.layoutArea[data-area="areaRight"][data-size="medium"] .collectionElement .resourceThumb .resourceOverlay .resourceIcon,
+.annotationsList .collectionElement .resourceThumb .resourceOverlay .resourceIcon {
     right: 8px;
     bottom: 7px;
 }
@@ -330,27 +341,27 @@
    pane is the content's text colour at a few percent over its ground and the icon that colour dimmed, so both
    read in a light and in a dark theme. The same for the copy of the thumbnail a preview grows out of, and for the
    preview of a collection in its settings. */
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .annotationsList .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture {
     --thumb-icon-color: color-mix(in srgb, var(--primary-fg-color) 60%, transparent);
     --thumb-icon-shadow: none;
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:not([data-type="location"], [data-type="pdf"]) {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .annotationsList .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:not([data-type="location"], [data-type="pdf"]) {
     --thumb-placeholder: none;
     --thumb-color: color-mix(in srgb, var(--primary-fg-color) 9%, var(--primary-bg-color));
     background-image: none;
 }
 
 /* (a location has its drawn map and a PDF its drawn page, whose colours are fixed: the icon on them is too) */
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:is([data-type="location"], [data-type="pdf"]) {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .annotationsList .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture:is([data-type="location"], [data-type="pdf"]) {
     --thumb-icon-color: rgba(60, 64, 72, .92);
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .annotationsList .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay {
     background: none;
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .annotationsList .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon {
     top: 0;
     right: 0;
     bottom: 0;
@@ -362,7 +373,7 @@
     justify-content: center;
 }
 
-:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon :is([class^="icon-"], [class*=" icon-"])::before {
+:is(.layoutArea .contentViewContainer .collectionElement .resourceThumb, .companionMode .collectionStripItem .resourceThumb, .collectionPreview .collectionElement .resourceThumb, .annotationsList .collectionElement .resourceThumb, .resourceThumb.resourcePreviewPoster).noPicture .resourceOverlay .resourceIcon :is([class^="icon-"], [class*=" icon-"])::before {
     display: block;
     width: auto;
     margin: 0;
@@ -375,7 +386,8 @@
    bottom areas, the ring) the line stands in the title's strip; beside the picture (a medium view of the left and
    right areas) and on a text card it is a line of the text. Not where there is no title (small views, a ring of
    small cells). */
-.layoutArea .collectionElement .resourceThumb > .resourceTags {
+.layoutArea .collectionElement .resourceThumb > .resourceTags,
+.annotationsList .collectionElement .resourceThumb > .resourceTags {
     position: absolute;
     z-index: 3;
     top: 6px;
@@ -392,13 +404,15 @@
     pointer-events: none;
 }
 
-.layoutArea .collectionElement .resourceThumb > .resourceTags .resourceTag + .resourceTag::before {
+.layoutArea .collectionElement .resourceThumb > .resourceTags .resourceTag + .resourceTag::before,
+.annotationsList .collectionElement .resourceThumb > .resourceTags .resourceTag + .resourceTag::before {
     content: "\00b7";
     margin: 0 .45em;
 }
 
 /* A tag drawn in a colour (its own, or the palette's for a value of a group: TagModel.colorOf) has a dot of it */
-.layoutArea .collectionElement .resourceThumb > .resourceTags .resourceTagDot {
+.layoutArea .collectionElement .resourceThumb > .resourceTags .resourceTagDot,
+.annotationsList .collectionElement .resourceThumb > .resourceTags .resourceTagDot {
     display: inline-block;
     width: .65em;
     height: .65em;
@@ -434,7 +448,8 @@
 /* (beside the picture the line is text of the content, as on a text card. A Custom HTML or entity row has no picture:
    its text lies over the whole row, so the line stays above it, as in the strips; made a line of the row, it stood
    in the middle of the row, over the text, one picture's width in) */
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="html"], [data-type="entity"])) > .resourceTags {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="html"], [data-type="entity"])) > .resourceTags,
+.annotationsList .collectionElement .resourceThumb > .resourceTags {
     position: static;
     flex: 0 0 auto;
     padding: 0 10px 1px;

@@ -1018,7 +1018,9 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
         updateControlsDimensions = function(){};
 
         ViewVideo.EditPropertiesContainer.classList.remove('active'); ViewVideo.EditPropertiesContainer.innerHTML = '';
-        ViewVideo.switchInfoTab('add');
+        // Back to 'add' when the properties were shown. Not a plain switch to 'add': when the overlays mode is
+        // left for the annotations mode, this runs after that mode has opened its list.
+        ViewVideo.closePropertiesTab();
 
     }
 

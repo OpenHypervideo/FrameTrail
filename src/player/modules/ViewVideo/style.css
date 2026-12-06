@@ -1074,6 +1074,16 @@
     flex-direction: column;
 }
 
+/* The list of annotations, the first tab of the annotations edit mode (AnnotationsList): it scrolls as a whole */
+
+.editingList {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    color: var(--primary-bg-color);
+    padding: 10px;
+}
+
 .editingOptions .ui-tabs {
     flex: 1 1 auto;
     min-height: 0;

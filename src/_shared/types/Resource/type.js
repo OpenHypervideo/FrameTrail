@@ -1783,6 +1783,9 @@ FrameTrail.defineType(
                                 }
                             }
                             if (!on && at !== -1) { target.data.tags.splice(at, 1); }
+                            // Its row in the list of annotations (the annotations edit mode) shows its tags
+                            var AnnotationsList = FrameTrail.module('AnnotationsList');
+                            if (AnnotationsList) { AnnotationsList.updateRow(target); }
                             if (target === annotation) { changed(); } else {
                                 FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
                                 FrameTrail.module('ViewLayout').updateContentInContentViews();

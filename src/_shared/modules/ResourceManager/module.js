@@ -2485,6 +2485,10 @@ FrameTrail.defineModule('ResourceManager', function(FrameTrail){
                             }
                         },
                         end: function(e) {
+                            // The click that ends the drag is no click on the thumb (the annotations editor adds
+                            // a clicked thumb at a place of its list). There is no ViewVideo in the resource manager.
+                            var ViewVideo = FrameTrail.module('ViewVideo');
+                            if (ViewVideo && ViewVideo.swallowNextClick) { ViewVideo.swallowNextClick(); }
                             e.target.classList.remove('dragPlaceholder');
                             if (window._ftCurrentDragClone) { window._ftCurrentDragClone.remove(); window._ftCurrentDragClone = null; }
                             document.body.classList.remove('ft-dragging');

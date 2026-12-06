@@ -256,12 +256,14 @@ FrameTrail.defineType(
                                                         var el = findElement();
                                                         if (!el) return;
                                                         el.data.attributes.text = oldText;
+                                                        if (cat === 'annotations' && el.updateLabel) { el.updateLabel(); }
                                                         FrameTrail.module('HypervideoModel').newUnsavedChange(cat);
                                                     },
                                                     redo: function() {
                                                         var el = findElement();
                                                         if (!el) return;
                                                         el.data.attributes.text = newTxt;
+                                                        if (cat === 'annotations' && el.updateLabel) { el.updateLabel(); }
                                                         FrameTrail.module('HypervideoModel').newUnsavedChange(cat);
                                                     }
                                                 });
@@ -302,6 +304,9 @@ FrameTrail.defineType(
                                     } else {
 
                                         FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
+
+                                        // The annotation's bar in the timeline and its row in the list are named by its text
+                                        if (overlayOrAnnotation.updateLabel) { overlayOrAnnotation.updateLabel(); }
 
                                         if (window.oldTextContent != overlayOrAnnotation.data.attributes.text) {
                                             clearTimeout(delayTimer);

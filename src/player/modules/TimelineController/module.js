@@ -821,6 +821,15 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         return !!hiddenTypes[kind][data.type] || !!(Variables && !Variables.shows(data));
     }
 
+    /**
+     * I say whether the filters leave an item (an Overlay or Annotation) out of its timeline. The selected item
+     * is never left out. Whoever else shows a timeline's items (the list of annotations) asks me.
+     *
+     * @method isFilteredOut
+     * @param {Object} item
+     * @param {String} kind "overlays" or "annotations"
+     * @return {Boolean}
+     */
     function isFilteredOut(item, kind) {
         return item !== focusOf(kind) && leavesOut(item.data, kind);
     }
@@ -1854,7 +1863,9 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         conditionsChanged:      conditionsChanged,
         selectionChanged:       selectionChanged,
         filtersActive:          filtersActive,
+        isFilteredOut:          isFilteredOut,
         resetFilters:           resetFilters,
+        formatTime:             formatTime,
 
         /**
          * @attribute initialized

@@ -25,6 +25,8 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         ViewVideo              = FrameTrail.module('ViewVideo'),
 
         AnnotationsController  = FrameTrail.initModule('AnnotationsController'),
+        // The list of annotations in the annotations edit mode (the AnnotationsController drives it)
+        AnnotationsList        = FrameTrail.initModule('AnnotationsList'),
         // Before the OverlaysController: overlays attach to it when they render
         OverlayAnimator        = FrameTrail.initModule('OverlayAnimator'),
         OverlaysController     = FrameTrail.initModule('OverlaysController'),
@@ -1598,6 +1600,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         ViewLayout.updateTimedStateOfContentViews(currentTime);
         SubtitlesController.updateStatesOfSubtitles(currentTime);
         TranscriptsEditor.updateActiveCue(currentTime);
+        AnnotationsList.updateActive(currentTime);
         updateCurrentChapter();
 
         // Last: it may pause at an item's start.
@@ -1654,6 +1657,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         ViewLayout.updateTimedStateOfContentViews(currentTime);
         SubtitlesController.updateStatesOfSubtitles(currentTime);
         TranscriptsEditor.updateActiveCue(currentTime);
+        AnnotationsList.updateActive(currentTime);
         updateCurrentChapter();
 
         // Last: it may pause at an item's start.

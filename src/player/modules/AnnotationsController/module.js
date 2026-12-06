@@ -23,7 +23,10 @@
 
         annotations,
         updateControlsStart      = function(){},
-        updateControlsEnd        = function(){};
+        updateControlsEnd        = function(){},
+
+        // While the author chooses what to add at a place of the list: { start, end, note, hint } (see startPlacing)
+        placing           = null;
 
 
 
@@ -171,6 +174,18 @@
         if (annotationInFocus) {
             TimelineController.revealRow(annotationInFocus.timelineElement);
         }
+
+        // The properties of the selected annotation show its times, also after an undo or redo of a move, a
+        // resize or a typed time, which only changed the data and the bar (the fields kept the times from before)
+        if (annotationInFocus) {
+            updateControlsStart(annotationInFocus.data.start);
+            updateControlsEnd(annotationInFocus.data.end);
+        }
+
+        // The list of annotations shows what the timeline shows: every change of the annotations, their times
+        // and the timeline's filters ends here (it does nothing outside the annotations edit mode)
+        var AnnotationsList = FrameTrail.module('AnnotationsList');
+        if (AnnotationsList) { AnnotationsList.refresh(); }
 
     }
 
@@ -367,7 +382,8 @@
             annotationInFocus.permanentFocusState = false;
             annotationInFocus.removedFromFocus();
 
-            removePropertiesControls();
+            // With another annotation selected next, the edit panel keeps its tab
+            removePropertiesControls(!!annotation);
         }
 
         annotationInFocus = annotation;
@@ -382,6 +398,9 @@
         FrameTrail.module('TimelineController').selectionChanged('annotations', before, annotationInFocus);
 
         updateStatesOfAnnotations(FrameTrail.module('HypervideoController').currentTime);
+
+        var AnnotationsList = FrameTrail.module('AnnotationsList');
+        if (AnnotationsList) { AnnotationsList.select(annotationInFocus); }
 
         return annotation;
 
@@ -403,6 +422,20 @@
         }
         if (annotation) {
             annotation.permanentFocusState = true;
+        }
+
+    }
+
+    /**
+     * I select an annotation and show its properties (the pencil of its row in the list).
+     * @method openProperties
+     * @param {Annotation} annotation
+     */
+    function openProperties(annotation) {
+
+        selectAnnotation(annotation);
+        if (annotationInFocus === annotation) {
+            ViewVideo.switchInfoTab('properties');
         }
 
     }
@@ -441,7 +474,9 @@
         updateControlsStart        = propertiesControlsInterface.changeStart;
         updateControlsEnd          = propertiesControlsInterface.changeEnd;
 
-        ViewVideo.switchInfoTab('properties');
+        // Selecting keeps the tab that is shown (the list, mostly): the properties are opened by the pencil of a
+        // row or by their tab, whose button this shows.
+        ViewVideo.switchInfoTab(ViewVideo.infoTab);
         if (propertiesControlsInterface.initTabs) { propertiesControlsInterface.initTabs(); }
 
         var cm6Wrapper = ViewVideo.EditPropertiesContainer.querySelector('.cm6-wrapper');
@@ -454,15 +489,20 @@
      * I am the counterpart of {{#crossLink "AnnotationsController/renderPropertiesControls:method"}}renderPropertiesControls method{{/crossLink}}.
      * I remove the DOM element and the update functions.
      * @method removePropertiesControls
+     * @param {Boolean} keepTab - Another annotation's controls follow at once: the shown tab stays
      */
-    function removePropertiesControls() {
+    function removePropertiesControls(keepTab) {
 
 
         updateControlsStart      = function(){};
         updateControlsEnd        = function(){};
 
         ViewVideo.EditPropertiesContainer.classList.remove('active'); ViewVideo.EditPropertiesContainer.innerHTML = '';
-        ViewVideo.switchInfoTab('add');
+
+        // Nothing selected: from the properties back to the list; another tab stays
+        if (!keepTab) {
+            ViewVideo.closePropertiesTab();
+        }
 
     }
 
@@ -520,10 +560,12 @@
 
             }
 
+            cancelPlacing();
             setAnnotationInFocus(null);
             resetTimelineView();
             makeTimelineDroppable(false);
             FrameTrail.module('ViewVideo').AnnotationTimeline.removeEventListener('click', onTimelineClick);
+            if (FrameTrail.module('AnnotationsList')) { FrameTrail.module('AnnotationsList').clear(); }
             initAnnotations();
 
         }
@@ -549,10 +591,23 @@
 
         ViewVideo.EditingOptions.innerHTML = '';
 
+        placing = null;
+
         var _hint = document.createElement('div');
-        _hint.className = 'message active';
+        _hint.className = 'message active annotationsDragHint';
         _hint.innerHTML = '<span class="icon-annotations"></span> ' + labels['MessageHintDragAnnotations'];
         ViewVideo.EditingOptions.appendChild(_hint);
+
+        // Shown in place of the hint while the author chooses what to add at a place of the list (startPlacing)
+        var _note = document.createElement('div');
+        _note.className = 'message annotationsPlacingNote';
+        _note.innerHTML = '<span class="icon-annotations"></span> <span class="annotationsPlacingText"></span> '
+                        + '<button type="button" class="annotationsPlacingCancel">'+ labels['GenericCancel'] +'</button>';
+        _note.querySelector('.annotationsPlacingCancel').addEventListener('click', function() {
+            cancelPlacing();
+            ViewVideo.switchInfoTab('list');
+        });
+        ViewVideo.EditingOptions.appendChild(_note);
 
         var _aew = document.createElement('div');
         _aew.innerHTML = '<div class="overlayEditingTabs">'
@@ -571,6 +626,26 @@
 
 
         ViewVideo.EditingOptions.appendChild(annotationsEditingOptions);
+
+        // While a place of the list waits for its annotation, a click on a resource or a tile adds it there.
+        // Delegated: the picker renders its thumbs again after an upload. The thumbs' own buttons (preview, edit)
+        // stop their clicks, and a drag's last click is swallowed, so only a plain click gets here.
+        annotationsEditingOptions.addEventListener('click', function(evt) {
+
+            var thumb = evt.target.closest('.resourceThumb');
+
+            if (!placing || !thumb || !annotationsEditingOptions.contains(thumb) || evt.target.closest('button')) {
+                return;
+            }
+
+            var annotation = createAnnotation(thumb, placing.start, placing.end);
+
+            cancelPlacing();
+            selectAnnotation(annotation);
+            ViewVideo.switchInfoTab('list');
+            FrameTrail.module('HypervideoController').currentTime = annotation.data.start;
+
+        });
 
         FrameTrail.module('ResourceManager').renderResourcePicker(
             annotationsEditingOptions.querySelector('#ResourceList')
@@ -615,6 +690,8 @@
                         }
                     },
                     end: function(e) {
+                        // The click that ends the drag is no click on the tile
+                        ViewVideo.swallowNextClick();
                         e.target.classList.remove('dragPlaceholder');
                         if (dragClone) { dragClone.remove(); dragClone = null; }
                         document.body.classList.remove('ft-dragging');
@@ -686,119 +763,21 @@
                 ondragenter:      function(e) { e.target.classList.add('droppableHover'); var _sh = ViewVideo.PlayerProgress.querySelector('.ui-slider-handle'); if (_sh) _sh.classList.add('highlight'); },
                 ondragleave:      function(e) { e.target.classList.remove('droppableHover'); var _sh = ViewVideo.PlayerProgress.querySelector('.ui-slider-handle'); if (_sh) _sh.classList.remove('highlight'); },
                 ondrop: function(e) {
-                    var dragged = e.relatedTarget;
+                    var dragged = e.relatedTarget,
+                        HypervideoModel = FrameTrail.module('HypervideoModel'),
+                        span;
 
-                    var resourceID      = dragged.getAttribute('data-resourceID'),
-                        tile            = dragged.getAttribute('data-tile'),
-                        videoDuration   = FrameTrail.module('HypervideoModel').duration,
-                        startTime,
-                        endTime,
-                        newAnnotation;
-
-                        if (dragged.classList.contains('compareTimelineElement')) {
-                            startTime = parseFloat(dragged.getAttribute('data-start'));
-                            endTime   = parseFloat(dragged.getAttribute('data-end'));
-                        } else {
-                            startTime = FrameTrail.module('HypervideoController').currentTime;
-                            endTime   = (startTime + 4 > videoDuration) ? videoDuration : startTime + 4;
-                        }
-
-                        if (tile == 'text') {
-                            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
-                                "name":       labels['ResourceCustomTextHTML'],
-                                "type":       dragged.getAttribute('data-type'),
-                                "start":      startTime,
-                                "end":        endTime,
-                                "attributes": { "text": "" }
-                            });
-                        } else if (tile == 'html') {
-                            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
-                                "name":       labels['ResourceCustomHTML'],
-                                "type":       dragged.getAttribute('data-type'),
-                                "start":      startTime,
-                                "end":        endTime,
-                                "attributes": { "text": "" }
-                            });
-                        } else if (tile == 'quiz') {
-                            // Pauses at its start (ResourceQuiz.pauseByDefault): the question is asked there.
-                            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
-                                "name":       labels['ResourceTypeQuiz'],
-                                "type":       'quiz',
-                                "start":      startTime,
-                                "end":        endTime,
-                                "attributes": window.FrameTrailQuiz.newAttributes({
-                                    question: labels['SettingsQuizDefaultQuestion'],
-                                    answer1:  labels['SettingsQuizDefaultAnswer1'],
-                                    answer2:  labels['SettingsQuizDefaultAnswer2'],
-                                    answer3:  labels['SettingsQuizDefaultAnswer3']
-                                })
-                            });
-                        } else if (tile == 'location') {
-                            // The place is chosen in its properties (search, map)
-                            var locationType = FrameTrail.type('ResourceLocation').prototype;
-                            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
-                                "name":       locationType.defaultPlace.name,
-                                "type":       'location',
-                                "start":      startTime,
-                                "end":        endTime,
-                                "attributes": locationType.newAttributes()
-                            });
-                        } else if (!resourceID) {
-                            // A copy of another user's annotation: editing it must not change theirs
-                            var resourceData = dragged._originResourceData;
-                            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
-                                "name":       resourceData.name,
-                                "type":       resourceData.type,
-                                "src":        resourceData.src,
-                                "thumb":      resourceData.thumb,
-                                "start":      startTime,
-                                "end":        endTime,
-                                "attributes": JSON.parse(JSON.stringify(resourceData.attributes || {})),
-                                "tags":       JSON.parse(JSON.stringify(resourceData.tags || [])),
-                                "tagRelation": resourceData.tagRelation || null
-                            });
-                        } else {
-                            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
-                                "start":      startTime,
-                                "end":        endTime,
-                                "resourceId": resourceID
-                            });
-                        }
-
-                    newAnnotation.renderInDOM();
-                    newAnnotation.startEditing();
-                    updateStatesOfAnnotations(FrameTrail.module('HypervideoController').currentTime);
-                    stackTimelineView();
-                    FrameTrail.module('TimelineController').refreshMinimap();
-
-                    // Register undo command for adding annotation
-                    (function(annotationData) {
-                        var findAnnotation = function() {
-                            var annotations = FrameTrail.module('HypervideoModel').annotations;
-                            for (var i = 0; i < annotations.length; i++) {
-                                if (annotations[i].data.created === annotationData.created) {
-                                    return annotations[i];
-                                }
-                            }
-                            return null;
-                        };
-                        FrameTrail.module('UndoManager').register({
-                            category: 'annotations',
-                            description: labels['SidebarMyAnnotations'] + ' ' + labels['GenericAdd'],
-                            undo: function() {
-                                var annotation = findAnnotation();
-                                if (annotation) { deleteAnnotation(annotation, true); }
-                            },
-                            redo: function() {
-                                var restoredAnnotation = FrameTrail.module('HypervideoModel').newAnnotation(annotationData, true);
-                                restoredAnnotation.renderInDOM();
-                                restoredAnnotation.startEditing();
-                                updateStatesOfAnnotations(FrameTrail.module('HypervideoController').currentTime);
-                                stackTimelineView();
-                                FrameTrail.module('TimelineController').refreshMinimap();
-                            }
+                    if (dragged.classList.contains('compareTimelineElement')) {
+                        // Another user's annotation keeps its time
+                        span = { start: parseFloat(dragged.getAttribute('data-start')), end: parseFloat(dragged.getAttribute('data-end')) };
+                    } else {
+                        span = window.FrameTrailAnnotationList.at(FrameTrail.module('HypervideoController').currentTime, {
+                            start: HypervideoModel.offsetIn,
+                            end:   HypervideoModel.offsetIn + HypervideoModel.duration
                         });
-                    })(JSON.parse(JSON.stringify(newAnnotation.data)));
+                    }
+
+                    createAnnotation(dragged, span.start, span.end);
 
                     var _sh2 = ViewVideo.PlayerProgress.querySelector('.ui-slider-handle'); if (_sh2) _sh2.classList.remove('highlight');
                 }
@@ -808,6 +787,202 @@
 
             interact(ViewVideo.AnnotationTimeline).unset();
 
+        }
+
+    }
+
+
+    /**
+     * I add an annotation of the user from what was dragged onto the timeline or clicked while a place of the
+     * list waited for it: a thumb of the resource picker (data-resourceID), a tile of the custom annotations
+     * (data-tile) or another user's annotation (its data in _originResourceData, copied). I show it ready for
+     * editing and register the undo step.
+     *
+     * @method createAnnotation
+     * @param {HTMLElement} source
+     * @param {Number} startTime
+     * @param {Number} endTime
+     * @return {Annotation}
+     */
+    function createAnnotation(source, startTime, endTime) {
+
+        var resourceID = source.getAttribute('data-resourceID'),
+            tile       = source.getAttribute('data-tile'),
+            newAnnotation;
+
+        if (tile == 'text') {
+            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
+                "name":       labels['ResourceCustomTextHTML'],
+                "type":       source.getAttribute('data-type'),
+                "start":      startTime,
+                "end":        endTime,
+                "attributes": { "text": "" }
+            });
+        } else if (tile == 'html') {
+            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
+                "name":       labels['ResourceCustomHTML'],
+                "type":       source.getAttribute('data-type'),
+                "start":      startTime,
+                "end":        endTime,
+                "attributes": { "text": "" }
+            });
+        } else if (tile == 'quiz') {
+            // Pauses at its start (ResourceQuiz.pauseByDefault): the question is asked there.
+            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
+                "name":       labels['ResourceTypeQuiz'],
+                "type":       'quiz',
+                "start":      startTime,
+                "end":        endTime,
+                "attributes": window.FrameTrailQuiz.newAttributes({
+                    question: labels['SettingsQuizDefaultQuestion'],
+                    answer1:  labels['SettingsQuizDefaultAnswer1'],
+                    answer2:  labels['SettingsQuizDefaultAnswer2'],
+                    answer3:  labels['SettingsQuizDefaultAnswer3']
+                })
+            });
+        } else if (tile == 'location') {
+            // The place is chosen in its properties (search, map)
+            var locationType = FrameTrail.type('ResourceLocation').prototype;
+            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
+                "name":       locationType.defaultPlace.name,
+                "type":       'location',
+                "start":      startTime,
+                "end":        endTime,
+                "attributes": locationType.newAttributes()
+            });
+        } else if (!resourceID) {
+            // A copy of another user's annotation: editing it must not change theirs
+            var resourceData = source._originResourceData;
+            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
+                "name":       resourceData.name,
+                "type":       resourceData.type,
+                "src":        resourceData.src,
+                "thumb":      resourceData.thumb,
+                "start":      startTime,
+                "end":        endTime,
+                "attributes": JSON.parse(JSON.stringify(resourceData.attributes || {})),
+                "tags":       JSON.parse(JSON.stringify(resourceData.tags || [])),
+                "tagRelation": resourceData.tagRelation || null
+            });
+        } else {
+            newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
+                "start":      startTime,
+                "end":        endTime,
+                "resourceId": resourceID
+            });
+        }
+
+        newAnnotation.renderInDOM();
+        newAnnotation.startEditing();
+        updateStatesOfAnnotations(FrameTrail.module('HypervideoController').currentTime);
+        stackTimelineView();
+        FrameTrail.module('TimelineController').refreshMinimap();
+
+        // Register undo command for adding annotation
+        (function(annotationData) {
+            var findAnnotation = function() {
+                var annotations = FrameTrail.module('HypervideoModel').annotations;
+                for (var i = 0; i < annotations.length; i++) {
+                    if (annotations[i].data.created === annotationData.created) {
+                        return annotations[i];
+                    }
+                }
+                return null;
+            };
+            FrameTrail.module('UndoManager').register({
+                category: 'annotations',
+                description: labels['SidebarMyAnnotations'] + ' ' + labels['GenericAdd'],
+                undo: function() {
+                    var annotation = findAnnotation();
+                    if (annotation) { deleteAnnotation(annotation, true); }
+                },
+                redo: function() {
+                    var restoredAnnotation = FrameTrail.module('HypervideoModel').newAnnotation(annotationData, true);
+                    restoredAnnotation.renderInDOM();
+                    restoredAnnotation.startEditing();
+                    updateStatesOfAnnotations(FrameTrail.module('HypervideoController').currentTime);
+                    stackTimelineView();
+                    FrameTrail.module('TimelineController').refreshMinimap();
+                }
+            });
+        })(JSON.parse(JSON.stringify(newAnnotation.data)));
+
+        return newAnnotation;
+
+    }
+
+
+    /**
+     * I start choosing what to add at a place of the list (its "+"): the Add tab opens and says so in place of
+     * its hint, and the next click on a resource or a tile there adds the annotation at that time (see the click
+     * listener in initEditOptions). Dragging onto the timeline works as ever meanwhile. cancelPlacing() ends it.
+     *
+     * @method startPlacing
+     * @param {Object} slot { start, end }, absolute seconds (FrameTrailAnnotationList.slot)
+     */
+    function startPlacing(slot) {
+
+        var note = ViewVideo.EditingOptions.querySelector('.annotationsPlacingNote'),
+            hint = ViewVideo.EditingOptions.querySelector('.annotationsDragHint');
+
+        if (!slot || !note || FrameTrail.getState('editMode') !== 'annotations') { return; }
+
+        var time = FrameTrail.module('TimelineController').formatTime(
+            Math.max(0, slot.start - FrameTrail.module('HypervideoModel').offsetIn)
+        );
+
+        note.querySelector('.annotationsPlacingText').textContent = labels['AnnotationListPlacing'].replace('%s', function() { return time; });
+        note.classList.add('active');
+        if (hint) { hint.classList.remove('active'); }
+
+        // First the tab (leaving another tab ends a placing), then the place
+        ViewVideo.switchInfoTab('add');
+        placing = { start: slot.start, end: slot.end };
+
+    }
+
+
+    /**
+     * I end choosing what to add at a place of the list, and say whether there was something to end. I do not
+     * change the tab: whoever cancels by hand (the note's button, Esc) goes back to the list.
+     *
+     * @method cancelPlacing
+     * @return {Boolean}
+     */
+    function cancelPlacing() {
+
+        var wasPlacing = !!placing,
+            note = ViewVideo.EditingOptions.querySelector('.annotationsPlacingNote'),
+            hint = ViewVideo.EditingOptions.querySelector('.annotationsDragHint');
+
+        placing = null;
+
+        if (note) { note.classList.remove('active'); }
+        if (hint) { hint.classList.add('active'); }
+
+        return wasPlacing;
+
+    }
+
+
+    /**
+     * ViewVideo tells me which tab of the edit panel is shown now (switchInfoTab): leaving the Add tab ends
+     * choosing what to add, and the list that comes back shows the selected annotation's row.
+     *
+     * @method infoTabChanged
+     * @param {String} tabName 'list', 'add' or 'properties'
+     */
+    function infoTabChanged(tabName) {
+
+        if (FrameTrail.getState('editMode') !== 'annotations') { return; }
+
+        if (tabName !== 'add') {
+            cancelPlacing();
+        }
+
+        var AnnotationsList = FrameTrail.module('AnnotationsList');
+        if (tabName === 'list' && AnnotationsList) {
+            AnnotationsList.revealSelected();
         }
 
     }
@@ -1716,7 +1891,11 @@
         renderAnnotationTimelines:   renderAnnotationTimelines,
         plainTextOf:                 plainTextOf,
         selectAnnotation:            selectAnnotation,
+        openProperties:              openProperties,
         ownAnnotations:              ownAnnotations,
+        startPlacing:                startPlacing,
+        cancelPlacing:               cancelPlacing,
+        infoTabChanged:              infoTabChanged,
 
         /**
          * An annotation can be selected to be

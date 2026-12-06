@@ -1004,16 +1004,33 @@ FrameTrail.defineType(
                  */
                 _syncTagLabel: function(thumbElement, contentItem) {
 
+                    var ids = (contentItem && contentItem.data && contentItem.data.tags) || [];
+
+                    this._tagLine(thumbElement, (this.contentViewData.showTags === true) ? ids : []);
+
+                },
+
+
+                /**
+                 * I put the line of tag labels (.resourceTags, see _syncTagLabel) above a thumbnail's title, for the
+                 * tags given that are defined, and remove the line it had. I use nothing of a view, so the list of
+                 * annotations in the annotations edit mode calls me on the prototype.
+                 *
+                 * @method _tagLine
+                 * @param {HTMLElement} thumbElement
+                 * @param {Array} ids tag ids; none: no line
+                 */
+                _tagLine: function(thumbElement, ids) {
+
                     if (!thumbElement) { return; }
 
                     Array.from(thumbElement.children).forEach(function(child) {
                         if (child.classList.contains('resourceTags')) { child.remove(); }
                     });
 
-                    var TagModel = FrameTrail.module('TagModel'),
-                        ids      = (contentItem && contentItem.data && contentItem.data.tags) || [];
+                    var TagModel = FrameTrail.module('TagModel');
 
-                    if (this.contentViewData.showTags !== true || !TagModel || !ids.length) { return; }
+                    if (!TagModel || !ids || !ids.length) { return; }
 
                     var line = document.createElement('div');
                     line.className = 'resourceTags';

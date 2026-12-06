@@ -67,8 +67,12 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                </div>'
                         + '                <div class="infoAreaRight">'
                         + '                    <div class="infoAreaRightTabBar">'
+                        + '                        <div class="infoAreaRightTab" data-tab="list" style="display: none;"><span class="icon-list-bullet"></span> '+ labels['GenericAnnotationCollection'] +'</div>'
                         + '                        <div class="infoAreaRightTab active" data-tab="add"><span class="icon-plus"></span> '+ labels['GenericAdd'] +'</div>'
                         + '                        <div class="infoAreaRightTab" data-tab="properties"><span class="icon-list"></span> '+ labels['GenericProperties'] +'</div>'
+                        + '                    </div>'
+                        + '                    <div class="infoAreaRightTabContent" data-tab="list">'
+                        + '                        <div class="editingList"></div>'
                         + '                    </div>'
                         + '                    <div class="infoAreaRightTabContent active" data-tab="add">'
                         + '                        <div class="editingOptions"></div>'
@@ -189,6 +193,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         PairingButton               = domElement.querySelector('.pairingButton'),
         InfoAreaRight               = domElement.querySelector('.infoAreaRight'),
         EditingOptions              = domElement.querySelector('.editingOptions'),
+        EditingList                 = domElement.querySelector('.editingList'),
         OtherUsersContainer         = domElement.querySelector('.otherUsersContainer'),
         HypervideoLayoutContainer   = domElement.querySelector('.hypervideoLayoutContainer'),
 
@@ -501,11 +506,17 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     });
 
     /**
-     * I switch the active tab in the infoAreaRight panel.
+     * I switch the active tab in the infoAreaRight panel. The list of annotations ('list') is a tab of the
+     * annotations edit mode only: elsewhere I show 'add' for it.
      * @method switchInfoTab
-     * @param {String} tabName - Either 'properties' or 'add'
+     * @param {String} tabName - 'list', 'add' or 'properties'
      */
     function switchInfoTab(tabName) {
+
+        if (tabName === 'list' && InfoAreaRight.querySelector('.infoAreaRightTab[data-tab="list"]').style.display === 'none') {
+            tabName = 'add';
+        }
+
         InfoAreaRight.querySelectorAll('.infoAreaRightTab').forEach(function(el) { el.classList.remove('active'); });
         InfoAreaRight.querySelector('.infoAreaRightTab[data-tab="'+ tabName +'"]').classList.add('active');
         InfoAreaRight.querySelectorAll('.infoAreaRightTabContent').forEach(function(el) { el.classList.remove('active'); });
@@ -517,9 +528,41 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         var propertiesTab = InfoAreaRight.querySelector('.infoAreaRightTab[data-tab="properties"]');
         if (tabName === 'properties') {
             propertiesTab.style.visibility = '';
-        } else if (!EditPropertiesContainer.classList.contains('active')) {
-            propertiesTab.style.visibility = 'hidden';
+            // Controls rendered while their tab was not shown had no size to measure
+            var cm6Wrapper = EditPropertiesContainer.querySelector('.cm6-wrapper');
+            if (cm6Wrapper && cm6Wrapper._cm6view) { cm6Wrapper._cm6view.requestMeasure(); }
+        } else {
+            propertiesTab.style.visibility = EditPropertiesContainer.classList.contains('active') ? '' : 'hidden';
         }
+
+        // The annotations editor ends what belongs to a tab that is left (choosing what to add), and shows the
+        // selected annotation's row when its list comes back
+        var AnnotationsController = FrameTrail.module('AnnotationsController');
+        if (AnnotationsController && AnnotationsController.infoTabChanged) {
+            AnnotationsController.infoTabChanged(tabName);
+        }
+
+    }
+
+    /**
+     * I return the name of the tab shown in the infoAreaRight panel.
+     * @method getInfoTab
+     * @return {String} 'list', 'add' or 'properties'
+     */
+    function getInfoTab() {
+        var tab = InfoAreaRight.querySelector('.infoAreaRightTab.active');
+        return tab ? tab.dataset.tab : 'add';
+    }
+
+    /**
+     * I leave the properties tab when it is the one shown (its item was deselected): for the list of annotations
+     * in the annotations edit mode, for 'add' elsewhere. Another tab stays as it is, and the properties tab's
+     * button goes with the properties.
+     * @method closePropertiesTab
+     */
+    function closePropertiesTab() {
+        var shown = getInfoTab();
+        switchInfoTab(shown === 'properties' ? 'list' : shown);
     }
 
     var layoutAreasButton = Controls.querySelector('.layoutAreasButton');
@@ -1592,6 +1635,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         InfoAreaRight.classList.add('active');
         EditPropertiesContainer.style.display = 'flex';
         InfoAreaRight.querySelector('.infoAreaRightTab[data-tab="properties"]').style.visibility = 'hidden';
+        // The list of annotations is the annotations mode's tab (enterAnnotationMode shows it)
+        InfoAreaRight.querySelector('.infoAreaRightTab[data-tab="list"]').style.display = 'none';
         switchInfoTab('add');
 
         // Initialize timeline controls (shared across all edit modes)
@@ -1715,6 +1760,11 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
     function enterAnnotationMode() {
         initEditMode();
         AnnotationTimeline.classList.add('editable');
+
+        // The mode opens with the list of annotations. Set here and not by the AnnotationsController: the order
+        // in which the modules hear of an edit mode is not theirs to rely on.
+        InfoAreaRight.querySelector('.infoAreaRightTab[data-tab="list"]').style.display = '';
+        switchInfoTab('list');
 
         EditPropertiesContainer.setAttribute('data-editmode', 'annotations');
     }
@@ -2491,6 +2541,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         updateCircularProgress:         updateCircularProgress,
         toggleNativeFullscreenState:    toggleNativeFullscreenState,
         switchInfoTab:                  switchInfoTab,
+        closePropertiesTab:             closePropertiesTab,
 
         slidePositionUp:         slidePositionUp,
         slidePositionDown:       slidePositionDown,
@@ -2595,6 +2646,18 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
          * @type HTMLElement
          */
         get EditingOptions()    { return EditingOptions },
+        /**
+         * I contain the EditingList element (the list of annotations in the annotations edit mode).
+         * @attribute EditingList
+         * @type HTMLElement
+         */
+        get EditingList()       { return EditingList },
+        /**
+         * The name of the tab shown in the edit panel: 'list', 'add' or 'properties'.
+         * @attribute infoTab
+         * @type String
+         */
+        get infoTab()           { return getInfoTab() },
         /**
          * I contain the HypervideoLayoutContainer element.
          * @attribute HypervideoLayoutContainer

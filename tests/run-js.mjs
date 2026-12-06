@@ -3,7 +3,7 @@
  * in schemas/ (with FrameTrailSchema), through FrameTrailSerializer and
  * FrameTrailLint, plus unit tests of FrameTrailSchema, FrameTrailSerializer,
  * FrameTrailHTMLFormat, FrameTrailMarkup, FrameTrailImport, FrameTrailLint, FrameTrailKeyframes, FrameTrailWebVTT,
- * FrameTrailRingLayout, FrameTrailAreaOpening, FrameTrailQuiz and FrameTrailPairing, the pairing broker contract against the stub in
+ * FrameTrailRingLayout, FrameTrailAreaOpening, FrameTrailAnnotationList, FrameTrailQuiz and FrameTrailPairing, the pairing broker contract against the stub in
  * scripts/pairing-broker.mjs, and the storage adapters of a local folder and
  * a project file against an in-memory File System Access API.
  * No dependencies, Node 20 or later:
@@ -37,6 +37,7 @@ const Serializer = require('../src/_shared/frametrail-core/serialization/FrameTr
 const Keyframes  = require('../src/_shared/frametrail-core/serialization/FrameTrailKeyframes.js');
 const RingLayout = require('../src/_shared/frametrail-core/layout/FrameTrailRingLayout.js');
 const AreaOpening = require('../src/_shared/frametrail-core/layout/FrameTrailAreaOpening.js');
+const AnnotationList = require('../src/_shared/frametrail-core/annotations/FrameTrailAnnotationList.js');
 const HTMLFormat = require('../src/_shared/frametrail-core/serialization/FrameTrailHTMLFormat.js');
 const Markup     = require('../src/_shared/frametrail-core/markup/FrameTrailMarkup.js');
 const Import     = require('../src/_shared/frametrail-core/serialization/FrameTrailImport.js');
@@ -2129,6 +2130,116 @@ describe('FrameTrailAreaOpening', () => {
         assert.deepEqual(opens(views, [116.1, [117, false, 1], [118.2, false, 1], [123.13, false, 1], [127.2, false, 1], [141.93, false, 1], [142, false, 1]]), [true, true, null, null, null, null, false], 'picked at 117, EN stays to the end of the passage (its window runs on to 141.93: 131.16 is within the gap)');
         assert.deepEqual(opens(views, [172, 175.1, 178.11, 180]), [true, false, null, null], 'SK: a note with the tag english only leaves the area closed');
         assert.deepEqual(opens(views, [[250, false, 1], [253.36, false, 1], [253.99, false, 1]]), [false, null, true], 'EN: open at 254.0, not at 253.4');
+    });
+
+});
+
+describe('FrameTrailAnnotationList', () => {
+
+    const span = (start, end) => ({ start, end });
+    // A clip of 50 s that starts 100 s into its media: all times are absolute.
+    const clip = { start: 100, end: 150, playhead: 120 };
+
+    test('the list is in time order, and annotations that start together in the order they were made', () => {
+        const list = [{ start: 20, created: 5 }, { start: 10, created: 9 }, { start: 20, created: 3 }, { start: 10, created: 2 }];
+        assert.deepEqual(list.slice().sort(AnnotationList.compare), [list[3], list[1], list[2], list[0]]);
+        assert.equal(AnnotationList.compare({ start: 1, created: 'b' }, { start: 1, created: 'a' }), 1);
+        assert.equal(AnnotationList.compare({ start: 1 }, { start: 1 }), 0);
+    });
+
+    test('an annotation added at a time starts there and lasts four seconds, inside the clip', () => {
+        assert.deepEqual(AnnotationList.at(120, clip), span(120, 124));
+        assert.deepEqual(AnnotationList.at(148, clip), span(148, 150), 'cut at the clip\'s end');
+        assert.deepEqual(AnnotationList.at(149.5, clip), span(146, 150), 'the last four seconds where less than one is left');
+        assert.deepEqual(AnnotationList.at(150, clip), span(146, 150));
+        assert.deepEqual(AnnotationList.at(20, clip), span(100, 104), 'a time before the clip is its start');
+        assert.deepEqual(AnnotationList.at(999, clip), span(146, 150));
+        assert.deepEqual(AnnotationList.at(1, { start: 0, end: 2.5 }), span(1, 2.5));
+        assert.deepEqual(AnnotationList.at(2, { start: 0, end: 2.5 }), span(0, 2.5), 'a clip shorter than four seconds');
+    });
+
+    test('an empty list adds at the playhead', () => {
+        assert.deepEqual(AnnotationList.slot(null, null, clip), span(120, 124));
+        assert.deepEqual(AnnotationList.slot(null, null, { ...clip, playhead: 149.8 }), span(146, 150));
+        assert.deepEqual(AnnotationList.slot(null, null, { ...clip, playhead: 3 }), span(100, 104));
+    });
+
+    test('above the first row it ends where that one starts, if there is room', () => {
+        assert.deepEqual(AnnotationList.slot(null, span(110, 115), clip), span(106, 110));
+        assert.deepEqual(AnnotationList.slot(null, span(102, 115), clip), span(100, 102), 'not before the clip\'s start');
+        assert.equal(AnnotationList.slot(null, span(100.5, 115), clip), null, 'less than a second of room is no place');
+        assert.equal(AnnotationList.slot(null, span(100, 115), clip), null);
+        assert.equal(AnnotationList.slot(null, span(90, 115), clip), null, 'a first annotation from before the clip');
+    });
+
+    test('between two rows it starts where the upper one ends and fills the gap up to four seconds', () => {
+        assert.deepEqual(AnnotationList.slot(span(110, 115), span(130, 135), clip), span(115, 119));
+        assert.deepEqual(AnnotationList.slot(span(110, 115), span(117, 135), clip), span(115, 117), 'shortened to the gap');
+        assert.deepEqual(AnnotationList.slot(span(110, 115), span(116, 135), clip), span(115, 116), 'a gap of one second is used');
+    });
+
+    test('without a gap it starts midway between the two starts and lasts four seconds', () => {
+        assert.deepEqual(AnnotationList.slot(span(110, 115), span(115.5, 135), clip), span(112.75, 116.75), 'a gap below one second');
+        assert.deepEqual(AnnotationList.slot(span(110, 115), span(115, 135), clip), span(112.5, 116.5), 'touching');
+        assert.deepEqual(AnnotationList.slot(span(110, 130), span(120, 135), clip), span(115, 119), 'overlapping');
+        assert.deepEqual(AnnotationList.slot(span(110, 130), span(110, 135), clip), span(110, 114), 'the same start: at that start');
+        assert.deepEqual(AnnotationList.slot(span(146, 150), span(148, 150), clip), span(147, 150), 'cut at the clip\'s end');
+    });
+
+    test('below the last row it starts where that one ends', () => {
+        assert.deepEqual(AnnotationList.slot(span(110, 115), null, clip), span(115, 119));
+        assert.deepEqual(AnnotationList.slot(span(140, 148), null, clip), span(148, 150), 'cut at the clip\'s end');
+        assert.deepEqual(AnnotationList.slot(span(140, 150), null, clip), span(146, 150), 'no room left: the last four seconds');
+        assert.deepEqual(AnnotationList.slot(span(148, 150), null, clip), span(148, 150), 'not before the last row\'s start');
+        assert.deepEqual(AnnotationList.slot(span(120, 149.5), null, clip), span(146, 150));
+    });
+
+    test('a place outside the clip gives a span inside it', () => {
+        assert.deepEqual(AnnotationList.slot(span(160, 170), null, clip), span(146, 150), 'an annotation kept behind a shortened end');
+        assert.deepEqual(AnnotationList.slot(span(155, 160), span(165, 170), clip), span(146, 150));
+        assert.deepEqual(AnnotationList.slot(span(80, 85), span(90, 95), clip), span(100, 104));
+        assert.deepEqual(AnnotationList.slot(span(149.9, 150), span(150, 150), clip), span(146, 150));
+    });
+
+    test('what is added lands at the place it was added at', () => {
+        // Lists of annotations inside the clip, some overlapping, some touching; none start together (see the limit below).
+        let seed = 7;
+        const random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+        for (let round = 0; round < 200; round++) {
+            const count = 1 + Math.floor(random() * 6);
+            const list = [];
+            for (let i = 0; i < count; i++) {
+                const start = 100 + Math.round(random() * 480) / 10;
+                if (list.some((item) => item.start === start)) { continue; }
+                list.push({ start, end: Math.min(150, start + Math.round(random() * 80) / 10), created: i + 1 });
+            }
+            list.sort(AnnotationList.compare);
+            for (let place = 0; place <= list.length; place++) {
+                const added = AnnotationList.slot(list[place - 1] || null, list[place] || null, clip);
+                if (!added) {
+                    assert.equal(place, 0, 'only the place above the first row can be missing');
+                    continue;
+                }
+                assert.ok(added.start >= 100 && added.end <= 150 && added.end > added.start, 'inside the clip: ' + JSON.stringify(added));
+                // The last 4 s of the clip are the answer where nothing else fits; the place is kept wherever there is room.
+                if (added.end - added.start < AnnotationList.MIN_LENGTH || (list[place - 1] && list[place - 1].start > 146)) { continue; }
+                const sorted = list.concat([{ ...added, created: 99 }]).sort(AnnotationList.compare);
+                assert.equal(sorted.findIndex((item) => item.created === 99), place, JSON.stringify({ list, place, added }));
+            }
+        }
+    });
+
+    test('between two rows that start together it comes after both', () => {
+        const list = [{ start: 110, end: 120, created: 1 }, { start: 110, end: 125, created: 2 }];
+        const added = AnnotationList.slot(list[0], list[1], clip);
+        const sorted = list.concat([{ ...added, created: 99 }]).sort(AnnotationList.compare);
+        assert.equal(sorted.findIndex((item) => item.created === 99), 2);
+    });
+
+    test('the given spans and range are not changed', () => {
+        const above = span(110, 115), below = span(130, 135), range = { ...clip };
+        AnnotationList.slot(above, below, range);
+        assert.deepEqual([above, below, range], [span(110, 115), span(130, 135), clip]);
     });
 
 });

@@ -470,7 +470,12 @@ FrameTrail.defineModule('InteractionController', function(FrameTrail){
                 FrameTrail.module('OverlaysController').overlayInFocus = null;
                 break;
             case 'annotations':
-                FrameTrail.module('AnnotationsController').annotationInFocus = null;
+                // First what was begun (choosing what to add at a place of the list), then the selection
+                if (FrameTrail.module('AnnotationsController').cancelPlacing()) {
+                    FrameTrail.module('ViewVideo').switchInfoTab('list');
+                } else {
+                    FrameTrail.module('AnnotationsController').annotationInFocus = null;
+                }
                 break;
             case 'transcripts':
                 FrameTrail.module('TranscriptsEditor').selectCue(null);

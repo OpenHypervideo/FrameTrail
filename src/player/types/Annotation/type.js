@@ -160,6 +160,11 @@ FrameTrail.defineType(
                     // Set label from resourceItem
                     this.timelineElement.querySelector('.timelineElementLabel').textContent = this.resourceItem.getDisplayLabel();
 
+                    // My row in the list of annotations (the annotations edit mode) shows the same
+                    if (this._listRow) {
+                        FrameTrail.module('AnnotationsList').updateRow(this);
+                    }
+
                 },
 
 
@@ -211,6 +216,12 @@ FrameTrail.defineType(
                         this.timelineElement.classList.add('previewPositionLeft');
                     } else if (positionLeft > 90) {
                         this.timelineElement.classList.add('previewPositionRight');
+                    }
+
+                    // My row in the list of annotations shows my time (it moves to its place when the timeline is
+                    // stacked again, which every finished change of a time does)
+                    if (this._listRow) {
+                        FrameTrail.module('AnnotationsList').syncTime(this);
                     }
 
                 },
@@ -424,6 +435,7 @@ FrameTrail.defineType(
                                 FrameTrail.module('HypervideoController').currentTime = newStartValue;
                                 FrameTrail.module('AnnotationsController').updateControlsStart(newStartValue);
                                 FrameTrail.module('AnnotationsController').updateControlsEnd(newEndValue);
+                                FrameTrail.module('AnnotationsList').syncTime(self, newStartValue, newEndValue);
 
                             },
 
@@ -602,10 +614,12 @@ FrameTrail.defineType(
                                     newValue = ((leftPercent + widthPercent) * (videoDuration / 100)) + HypervideoModel.offsetIn;
                                     FrameTrail.module('HypervideoController').currentTime = newValue;
                                     FrameTrail.module('AnnotationsController').updateControlsEnd(newValue);
+                                    FrameTrail.module('AnnotationsList').syncTime(self, undefined, newValue);
                                 } else {
                                     newValue = (leftPercent * (videoDuration / 100)) + HypervideoModel.offsetIn;
                                     FrameTrail.module('HypervideoController').currentTime = newValue;
                                     FrameTrail.module('AnnotationsController').updateControlsStart(newValue);
+                                    FrameTrail.module('AnnotationsList').syncTime(self, newValue, undefined);
                                 }
 
                             },

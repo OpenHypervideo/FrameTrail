@@ -102,6 +102,7 @@ CSS_FILES=(
     "player/modules/HypervideoTransition/style.css"
     "player/modules/ChaptersController/style.css"
     "player/modules/TranscriptsEditor/style.css"
+    "player/modules/AnnotationsList/style.css"
     "player/modules/ViewLayout/style.css"
     "player/modules/HypervideoSettingsDialog/style.css"
     "player/modules/AdminSettingsDialog/style.css"
@@ -142,6 +143,7 @@ JS_FILES=(
     "_shared/frametrail-core/variables/FrameTrailVariables.js"
     "_shared/frametrail-core/layout/FrameTrailRingLayout.js"
     "_shared/frametrail-core/layout/FrameTrailAreaOpening.js"
+    "_shared/frametrail-core/annotations/FrameTrailAnnotationList.js"
     "_shared/frametrail-core/quiz/FrameTrailQuiz.js"
     "_shared/frametrail-core/transition/FrameTrailTransition.js"
     "_shared/frametrail-core/markup/FrameTrailMarkup.js"
@@ -238,6 +240,7 @@ JS_FILES=(
 
     # Player modules
     "player/modules/AnnotationsController/module.js"
+    "player/modules/AnnotationsList/module.js"
     "player/modules/PlayerLauncher/module.js"
     "player/modules/HypervideoModel/module.js"
     "player/modules/HypervideoController/module.js"

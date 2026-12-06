@@ -135,7 +135,8 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `PlayerLauncher` | Bootstrap and initialization orchestration |
 | `HypervideoModel` | Current hypervideo data model |
 | `HypervideoController` | Playback control, timing |
-| `AnnotationsController` | Annotation lifecycle management |
+| `AnnotationsController` | Annotation lifecycle management; the "annotations" edit mode: its timeline, selection, adding (a drop onto the timeline, or a click in the Add tab for a place chosen in the list) and deleting |
+| `AnnotationsList` | The list of the user's own annotations in the "annotations" edit mode's panel: rows as in a medium collection view, with time, tag labels, properties and delete buttons, and places to add between them; follows the timeline (selection, times, filters) |
 | `OverlaysController` | Overlay lifecycle management, Custom Overlay gallery |
 | `OverlayAnimator` | Runs overlay animations (CSS, video-synced): transitions, emphasis, text reveals, content animations, box motion and the outline that changes with it (a freeform hotspot's) |
 | `OverlayAnimationEditor` | Animation tab of the overlay properties panel, keyframe easing menu |
@@ -247,6 +248,12 @@ In the top and bottom areas chapters as steps, large chapter cards, quiz results
 `ViewVideo.adjustHypervideo()` fits the video into its container (`.videoContainer`): it sets the size of the `<video>` in pixels, and with it the scale of the overlays, the captions and the layout of the content views. State handlers call it when they change the room the video has. Much of that takes several frames, though: a layout area opens with a CSS transition, the sidebar and an extension's side panel slide in, the areas ease to a new window size. So `ViewVideo` also watches the container with a ResizeObserver (`followVideoContainer()`) and fits the video again in every frame that shows the container at another size. The observer reports after a frame's layout and before its paint: the video moves with its container, and nothing has to guess when a transition is over. A new panel or area needs no call of its own: it changes the layout, and the video follows.
 
 Where a change moves the video in one step (another edit mode, the ring around the video appearing or going, details opening), `ViewVideo.glideVideo()` is called right before it: the layout changes at once, as before, and the video is shown at its old place and moves to the new one in 200 ms (a transform on `.hypervideo`, started before anything is painted). Viewers who asked their system for less motion get the change without it.
+
+### The List of Annotations
+
+In the edit mode `annotations` the edit panel opens with a list of the user's own annotations (`AnnotationsList`, in `ViewVideo.EditingList`, the panel's first tab beside Add and Properties), which shows what the annotation timeline shows: the same annotations (the timeline's filters leave rows out too), the same selection, the same times while a bar is dragged. A row is drawn by the rules of a medium collection view of the player's left and right areas (`ContentView/style.css`), in the editor's palette. The list only draws: `AnnotationsController` selects, adds and deletes, and calls `AnnotationsList.refresh()` at the end of `stackTimelineView()`, where every change of the annotations, their times and the filters ends; an annotation and its row point at each other, so rows are kept and only moved. Selecting keeps the panel's tab (`ViewVideo.switchInfoTab()`, `closePropertiesTab()`): the properties open by a row's pencil or by their tab.
+
+An annotation is added from the list at a place: the "+" between two rows or the button at its end starts `AnnotationsController.startPlacing(slot)`, the Add tab says what it waits for, and a click on a resource or a custom tile there calls `createAnnotation(source, start, end)`, the same function a drop onto the timeline calls. The order of the rows and the time of a place are the pure `FrameTrailAnnotationList` (`src/_shared/frametrail-core/annotations/`, tested in Node): `compare()` (by start, then by `created`), `slot(above, below, range)` (from the end of the row above, four seconds or the gap up to the row below; midway between the two starts where there is no gap of a second) and `at(time, range)` (a drop, an empty list), all inside the clip.
 
 ### Edit API
 
