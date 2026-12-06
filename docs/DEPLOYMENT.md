@@ -331,6 +331,8 @@ FrameTrail.init({
 
 **CORS requirement:** The CDN must send `Access-Control-Allow-Origin: *` (or your page's origin) for the JSON files under `_data/`. File uploads and user management are unavailable in static mode.
 
+**The folder's CSS and its users:** a page beside its `_data` links the folder's CSS itself (`<link rel="stylesheet" href="_data/custom.css">`), so it applies from the first paint. Where the page links no stylesheet at the folder's `custom.css` (a `dataPath` on another site), FrameTrail reads it from the folder. `users.json` is never read in static mode: it holds the accounts (e-mail addresses, password hashes), which a server never serves and a static host should not publish. Pass the names and colours the annotations' authors are shown with as `users: { '2': { name: 'Ada', color: '339966' }, … }` (the keys are the user ids of the annotation files).
+
 ### Inline on a Page (full data, no server)
 
 Pass all hypervideo and resource data directly via init options, bypassing the `_data/` directory entirely. This works in every storage mode and is the primary approach for in-memory mode (Option 4).

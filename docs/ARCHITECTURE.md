@@ -433,6 +433,8 @@ All adapters implement the same interface, so the rest of the application doesn'
      - Nothing remembered, or permission must be asked (that needs a click) → `'needsFolder'`: the storage dialog (`StorageManager.openStorageDialog()`) offers Reopen, Select Folder, Open Project File and New Project File
    - File System Access API not supported (Firefox/Safari) → `'download'`
 
+In `'static'` mode two files of the folder are not read through the adapter like the rest. `users.json` is never read: it holds the accounts (e-mail addresses, password and token hashes), which a server never serves and a static host should not have; the page passes the authors' names and colours with the `users` init option. `custom.css` is the page's to link (`<link href="_data/custom.css">`, styled from the first paint); only where no stylesheet of the page is the folder's `custom.css` (a `dataPath` on another site) does `PlayerLauncher` read it through the adapter into `style.FrameTrailGlobalCustomCSS` (`applyDataFolderCSS()`, which in a local folder and a project file always replaces the page's link).
+
 In `'download'` and `'static'` modes data is stored in memory and users can export their work with Export (a folder export offers to continue in that folder, `'local'` mode; a page opened from the disk saves into its own file, `'file'` mode). Once a folder or project file is chosen in `'needsFolder'` mode, the state transitions to `'local'` or `'file'`. `StorageManager.isLocal()` is true for both: the data is read and written through the adapter. Code that needs real files beside the data (uploads, blob URLs of media) checks for `'local'`.
 
 ### Changes Made Outside the Editor
@@ -643,6 +645,10 @@ FrameTrail.init({
                                     // texts), resources, tag definitions, overview map and global CSS
     resources:      [{ /* … */ }], // Resource pool definitions (see below)
     tagdefinitions: null,           // Tag definitions (loaded from server if null)
+    users:          null,           // The names and colours of the annotations' authors,
+                                    // { '<user id>': { name, color } } (colour as hex without #).
+                                    // Read from users.json only on a server (userGet) and in a local
+                                    // folder; static and inline data need them here
     variables:      null,           // Viewer variables for data given inline: their declarations, as
                                     // hypervideos/_index.json → variables (DATA-MODEL.md). Data that is
                                     // loaded, and a bundle, bring their own

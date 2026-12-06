@@ -297,7 +297,7 @@
             return;
         }
 
-        applyLocalGlobalCSS();
+        applyDataFolderCSS();
 
         // Sync login state now that storageMode is known.
         // UserManagement.isLoggedIn() ran at module-init time before storageMode
@@ -770,38 +770,95 @@
             // Another folder: its load starts from the beginning
             bootRun = Progress.start(FrameTrail.module('RouteNavigation').hypervideoID ? 'video' : 'overview');
             Progress.reach('storage', bootRun);
-            applyLocalGlobalCSS();
+            applyDataFolderCSS();
             continueLoading();
         });
     }
 
 
+    // The global CSS element when I made it (globalCSSElement), removed with the instance;
+    // a read that answers after that makes none
+    var madeGlobalCSS = null,
+        unloaded      = false;
+
     /**
-     * The global CSS of a local folder or project file (custom.css) goes into
-     * the element the settings dialog edits, instead of the stylesheet the
-     * page links to (index.html's _data/custom.css, which is not the
-     * project's).
+     * The global CSS of the data folder (custom.css) goes into the element
+     * the settings dialog edits and exports read:
      *
-     * @method applyLocalGlobalCSS
+     * - a local folder or project file: always, instead of the stylesheet
+     *   the page links to (index.html's _data/custom.css, which is not the
+     *   project's);
+     * - static mode: only when no stylesheet of the page is the folder's
+     *   custom.css, as for a page whose dataPath is a folder elsewhere (on
+     *   another site). A page beside its _data links it itself, styled from
+     *   the first paint; that link stays, and so do the page's other links.
+     *   A folder without the file adds nothing.
+     *
+     * @method applyDataFolderCSS
      * @private
      */
-    function applyLocalGlobalCSS() {
+    function applyDataFolderCSS() {
 
-        if (!FrameTrail.module('StorageManager').isLocal()) return;
+        var StorageManager = FrameTrail.module('StorageManager');
 
-        FrameTrail.module('StorageManager').getAdapter().readText('custom.css').catch(function() {
-            return '';
-        }).then(function(css) {
-            var link    = document.head.querySelector('link[href$="custom.css"]'),
-                styleEl = document.head.querySelector('style.FrameTrailGlobalCustomCSS');
-            if (link) { link.remove(); }
-            if (!styleEl) {
-                styleEl = document.createElement('style');
-                styleEl.className = 'FrameTrailGlobalCustomCSS';
-                document.head.appendChild(styleEl);
-            }
-            styleEl.textContent = css;
+        if (StorageManager.isLocal()) {
+            StorageManager.getAdapter().readText('custom.css').catch(function() {
+                return '';
+            }).then(function(css) {
+                if (unloaded) { return; }
+                var link = document.head.querySelector('link[href$="custom.css"]');
+                if (link) { link.remove(); }
+                globalCSSElement().textContent = css;
+            });
+            return;
+        }
+
+        if (FrameTrail.getState('storageMode') !== 'static' || pageLinksDataFolderCSS()
+            || document.head.querySelector('style.FrameTrailGlobalCustomCSS')) {
+            return;
+        }
+        StorageManager.getAdapter().readText('custom.css').then(function(css) {
+            if (!unloaded) { globalCSSElement().textContent = css; }
+        }, function() {});
+
+    }
+
+    /**
+     * Whether a stylesheet the page links is the data folder's custom.css
+     * (compared as absolute addresses, without query and fragment).
+     *
+     * @method pageLinksDataFolderCSS
+     * @private
+     * @return {Boolean}
+     */
+    function pageLinksDataFolderCSS() {
+
+        var bare = function(url) { return String(url).split('#')[0].split('?')[0]; },
+            folderCSS = bare(FrameTrail.module('RouteNavigation').resolveDataURL('custom.css'));
+
+        return Array.prototype.some.call(document.querySelectorAll('link[rel~="stylesheet"][href]'), function(link) {
+            return bare(link.href) === folderCSS;
         });
+
+    }
+
+    /**
+     * The element that holds the global CSS (made when missing).
+     *
+     * @method globalCSSElement
+     * @private
+     * @return {HTMLStyleElement}
+     */
+    function globalCSSElement() {
+
+        var styleEl = document.head.querySelector('style.FrameTrailGlobalCustomCSS');
+        if (!styleEl) {
+            styleEl = document.createElement('style');
+            styleEl.className = 'FrameTrailGlobalCustomCSS';
+            document.head.appendChild(styleEl);
+            madeGlobalCSS = styleEl;
+        }
+        return styleEl;
 
     }
 
@@ -833,6 +890,9 @@
     return {
         onUnload: function() {
             window.removeEventListener('beforeunload', beforeUnload);
+            // The global CSS element I made (applyDataFolderCSS) goes with the instance
+            unloaded = true;
+            if (madeGlobalCSS) { madeGlobalCSS.remove(); madeGlobalCSS = null; }
         }
     };
 
