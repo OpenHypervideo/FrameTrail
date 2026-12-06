@@ -2159,24 +2159,32 @@
             FrameTrail.module('RouteNavigation').clearHashTime();
         }
 
+        // The tag definitions are the instance's, read at boot: they are read again beside the hypervideo's data,
+        // so the hypervideo that opens knows the tags defined since (by another user, or another program in the
+        // folder), and its views by tags are drawn with them. Reading them never fails (TagModel.updateTagModel).
+        var TagModel = FrameTrail.module('TagModel'),
+            tagsRead = TagModel ? new Promise(function(resolve) { TagModel.updateTagModel(resolve, resolve); }) : Promise.resolve();
+
         FrameTrail.module('Database').updateHypervideoData(function() {
 
-            if (FrameTrail.module('Database').config.alwaysForceLogin) {
-                InterfaceModal.hideMessage();
-                Progress.hold();
-                FrameTrail.module('UserManagement').ensureAuthenticated(function() {
-                    Progress.resume();
+            tagsRead.then(function() {
+                if (FrameTrail.module('Database').config.alwaysForceLogin) {
+                    InterfaceModal.hideMessage();
+                    Progress.hold();
+                    FrameTrail.module('UserManagement').ensureAuthenticated(function() {
+                        Progress.resume();
+                        reInitHypervideo();
+                    }, function() {
+                        // Nobody signed in: the hypervideo does not come, a transition's cover goes away.
+                        Progress.cancel();
+                        if (FrameTrail.module('HypervideoTransition')) {
+                            FrameTrail.module('HypervideoTransition').failed();
+                        }
+                    }, true);
+                } else {
                     reInitHypervideo();
-                }, function() {
-                    // Nobody signed in: the hypervideo does not come, a transition's cover goes away.
-                    Progress.cancel();
-                    if (FrameTrail.module('HypervideoTransition')) {
-                        FrameTrail.module('HypervideoTransition').failed();
-                    }
-                }, true);
-            } else {
-                reInitHypervideo();
-            }
+                }
+            });
 
             function reInitHypervideo() {
                 try {
