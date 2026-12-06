@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!--
+  EXAMPLE: The FrameTrail sample data, read from GitHub Pages
+  ─────────────────────────────────────────────────────────────
+  Requirements: HTTP serving from the repo root (fetch API cannot load from file://).
+  Serve the repo root, e.g.: python3 -m http.server 8080
+
+  Demonstrates:
+  - A dataPath on another site: the sample data folder of
+    https://github.com/OpenHypervideo/FrameTrail-Sample-Data, as GitHub Pages serves it
+    (storageMode 'static': read-only, in-memory edits, Export)
+  - Its resources as the resource pool, from the same folder
+  - The folder's custom.css without a link: FrameTrail reads it from the folder,
+    since no stylesheet of this page is the folder's
+  - The authors' names and colours through the `users` option: static mode never
+    reads users.json, which holds accounts
+
+  The sample data has every content view in every size and area, every resource and
+  overlay type, viewer variables, and error states on purpose (hypervideos 33, 34, 36).
+-->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>FrameTrail – Sample Data</title>
+    <!-- <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@frametrail/frametrail/frametrail.min.css"> -->
+    <link rel="stylesheet" href="../build/frametrail.min.css">
+    <!-- <script src="https://cdn.jsdelivr.net/npm/@frametrail/frametrail/frametrail.min.js"></script> -->
+    <script src="../build/frametrail.min.js"></script>
+    <style>
+        body { margin: 0; background: #1a1a1a; }
+    </style>
+</head>
+<body>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+
+        var SAMPLE_DATA = 'https://openhypervideo.github.io/FrameTrail-Sample-Data/_data/';
+
+        window.ftInstance = FrameTrail.init({
+            // No `server` option: an explicit dataPath without one is static mode
+            dataPath: SAMPLE_DATA,
+
+            resources: [
+                { label: 'Sample Data', type: 'frametrail', data: SAMPLE_DATA + 'resources/_index.json' }
+            ],
+
+            // The annotations' authors, as the sample's users.json names them
+            users: {
+                '1': { name: 'demo test', color: '597081' },
+                '2': { name: 'Ada', color: '339966' },
+                '3': { name: 'Ben', color: '16a09c' },
+                '4': { name: 'Cleo', color: 'cd4436' },
+                '5': { name: 'Dan', color: '0073a6' },
+                '6': { name: 'Eve', color: '8b5180' },
+                '7': { name: 'Finn', color: '999933' },
+                '8': { name: 'Gus', color: 'CC3399' }
+            }
+        }, 'PlayerLauncher');
+    });
+    </script>
+</body>
+</html>
