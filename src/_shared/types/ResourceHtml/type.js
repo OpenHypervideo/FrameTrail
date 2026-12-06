@@ -311,14 +311,8 @@ FrameTrail.defineType(
                                         if (window.oldTextContent != overlayOrAnnotation.data.attributes.text) {
                                             clearTimeout(delayTimer);
                                             delayTimer = setTimeout(function() {
-                                                (overlayOrAnnotation.contentViewDetailElements || []).forEach(function(el) {
-                                                    (el.jquery ? el[0] : el).querySelector('.resourceDetail').innerHTML = newHtml;
-                                                });
-                                                (overlayOrAnnotation.contentViewElements || []).forEach(function(el) {
-                                                    (el.jquery ? el[0] : el).querySelector('.resourceThumb .resourceTextPreview').innerHTML = newHtml;
-                                                });
-                                                overlayOrAnnotation.timelineElement.querySelector('.previewWrapper .resourceTextPreview').innerHTML = newHtml;
-                                                document.querySelector(FrameTrail.getState('target')).querySelector('.editPropertiesContainer .resourceTextPreview').innerHTML = newHtml;
+                                                // In the views and in its properties' thumbnail (its bar: updateLabel, above)
+                                                self.showAnnotationText(overlayOrAnnotation, newHtml);
                                                 FrameTrail.triggerEvent('userAction', {
                                                     action: 'AnnotationChange',
                                                     annotation: overlayOrAnnotation.data,

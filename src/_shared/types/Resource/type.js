@@ -2122,6 +2122,50 @@ FrameTrail.defineType(
                 },
 
                 /**
+                 * I show an annotation's changed text (HTML) wherever the annotation is shown, after its text
+                 * was edited in its properties: in the views (a thumbnail shows it as its text preview; the details
+                 * of a top or bottom view and a large view show the annotation in full, where only the text
+                 * itself changes and title, shape and license line stay) and in the thumbnail of its
+                 * properties, while they are still the ones shown. Its bar's preview is drawn by
+                 * Annotation.updateLabel(). What a place does not have is passed over: a large view has no
+                 * thumbnail, and the properties are gone once the annotation is deselected.
+                 *
+                 * @method showAnnotationText
+                 * @param {Annotation} annotation
+                 * @param {String} html
+                 */
+                showAnnotationText: function(annotation, html) {
+
+                    var show = function(element) {
+
+                        element = (element && element.jquery) ? element[0] : element;
+                        if (!element || !element.querySelector) { return; }
+
+                        var detail  = element.querySelector('.resourceDetail'),
+                            preview = element.querySelector('.resourceThumb .resourceTextPreview');
+
+                        if (detail) {
+                            (detail.querySelector('.textOverlayBody') || detail.querySelector('.resourceContent') || detail).innerHTML = html;
+                        }
+                        if (preview) {
+                            preview.innerHTML = html;
+                        }
+
+                    };
+
+                    (annotation.contentViewDetailElements || []).forEach(show);
+                    (annotation.contentViewElements || []).forEach(show);
+
+                    var AnnotationsController = FrameTrail.module('AnnotationsController'),
+                        ViewVideo             = FrameTrail.module('ViewVideo');
+
+                    if (AnnotationsController && ViewVideo && AnnotationsController.annotationInFocus === annotation) {
+                        show(ViewVideo.EditPropertiesContainer.querySelector('.previewThumbContainer'));
+                    }
+
+                },
+
+                /**
                  * I render a small settings form for an overlay's attributes, laid out in
                  * layoutRows (no new CSS). Every change updates the attribute, re-renders
                  * the overlay content and registers an undo step.
