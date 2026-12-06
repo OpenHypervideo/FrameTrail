@@ -2338,6 +2338,7 @@ FrameTrail.defineType(
                  *   text      plain text, or
                  *   html      HTML made safe by the caller
                  *   url       the address the card stands for, shown below the text
+                 *   linkText  shown as the link instead of the address (which stays its title)
                  *   dir, lang of title, subtitle and text
                  * @return {HTMLElement|null} .resourceCard.sparse, or null
                  */
@@ -2418,8 +2419,8 @@ FrameTrail.defineType(
                         anchor.target = '_blank';
                         anchor.rel = 'noopener';
                         anchor.title = address.full;
-                        anchor.appendChild(make('span', 'sparseCardHost', address.host));
-                        if (address.path) { anchor.appendChild(make('span', 'sparseCardPath', address.path)); }
+                        anchor.appendChild(make('span', 'sparseCardHost', opts.linkText || address.host));
+                        if (address.path && !opts.linkText) { anchor.appendChild(make('span', 'sparseCardPath', address.path)); }
                         anchor.appendChild(make('span', 'sparseCardLinkIcon icon-link-ext'));
                         body.appendChild(anchor);
                     }

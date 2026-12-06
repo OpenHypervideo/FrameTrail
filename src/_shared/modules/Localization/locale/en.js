@@ -667,6 +667,7 @@ window.FrameTrail_L10n['en'] = {
     "ResourceCustomTextHTML": "Text",
     "ResourceManager": "Resource Manager",
     "ResourceOpenInNewTab": "Open in New Tab",
+    "ResourceOpenPDF": "Open PDF",
     "ResourcePasteURL": "Paste URL",
     "ResourcePlayFromHere": "Play from here",
     "ResourceTypeAudio": "Audio",

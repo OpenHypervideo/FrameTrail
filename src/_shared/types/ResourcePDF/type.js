@@ -69,6 +69,19 @@ FrameTrail.defineType(
                     var resourceContent = document.createElement('div');
                     resourceContent.className = 'resourceContent';
 
+                    // On a phone: a card, with a link that opens the PDF in the phone's own viewer. Phone browsers
+                    // show a PDF inside a page poorly or not at all, and the phone's page allows no <object>
+                    // (companion.html: object-src 'none').
+                    if (FrameTrail.getState('companion')) {
+                        resourceContent.appendChild(this.renderPhoneCard(documentSource));
+                        resourceDetail.appendChild(resourceContent);
+                        resourceDetail.appendChild(this.buildResourceOptions({
+                            licenseType: this.resourceData.licenseType,
+                            licenseAttribution: this.resourceData.licenseAttribution
+                        }));
+                        return resourceDetail;
+                    }
+
                     var _pdfWrapper = document.createElement('div');
                     _pdfWrapper.innerHTML = '<object'
                         + ' data="'+ documentAttribute +'"'
@@ -96,6 +109,42 @@ FrameTrail.defineType(
                     }));
 
                     return resourceDetail;
+
+                },
+
+                /**
+                 * I render myself for a phone: a card (Resource.renderSparseCard) with my page (drawn as my
+                 * thumbnail is, or my picture), my name, my description where it is short, and "Open PDF", a link
+                 * that opens me in a new tab, where the phone's own viewer shows me. No link where documentSource
+                 * is empty (a file of the instance that is not a PDF) or not on the web (a local folder's file).
+                 *
+                 * @method renderPhoneCard
+                 * @param {String} documentSource  the address renderContent has checked
+                 * @return HTMLElement  .resourceCard.sparse
+                 */
+                renderPhoneCard: function(documentSource) {
+
+                    var options = {
+                            icon:     'icon-file-pdf',
+                            site:     this.labels['ResourceTypePDF'],
+                            title:    this.resourceData.name,
+                            url:      documentSource,
+                            linkText: this.labels['ResourceOpenPDF']
+                        },
+                        description = this.resourceData.description;
+
+                    // A description too long for the card leaves it out
+                    var card = (description && this.renderSparseCard(Object.assign({ text: String(description) }, options)))
+                            || this.renderSparseCard(options);
+
+                    var page = document.createElement('div');
+                    page.className = 'pdfCardPage';
+                    if (this.resourceData.thumb) {
+                        page.style.setProperty('--thumb-bg', FrameTrailMarkup.cssURL(FrameTrail.module('RouteNavigation').getResourceURL(this.resourceData.thumb)));
+                    }
+                    card.querySelector('.sparseCardBody').prepend(page);
+
+                    return card;
 
                 },
 
