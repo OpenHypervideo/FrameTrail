@@ -1683,10 +1683,7 @@ FrameTrail.defineType(
                     this.overlayElement.style.rotate = rotation ? rotation + 'deg' : '';
                     this.overlayElement.style.zIndex = (this.data.attributes.zIndex != null) ? this.data.attributes.zIndex : '';
                     this.overlayElement.classList.toggle('autoHeight', this.hasAutoHeight());
-                    // A type whose shape is not its box (a freeform hotspot's outline) takes
-                    // clicks in its shape only; its stylesheet lets the rest of my box through
-                    this.overlayElement.classList.toggle('shapeClicks', !!(this.resourceItem
-                        && typeof this.resourceItem.takesClicksInShapeOnly === 'function' && this.resourceItem.takesClicksInShapeOnly()));
+                    this.updateClickThrough();
 
                     var _rdChild = this.overlayElement.querySelector('.resourceDetail');
                     if (_rdChild) {
@@ -1837,6 +1834,9 @@ FrameTrail.defineType(
                         delete this.mediaElement;
                     }
 
+                    // Without its controls, a video or audio only shows something
+                    this.updateClickThrough();
+
                 },
 
                 /**
@@ -1873,6 +1873,38 @@ FrameTrail.defineType(
                         el.style.removeProperty('--overlay-hover-outline');
                         el.style.removeProperty('--overlay-hover-bg');
                     }
+
+                    this.updateClickThrough();
+
+                },
+
+                /**
+                 * I tell my overlayElement which of my parts take clicks outside the
+                 * overlays edit mode (there the box is selected and dragged: my
+                 * stylesheet's :not(.ui-draggable)).
+                 * - .passClicks: none. An overlay that only shows something lets every
+                 *   click through to what lies beneath (another overlay, or the video,
+                 *   which then plays or pauses): its type says it takes no clicks (the
+                 *   hook takesNoClicks(): an image, a text, an arrow without an
+                 *   action …), and it has no onClick code and no hover style. Links in
+                 *   a text still take theirs (ResourceText's stylesheet).
+                 * - .shapeClicks: only my shape takes clicks, not my whole box (the hook
+                 *   takesClicksInShapeOnly(): a freeform hotspot's outline).
+                 * @method updateClickThrough
+                 */
+                updateClickThrough: function () {
+
+                    var item   = this.resourceItem,
+                        events = this.data.events || {},
+                        passes = !!(item
+                            && typeof item.takesNoClicks === 'function'
+                            && !(events.onClick && String(events.onClick).trim())
+                            && !this.data.attributes.hoverStyle
+                            && item.takesNoClicks({ synced: !!this.syncedMedia }));
+
+                    this.overlayElement.classList.toggle('passClicks', passes);
+                    this.overlayElement.classList.toggle('shapeClicks', !passes && !!(item
+                        && typeof item.takesClicksInShapeOnly === 'function' && item.takesClicksInShapeOnly()));
 
                 },
 
@@ -2112,6 +2144,8 @@ FrameTrail.defineType(
                     }
                     this.overlayElement.classList.remove('ui-draggable', 'ui-resizable');
                     this.overlayElement.querySelectorAll('.ui-resizable-handle').forEach(function(e) { e.remove(); });
+                    // Its action, onClick code or hover style may have changed while it was edited
+                    this.updateClickThrough();
 
                     this.timelineElement.removeEventListener('click', this._editClickHandler);
                     this.overlayElement.removeEventListener('click', this._editClickHandler);

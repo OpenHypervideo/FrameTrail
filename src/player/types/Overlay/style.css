@@ -104,6 +104,14 @@
     visibility: visible;
 }
 
+/* An overlay that only shows something (Overlay.updateClickThrough(): an image,
+   a text, an arrow without an action …) lets clicks through to what lies beneath:
+   another overlay, or the video, which plays or pauses. Not while overlays are
+   edited, where the box is selected and dragged. */
+.overlayContainer .overlayElement.active.passClicks:not(.ui-draggable) {
+    pointer-events: none;
+}
+
 .overlayContainer .overlayElement > .overlayAnimationLayer {
     position: absolute;
     top: 0;

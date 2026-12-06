@@ -55,6 +55,19 @@ FrameTrail.defineType(
 
 
                 /**
+                 * Hook of the Overlay (updateClickThrough()): I take no clicks, I only
+                 * show text. A click on me goes to what lies beneath: another overlay,
+                 * or the video, which plays or pauses. Links and controls in my text
+                 * take their clicks (my stylesheet, .passClicks).
+                 * @method takesNoClicks
+                 * @return {Boolean}
+                 */
+                takesNoClicks: function() {
+                    return true;
+                },
+
+
+                /**
                  * I render the content of myself, which is a &lt;div&gt; containing a custom text wrapped in a &lt;div class="resourceDetail" ...&gt;
                  *
                  * @method renderContent

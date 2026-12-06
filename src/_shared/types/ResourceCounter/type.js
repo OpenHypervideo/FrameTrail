@@ -95,6 +95,18 @@ FrameTrail.defineType(
 
 
                 /**
+                 * Hook of the Overlay (updateClickThrough()): I take no clicks, I only
+                 * show a number. A click on me goes to what lies beneath:
+                 * another overlay, or the video, which plays or pauses.
+                 * @method takesNoClicks
+                 * @return {Boolean}
+                 */
+                takesNoClicks: function() {
+                    return true;
+                },
+
+
+                /**
                  * I render my content: the final value (the rest pose), which the
                  * OverlayAnimator animates from the start value while playing.
                  *

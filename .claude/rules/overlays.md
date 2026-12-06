@@ -83,6 +83,14 @@ Boxes that follow their content, Canva/Figma-style.
 - **Keys in text fields:** `InteractionController` skips the player's keys (space, arrows, Esc) and Ctrl/Cmd+Z / Y for any `isContentEditable` target, as for inputs (else a space typed into CodeMirror toggles playback). Quill 2 writes bullet lists as `<ol><li data-list="bullet">`; `.textOverlayBody:not(.ql-container) li[data-list="bullet"]` draws them as bullets.
 - **Media ratio:** types with the hook `getIntrinsicRatio(detail, callback)` (Image: `naturalWidth/Height`; Video: `videoWidth/Height` after `loadedmetadata`; YouTube, Vimeo, Wistia, Loom, Twitch: 16:9) keep their shape: `Overlay.hasMediaRatio()`, `readMediaRatio(callback)` (null after 3 s), `fitToRatio(ratio, 'topLeft' | 'center')` (keeps the width; too high for the stage → narrower; keyframes around their centres). A dropped resource is fitted before its add-undo is registered; corner drags keep the box's ratio (Shift frees it; a free rect follows the pointer, the opposite corner stays; snap-on-release snaps one axis and derives the other); "Fit box to media" in Options (around the centre, one undo step). No data change.
 
+## Clicks Through Decorative Overlays
+
+A click on the video plays or pauses only where it lands on `.overlayContainer` itself (`HypervideoController.initPlayButton()`); an active overlay box takes pointer events. An overlay that only shows something lets its clicks through instead, so a full-frame picture or a text box does not make the video unclickable, and an interactive overlay beneath it can be clicked.
+
+- `Overlay.updateClickThrough()` gives the box `.passClicks` when the type's hook `takesNoClicks({ synced })` says so (Image, Text, Counter, Chart, Cursor; Video and Audio only while synced, when they have no controls; Hotspot without a click action, `hasHotspotAction()`) and the overlay has no `onClick` code and no `hoverStyle`. Types without the hook keep their clicks (embeds, webpage, Wikipedia, location, quiz, html …). `.passClicks` wins over `.shapeClicks`, which the same method sets.
+- `Overlay/style.css` takes pointer events off a `.passClicks` box outside the overlays edit mode (`:not(.ui-draggable)`; Preview and the other modes are as the player). In a text, links, form controls, embeds and `[onclick]` / `[tabindex]` elements take theirs (`ResourceText/style.css`); such a click bubbles to the box, so `overlayClick` is sent, and its target is not the container, so the video does not toggle.
+- It is set from `updateOverlayElement()`, `updateHoverStyle()`, `setSyncedMedia()` and when the overlay stops being editable (its action, code or hover style may have changed while edited). `overlayClick` is not sent for an overlay that lets its clicks through (docs/EVENTS.md); type authors: docs/EXTENDING.md, "Let Clicks Through".
+
 ## Editor Selection
 
 Overlays and annotations share one selection model in their edit modes, following video-editor conventions:

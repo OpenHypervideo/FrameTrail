@@ -34,6 +34,20 @@ FrameTrail.defineType(
 
 
                 /**
+                 * Hook of the Overlay (updateClickThrough()): played in sync with the
+                 * hypervideo I have no controls and only show something, so I take no
+                 * clicks: a click on me goes to what lies beneath (another overlay, or
+                 * the video, which plays or pauses). Otherwise my controls take them.
+                 * @method takesNoClicks
+                 * @param {Object} context { synced }: whether the Overlay plays me in sync
+                 * @return {Boolean}
+                 */
+                takesNoClicks: function(context) {
+                    return !!(context && context.synced);
+                },
+
+
+                /**
                  * I render the content of myself, which is a &lt;audio&gt; wrapped in a &lt;div class="resourceDetail" ...&gt;
                  *
                  * @method renderContent

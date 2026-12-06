@@ -706,6 +706,21 @@ FrameTrail.defineType(
                 },
 
                 /**
+                 * Hook of the Overlay (updateClickThrough()): a hotspot without a click
+                 * action (an arrow, an underline, a marker) only points at something,
+                 * so it takes no clicks: a click on it goes to what lies beneath
+                 * (another overlay, or the video, which plays or pauses).
+                 * @method takesNoClicks
+                 * @return {Boolean}
+                 */
+                takesNoClicks: function() {
+
+                    var data = this.resourceData || {};
+                    return !this.hasHotspotAction(data.attributes, data.events);
+
+                },
+
+                /**
                  * I write an outline into the attributes of a freeform hotspot: its
                  * points, and the path derived from them for other consumers. The
                  * Overlay calls me with the outline of the first keyframe whenever its

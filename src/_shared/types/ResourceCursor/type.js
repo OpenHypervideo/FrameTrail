@@ -78,6 +78,18 @@ FrameTrail.defineType(
 
 
                 /**
+                 * Hook of the Overlay (updateClickThrough()): I take no clicks, I only
+                 * show a pointer that moves and clicks. A click on me goes to what lies beneath:
+                 * another overlay, or the video, which plays or pauses.
+                 * @method takesNoClicks
+                 * @return {Boolean}
+                 */
+                takesNoClicks: function() {
+                    return true;
+                },
+
+
+                /**
                  * @method renderContent
                  * @return HTMLElement
                  */

@@ -383,3 +383,9 @@
 .overlayElement.autoHeight .resourceDetail[data-type="text"] .textOverlayBody:empty {
     min-height: 1lh;
 }
+
+/* A text overlay takes no clicks (.passClicks, Overlay/style.css): they go to the
+   video beneath. What in its text is there to be clicked still takes them. */
+.overlayContainer .overlayElement.active.passClicks:not(.ui-draggable) .resourceDetail[data-type="text"] :is(a[href], button, input, select, textarea, label, summary, iframe, video[controls], audio[controls], [onclick], [tabindex]) {
+    pointer-events: auto;
+}

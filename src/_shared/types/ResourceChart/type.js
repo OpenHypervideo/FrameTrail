@@ -147,6 +147,18 @@ FrameTrail.defineType(
 
 
                 /**
+                 * Hook of the Overlay (updateClickThrough()): I take no clicks, I only
+                 * show a chart. A click on me goes to what lies beneath:
+                 * another overlay, or the video, which plays or pauses.
+                 * @method takesNoClicks
+                 * @return {Boolean}
+                 */
+                takesNoClicks: function() {
+                    return true;
+                },
+
+
+                /**
                  * I render the chart in its final state; animateContent() makes it
                  * draw itself while playing.
                  *
