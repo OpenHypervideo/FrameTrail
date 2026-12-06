@@ -30,7 +30,8 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
     var listElement     = null,   // .annotationsList, in ViewVideo.EditingList
         rows            = [],     // the rows shown, in the list's order
-        unsubscribeTags = null;
+        unsubscribeTags = null,
+        cutObserver     = null;   // marks the text cards whose text is higher than a card shows
 
 
     function editing() {
@@ -64,6 +65,7 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         listElement.querySelector('.annotationListAddText').textContent   = labels['AnnotationListAdd'];
 
         listElement.addEventListener('click', onClick);
+        listElement.addEventListener('dblclick', onDoubleClick);
 
         container.textContent = '';
         container.appendChild(listElement);
@@ -84,6 +86,7 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
     function forgetRows() {
 
         rows.forEach(function(row) {
+            endTyping(row._annotation);
             if (row._annotation && row._annotation._listRow === row) { delete row._annotation._listRow; }
         });
         rows = [];
@@ -112,6 +115,9 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
         if (!annotation) { return; }
 
+        // A card whose text is being typed into takes its clicks itself
+        if (isTyping(annotation) && evt.target.closest('.collectionElement')) { return; }
+
         if (evt.target.closest('.annotationListInsert')) {
             Controller.startPlacing(slotAt(rows.indexOf(row)));
         } else if (evt.target.closest('.annotationListEdit')) {
@@ -119,8 +125,53 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         } else if (evt.target.closest('.annotationListDelete')) {
             Controller.deleteAnnotation(annotation);
         } else if (evt.target.closest('.collectionElement')) {
+            // A link in a text card is not followed from the editor's list: the click is the row's
+            if (evt.target.closest('a')) { evt.preventDefault(); }
             Controller.selectAnnotation(annotation);
             FrameTrail.module('HypervideoController').currentTime = annotation.data.start;
+        }
+
+    }
+
+
+    /**
+     * A double-click on a text's card edits its text there (TextInlineEditor.startCard), as a double-click on a
+     * text overlay does on the video.
+     *
+     * @method onDoubleClick
+     * @param {Event} evt
+     * @private
+     */
+    function onDoubleClick(evt) {
+
+        var row        = evt.target.closest('.annotationListItem'),
+            annotation = row && row._annotation,
+            Editor     = FrameTrail.module('TextInlineEditor');
+
+        if (!annotation || !Editor || annotation.data.type !== 'text' || !evt.target.closest('.collectionElement') || isTyping(annotation)) {
+            return;
+        }
+
+        Editor.startCard(annotation, { point: { x: evt.clientX, y: evt.clientY } });
+
+    }
+
+
+    // Whether the text of an annotation (of any, without one) is being typed into in its card.
+    function isTyping(annotation) {
+
+        var Editor = FrameTrail.module('TextInlineEditor');
+
+        return !!Editor && Editor.isEditing(annotation) && (!!annotation || !!listElement.querySelector('.collectionElement.inlineEditing'));
+
+    }
+
+
+    // Typing into a card ends without a trace when its card is about to go or to be drawn again from the data.
+    function endTyping(annotation) {
+
+        if (annotation && isTyping(annotation)) {
+            FrameTrail.module('TextInlineEditor').stop({ discard: true });
         }
 
     }
@@ -200,8 +251,11 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
     /**
      * I draw what a row shows of its annotation: the thumbnail its type renders, reduced to picture, type icon
-     * and title (the bar's label in the timeline: a text's first words), with the tag labels above the title and
-     * the time below it.
+     * and title (the bar's label in the timeline), with the tag labels above the title and the time below it.
+     *
+     * A text is a card, as in a medium view of the player's left and right areas: its title (attributes.title)
+     * and its whole text, as high as they are, without a picture; the time stands below the text. A text higher
+     * than a card shows is cut (.cut on the thumbnail, see watchCut).
      *
      * @method fillRow
      * @param {HTMLElement} row
@@ -212,36 +266,99 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         var annotation  = row._annotation,
             element     = row.querySelector('.collectionElement'),
             contentView = FrameTrail.type('ContentView').prototype,
-            thumb       = annotation.resourceItem.renderThumb(),
+            isCard      = annotation.data.type === 'text',
             title       = null;
 
+        // (the Edit API or an undo changed the text that was being typed into: what the data says now counts)
+        endTyping(annotation);
+
+        var thumb = annotation.resourceItem.renderThumb();
+
         Array.from(thumb.children).forEach(function(child) {
-            if (child.classList.contains('resourceTitle')) {
+            var isText = child.classList.contains('resourceTextPreview') || child.classList.contains('resourceTextPreviewTitle');
+            if (child.classList.contains('resourceTitle') && !isCard) {
                 title = child;
-            } else if (!child.classList.contains('resourceOverlay')) {
+            } else if (!child.classList.contains('resourceOverlay') && !(isCard && isText)) {
                 child.remove();
             }
         });
 
-        if (!title) {
-            title = document.createElement('div');
-            title.className = 'resourceTitle';
-            thumb.appendChild(title);
-        }
-        title.textContent = annotation.resourceItem.getDisplayLabel();
+        if (!isCard) {
 
-        // No picture: the type's icon on a quiet pane, as the player's lists draw it
-        contentView._markThumb(thumb);
+            if (!title) {
+                title = document.createElement('div');
+                title.className = 'resourceTitle';
+                thumb.appendChild(title);
+            }
+            title.textContent = annotation.resourceItem.getDisplayLabel();
+
+            // No picture: the type's icon on a quiet pane, as the player's lists draw it
+            contentView._markThumb(thumb);
+
+        }
 
         var time = document.createElement('div');
         time.className = 'annotationListTime';
         thumb.appendChild(time);
 
+        unwatchCut(element);
         element.textContent = '';
         element.appendChild(thumb);
 
+        if (isCard) {
+            // A text without text yet (just added) is named as its bar is, where its text will be
+            var text = thumb.querySelector(':scope > .resourceTextPreview');
+            if (text && !text.textContent.trim() && !thumb.querySelector(':scope > .resourceTextPreviewTitle')) {
+                text.textContent = '';
+                text.setAttribute('data-placeholder', annotation.resourceItem.getDisplayLabel());
+            }
+            watchCut(thumb);
+        }
+
         writeTags(row);
         writeTime(row, annotation.data.start, annotation.data.end);
+
+    }
+
+
+    /**
+     * I keep .cut on a text card whose text is higher than the card shows (the stylesheet's --text-card-max): the
+     * text then fades out at the bottom. Its height changes with the panel's width, so an observer watches it.
+     *
+     * @method watchCut
+     * @param {HTMLElement} thumb
+     * @private
+     */
+    function watchCut(thumb) {
+
+        var text = thumb.querySelector(':scope > .resourceTextPreview');
+
+        if (!text || !window.ResizeObserver) { return; }
+
+        if (!cutObserver) {
+            cutObserver = new ResizeObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    var card = entry.target.parentElement;
+                    if (card) {
+                        card.classList.toggle('cut', entry.target.scrollHeight > entry.target.clientHeight + 1);
+                    }
+                });
+            });
+        }
+
+        cutObserver.observe(text);
+
+    }
+
+
+    // The text of the card a row showed so far is watched no longer.
+    function unwatchCut(element) {
+
+        var text = element.querySelector('.resourceThumb > .resourceTextPreview');
+
+        if (text && cutObserver) {
+            cutObserver.unobserve(text);
+        }
 
     }
 
@@ -296,6 +413,7 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
         rows.forEach(function(row) {
             if (shown.indexOf(row._annotation) === -1) {
+                endTyping(row._annotation);
                 row.remove();
                 if (row._annotation._listRow === row) { delete row._annotation._listRow; }
             }
@@ -451,6 +569,7 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
         if (listElement) {
             listElement.removeEventListener('click', onClick);
+            listElement.removeEventListener('dblclick', onDoubleClick);
             listElement.remove();
             listElement = null;
         }
@@ -458,6 +577,11 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         if (unsubscribeTags) {
             unsubscribeTags();
             unsubscribeTags = null;
+        }
+
+        if (cutObserver) {
+            cutObserver.disconnect();
+            cutObserver = null;
         }
 
     }

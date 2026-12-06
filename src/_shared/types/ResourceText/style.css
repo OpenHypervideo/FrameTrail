@@ -104,12 +104,17 @@
    as every row with the beginning of the text, dimmed and faded out, and a click opened a dialog with the same
    text. Only a text higher than --text-card-max is cut (.cut, set by ContentView._watchTextCard): that one fades
    out at the bottom and opens the preview. What the author gave the text in sizes, colours and line heights is
-   taken back as in every text thumbnail (the rules above), so a list of cards reads as one. */
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement:has(> .resourceThumb[data-type="text"]) {
+   taken back as in every text thumbnail (the rules above), so a list of cards reads as one.
+   The list of annotations in the annotations edit mode (.annotationsList) shows its texts as these cards too: its
+   selectors stand beside the areas'. Only the cut is its own (AnnotationsList/style.css): there the text alone is
+   cut, so that the time below it stays. */
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement:has(> .resourceThumb[data-type="text"]),
+.annotationsList .collectionElement:has(> .resourceThumb[data-type="text"]) {
     height: auto;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"],
+.annotationsList .collectionElement .resourceThumb[data-type="text"] {
     display: block;
     position: relative;
     box-sizing: border-box;
@@ -123,11 +128,14 @@
 }
 
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"]::before,
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceOverlay {
+.annotationsList .collectionElement .resourceThumb[data-type="text"]::before,
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceOverlay,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceOverlay {
     display: none;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreviewTitle {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreviewTitle,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreviewTitle {
     display: block;
     padding: 9px 12px 3px;
     font-size: 15px;
@@ -137,7 +145,8 @@
     overflow-wrap: break-word;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview {
     position: static;
     width: auto;
     height: auto;
@@ -149,32 +158,39 @@
 }
 
 /* (the card's padding is the padding of its parts, not of the thumbnail: custom CSS written for the text preview keeps applying) */
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreviewTitle + .resourceTextPreview {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreviewTitle + .resourceTextPreview,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreviewTitle + .resourceTextPreview {
     padding-top: 0;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview * {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview *,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview * {
     line-height: 1.45 !important;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview::after {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview::after,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview::after {
     content: none;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(p, ul, ol, h1, h2, h3, h4, blockquote) {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(p, ul, ol, h1, h2, h3, h4, blockquote),
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(p, ul, ol, h1, h2, h3, h4, blockquote) {
     margin: 0;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(p, ul, ol, h1, h2, h3, h4, blockquote) + :is(p, ul, ol, h1, h2, h3, h4, blockquote) {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(p, ul, ol, h1, h2, h3, h4, blockquote) + :is(p, ul, ol, h1, h2, h3, h4, blockquote),
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(p, ul, ol, h1, h2, h3, h4, blockquote) + :is(p, ul, ol, h1, h2, h3, h4, blockquote) {
     margin-top: 6px;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(ul, ol) {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(ul, ol),
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview :is(ul, ol) {
     padding-left: 18px;
 }
 
 /* (a link in a card is a link: the click goes to it, not to the card) */
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview a {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview a,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] .resourceTextPreview a {
     color: var(--accent-color) !important;
     text-decoration: underline;
     cursor: pointer;

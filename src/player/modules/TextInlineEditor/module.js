@@ -21,6 +21,14 @@
  * (editBusy) and a hypervideo switch. Each session is one undo step (text, title
  * and box); a Text overlay dropped and left empty is removed without a trace.
  *
+ * The same way a text annotation is edited in its card in the list of annotations
+ * (startCard; the annotations edit mode's AnnotationsList): a double-click on the
+ * card, and right after a Text was added from the list. A card shows a text
+ * without the sizes, fonts and colours its author gave it, so the toolbar there
+ * has only what a card shows (bold, italic, underline, link, lists); the rest is
+ * kept as it is and changed in the annotation's properties. The video goes on
+ * while a card is edited: notes are written while watching.
+ *
  * @class TextInlineEditor
  * @static
  */
@@ -36,14 +44,14 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
 
 
     /**
-     * I tell whether text is being edited (on the given overlay, when one is given).
+     * I tell whether text is being edited (that of the given overlay or annotation, when one is given).
      * @method isEditing
-     * @param {Overlay} overlay (optional)
+     * @param {Overlay or Annotation} item (optional)
      * @return {Boolean}
      */
-    function isEditing(overlay) {
+    function isEditing(item) {
 
-        return !!session && (!overlay || session.overlay === overlay);
+        return !!session && (!item || session.overlay === item || session.annotation === item);
 
     }
 
@@ -55,10 +63,11 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
      *
      * @method buildFormats
      * @param {ResourceText} resourceItem
+     * @param {Boolean} plain only what a card in a list shows: no fonts, sizes, indents or alignment
      * @return {HTMLElement}
      * @private
      */
-    function buildFormats(resourceItem) {
+    function buildFormats(resourceItem, plain) {
 
         var formats = document.createElement('div');
         formats.className = 'textInlineFormats';
@@ -66,6 +75,20 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
         var options = function(values) {
             return values.map(function(value) { return '<option value="' + value + '"></option>'; }).join('');
         };
+
+        if (plain) {
+            formats.innerHTML = '<span class="ql-formats">'
+                + '    <button type="button" class="ql-bold"></button>'
+                + '    <button type="button" class="ql-italic"></button>'
+                + '    <button type="button" class="ql-underline"></button>'
+                + '    <button type="button" class="ql-link"></button>'
+                + '</span>'
+                + '<span class="ql-formats">'
+                + '    <button type="button" class="ql-list" value="ordered"></button>'
+                + '    <button type="button" class="ql-list" value="bullet"></button>'
+                + '</span>';
+            return formats;
+        }
 
         formats.innerHTML = '<span class="ql-formats"><select class="ql-font">' + options(resourceItem.quillFonts) + '</select></span>'
             + '<span class="ql-formats"><select class="ql-size">' + options(resourceItem.quillFontSizes) + '</select></span>'
@@ -96,10 +119,11 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
      *
      * @method buildToolbar
      * @param {ResourceText} resourceItem
+     * @param {Boolean} plain see buildFormats
      * @return {HTMLElement}
      * @private
      */
-    function buildToolbar(resourceItem) {
+    function buildToolbar(resourceItem, plain) {
 
         var toolbar = document.createElement('div');
         toolbar.className = 'textInlineToolbar';
@@ -107,7 +131,7 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
             toolbar.setAttribute('popover', 'manual');
         }
 
-        toolbar.appendChild(buildFormats(resourceItem));
+        toolbar.appendChild(buildFormats(resourceItem, plain));
 
         var linkRow = document.createElement('div');
         linkRow.className = 'textInlineLinkRow';
@@ -123,8 +147,8 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
 
     /**
      * I place the toolbar above the overlay's box (its bounding box on screen,
-     * rotation and scale included), below it when there is no room above, and
-     * keep it inside the window.
+     * rotation and scale included) or the annotation's card, below it when there
+     * is no room above, and keep it inside the window.
      *
      * @method positionToolbar
      * @private
@@ -134,7 +158,7 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
         if (!session) { return; }
 
         var toolbar = session.toolbar,
-            box     = session.overlay.overlayElement.getBoundingClientRect(),
+            box     = session.box.getBoundingClientRect(),
             width   = toolbar.offsetWidth,
             height  = toolbar.offsetHeight,
             vw      = document.documentElement.clientWidth,
@@ -200,7 +224,8 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
 
         if (!session) { return; }
 
-        if (session.overlay.fitToContent()) {
+        // (a card in the list is as high as its text by itself)
+        if (session.overlay && session.overlay.fitToContent()) {
             FrameTrail.module('OverlaysController').refreshMotionControls(session.overlay);
         }
         positionToolbar();
@@ -222,7 +247,7 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
         session.changed = true;
 
         fitBox();
-        FrameTrail.module('HypervideoModel').newUnsavedChange('overlays');
+        FrameTrail.module('HypervideoModel').newUnsavedChange(session.mode);
 
     }
 
@@ -322,7 +347,7 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
     }
 
     /**
-     * A press outside the overlay and the toolbar ends editing.
+     * A press outside the overlay (or the card) and the toolbar ends editing.
      * @method onPointerDown
      * @param {PointerEvent} evt
      * @private
@@ -330,7 +355,7 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
     function onPointerDown(evt) {
 
         if (!session) { return; }
-        if (session.overlay.overlayElement.contains(evt.target) || session.toolbar.contains(evt.target)) { return; }
+        if (session.box.contains(evt.target) || session.toolbar.contains(evt.target)) { return; }
 
         stop();
 
@@ -441,7 +466,50 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
 
         el.classList.add('inlineEditing');
 
-        var toolbar = buildToolbar(resourceItem);
+        var mounted = mount(body, resourceItem, false),
+            toolbar = mounted.toolbar,
+            quill   = mounted.quill;
+
+        session = {
+            overlay:     overlay,
+            box:         el,
+            mode:        'overlays',
+            isNew:       !!options.isNew,
+            before:      before,
+            textBefore:  overlay.data.attributes.text || '',
+            titleBefore: overlay.data.attributes.title,
+            changed:     false,
+            quill:       quill,
+            title:       title,
+            toolbar:     toolbar,
+            linkRow:     toolbar.querySelector('.textInlineLinkRow'),
+            linkInput:   toolbar.querySelector('.textInlineLinkInput'),
+            linkRange:   null,
+            observers:   []
+        };
+
+        wire(overlay.data, resourceItem, resourceItem.getContentFitRoot(detail));
+        placeCaret(options.point, !!options.isNew);
+
+        return true;
+
+    }
+
+
+    /**
+     * I put a Quill editor in the place of a text (Quill takes the markup that is
+     * there) and build its toolbar.
+     *
+     * @method mount
+     * @param {HTMLElement} body
+     * @param {ResourceText} resourceItem
+     * @param {Boolean} plain see buildFormats
+     * @return {Object} { quill, toolbar }
+     * @private
+     */
+    function mount(body, resourceItem, plain) {
+
+        var toolbar = buildToolbar(resourceItem, plain);
         document.querySelector(FrameTrail.getState('target')).appendChild(toolbar);
 
         resourceItem.registerQuillFormats();
@@ -457,27 +525,35 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
             }
         });
 
-        // Font picker items in their own typeface, and any colour (as in the panel)
-        toolbar.querySelectorAll('.ql-font .ql-picker-item').forEach(function(item) {
-            if (item.dataset.value) { item.style.fontFamily = item.dataset.value; }
-        });
-        resourceItem.addHexColorInput(toolbar.querySelector('.textInlineFormats'), quill);
+        if (!plain) {
+            // Font picker items in their own typeface, and any colour (as in the panel)
+            toolbar.querySelectorAll('.ql-font .ql-picker-item').forEach(function(item) {
+                if (item.dataset.value) { item.style.fontFamily = item.dataset.value; }
+            });
+            resourceItem.addHexColorInput(toolbar.querySelector('.textInlineFormats'), quill);
+        }
 
-        session = {
-            overlay:     overlay,
-            isNew:       !!options.isNew,
-            before:      before,
-            textBefore:  overlay.data.attributes.text || '',
-            titleBefore: overlay.data.attributes.title,
-            changed:     false,
-            quill:       quill,
-            title:       title,
-            toolbar:     toolbar,
-            linkRow:     toolbar.querySelector('.textInlineLinkRow'),
-            linkInput:   toolbar.querySelector('.textInlineLinkInput'),
-            linkRange:   null,
-            observers:   []
-        };
+        return { quill: quill, toolbar: toolbar };
+
+    }
+
+
+    /**
+     * I connect the session that was just made: what is typed is stored (the text
+     * as HTML, the title as plain text), the link field, the keys and presses that
+     * end editing, the toolbar that follows the box. Then the toolbar is shown.
+     *
+     * @method wire
+     * @param {Object} data the overlay's or annotation's data
+     * @param {ResourceText} resourceItem
+     * @param {HTMLElement} content what gets higher and lower with the text
+     * @private
+     */
+    function wire(data, resourceItem, content) {
+
+        var quill   = session.quill,
+            title   = session.title,
+            toolbar = session.toolbar;
 
         quill.on('text-change', function(delta, oldDelta, source) {
             if (!session || source !== 'user') { return; }
@@ -495,9 +571,9 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
                 if (!session) { return; }
                 var value = title.textContent;
                 if (value.trim()) {
-                    overlay.data.attributes.title = value;
+                    data.attributes.title = value;
                 } else {
-                    delete overlay.data.attributes.title;
+                    delete data.attributes.title;
                 }
                 afterChange();
             });
@@ -526,8 +602,8 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
         if (window.ResizeObserver) {
             var boxObserver     = new ResizeObserver(positionToolbar),
                 contentObserver = new ResizeObserver(fitBox);
-            boxObserver.observe(el);
-            contentObserver.observe(resourceItem.getContentFitRoot(detail));
+            boxObserver.observe(session.box);
+            if (content) { contentObserver.observe(content); }
             session.observers.push(boxObserver, contentObserver);
         }
 
@@ -535,9 +611,159 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
             toolbar.showPopover();
         }
         positionToolbar();
-        placeCaret(options.point, !!options.isNew);
+
+    }
+
+
+    /**
+     * I start editing the text of a text annotation in its card in the list of
+     * annotations (the annotations edit mode). The card's text is the annotation's
+     * markup as it is, so Quill takes it from there; while the session lasts the
+     * card shows the whole text (a long one is not cut).
+     *
+     * @method startCard
+     * @param {Annotation} annotation
+     * @param {Object} options { isNew: just added (the caret waits in it), point:
+     *                         { x, y } where the card was double-clicked }
+     * @return {Boolean} whether editing started (or was already going on)
+     */
+    function startCard(annotation, options) {
+
+        options = options || {};
+
+        var card  = annotation && annotation._listRow && annotation._listRow.querySelector('.collectionElement'),
+            thumb = card && card.querySelector(':scope > .resourceThumb'),
+            body  = thumb && thumb.querySelector(':scope > .resourceTextPreview');
+
+        if (!body || annotation.data.type !== 'text'
+            || FrameTrail.getState('editMode') !== 'annotations'
+            || FrameTrail.getState('editBusy')
+            || typeof Quill === 'undefined') {
+            return false;
+        }
+
+        if (session) {
+            if (session.annotation === annotation) { return true; }
+            stop();
+        }
+
+        FrameTrail.module('AnnotationsController').selectAnnotation(annotation);
+
+        // Selecting can draw the row again (the timeline's filters): the card as it is now
+        card  = annotation._listRow && annotation._listRow.querySelector('.collectionElement');
+        thumb = card && card.querySelector(':scope > .resourceThumb');
+        body  = thumb && thumb.querySelector(':scope > .resourceTextPreview');
+        if (!body) { return false; }
+
+        var resourceItem = annotation.resourceItem,
+            title        = thumb.querySelector(':scope > .resourceTextPreviewTitle');
+
+        card.classList.add('inlineEditing');
+
+        var mounted = mount(body, resourceItem, true);
+
+        session = {
+            annotation:  annotation,
+            box:         card,
+            mode:        'annotations',
+            isNew:       !!options.isNew,
+            textBefore:  annotation.data.attributes.text || '',
+            titleBefore: annotation.data.attributes.title,
+            changed:     false,
+            quill:       mounted.quill,
+            title:       title,
+            toolbar:     mounted.toolbar,
+            linkRow:     mounted.toolbar.querySelector('.textInlineLinkRow'),
+            linkInput:   mounted.toolbar.querySelector('.textInlineLinkInput'),
+            linkRange:   null,
+            observers:   []
+        };
+
+        wire(annotation.data, resourceItem, body);
+        placeCaret(options.point, false);
 
         return true;
+
+    }
+
+
+    /**
+     * I end a session in a card: the row is drawn again from what was typed (and
+     * the bar's label with it), the annotation's properties show it, and the
+     * session becomes one undo step when it changed something.
+     *
+     * @method finishCard
+     * @param {Object} s the session
+     * @param {Object} options { discard }
+     * @private
+     */
+    function finishCard(s, options) {
+
+        var annotation = s.annotation,
+            attrs      = annotation.data.attributes;
+
+        if ((options && options.discard) || !s.box.isConnected) {
+            return;
+        }
+
+        var before = { text: s.textBefore, title: s.titleBefore },
+            after  = { text: attrs.text || '', title: attrs.title };
+
+        // (Quill has no destroy: the card is made again, changed or not)
+        annotation.updateLabel();
+
+        if (before.text === after.text && before.title === after.title) {
+            return;
+        }
+
+        var created = annotation.data.created,
+            creator = String(annotation.data.creatorId);
+
+        var apply = function(state, isReplay) {
+
+            var Controller = FrameTrail.module('AnnotationsController'),
+                item       = isReplay ? (FrameTrail.module('HypervideoModel').annotations || []).filter(function(a) {
+                    return a.data.created === created && String(a.data.creatorId) === creator;
+                })[0] : annotation;
+
+            if (!item) { return; }
+
+            if (isReplay) {
+                item.data.attributes.text = state.text;
+                if (state.title === undefined) {
+                    delete item.data.attributes.title;
+                } else {
+                    item.data.attributes.title = state.title;
+                }
+                item.updateLabel();
+            }
+
+            // Its properties (the editors of its text) and the views that show it
+            if (Controller.annotationInFocus === item) {
+                item.gotInFocus();
+            }
+            FrameTrail.module('ViewLayout').updateContentInContentViews();
+            FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
+
+        };
+
+        apply(after, false);
+
+        FrameTrail.module('UndoManager').register({
+            category:    'annotations',
+            description: labels['SidebarMyAnnotations'] + ' Text',
+            undo: function() { apply(before, true); },
+            redo: function() { apply(after, true); }
+        });
+
+        var changes = [];
+        if (before.text !== after.text) {
+            changes.push({ property: 'attributes.text', oldValue: before.text, newValue: after.text });
+        }
+        if (before.title !== after.title) {
+            changes.push({ property: 'attributes.title', oldValue: before.title, newValue: after.title });
+        }
+        FrameTrail.triggerEvent('userAction', { action: 'AnnotationChange', annotation: annotation.data, changes: changes });
 
     }
 
@@ -549,19 +775,23 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
      * at all when it was left empty).
      *
      * @method stop
-     * @param {Object} options { discard: the overlay is going away (hypervideo
-     *                         switch, deletion): only clean up }
+     * @param {Object} options { discard: the overlay or annotation is going away
+     *                         (hypervideo switch, deletion): only clean up;
+     *                         playback: the video starts to play, which ends
+     *                         editing on the video but not in a card }
      */
     function stop(options) {
 
         if (!session) { return; }
+
+        if (options && options.playback && session.annotation) { return; }
 
         // First, so that whatever this sets off finds no session
         var s = session;
         session = null;
 
         var overlay            = s.overlay,
-            el                 = overlay.overlayElement,
+            el                 = s.box,
             OverlaysController = FrameTrail.module('OverlaysController'),
             OverlayAnimator    = FrameTrail.module('OverlayAnimator');
 
@@ -577,6 +807,11 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
         s.toolbar.remove();
 
         el.classList.remove('inlineEditing');
+
+        if (s.annotation) {
+            finishCard(s, options);
+            return;
+        }
 
         if ((options && options.discard) || !el.isConnected) {
             OverlayAnimator.holdStill(overlay, false);
@@ -639,7 +874,7 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
 
 
     function onEditModeChange(editMode) {
-        if (editMode !== 'overlays') { stop(); }
+        if (session && editMode !== session.mode) { stop(); }
     }
 
     function onEditBusyChange(editBusy) {
@@ -664,6 +899,7 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
         },
 
         start:        start,
+        startCard:    startCard,
         stop:         stop,
         isEditing:    isEditing,
         handleEscape: handleEscape

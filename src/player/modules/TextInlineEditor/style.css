@@ -47,6 +47,56 @@
     cursor: text;
 }
 
+/* A text annotation edited in its card in the list of annotations (startCard): Quill in place of the card's text,
+   with the card's look (ResourceText/style.css flattens what the author gave the text in sizes and colours, here
+   too). The card shows the whole text meanwhile: a long one is not cut. */
+.annotationsList .collectionElement.inlineEditing .resourceThumb[data-type="text"],
+.annotationsList .collectionElement.inlineEditing .resourceThumb[data-type="text"] > .resourceTextPreview {
+    cursor: text;
+}
+
+.annotationsList .collectionElement.inlineEditing .resourceThumb[data-type="text"] > .resourceTextPreview {
+    max-height: none;
+    overflow: visible;
+}
+
+.annotationsList .collectionElement.inlineEditing .resourceThumb[data-type="text"] > .resourceTextPreview::after {
+    content: none;
+}
+
+.annotationsList .collectionElement .resourceThumb .ql-container.ql-snow {
+    height: auto;
+    border: 0;
+    font-family: inherit;
+    font-size: inherit;
+}
+
+.annotationsList .collectionElement .resourceThumb .ql-editor {
+    height: auto;
+    padding: 0;
+    overflow: visible;
+    line-height: inherit;
+    text-align: inherit;
+}
+
+/* (the placeholder is placed in the card, whose text is 12px in) */
+.annotationsList .collectionElement .resourceThumb .ql-editor.ql-blank::before {
+    left: 12px;
+    right: 12px;
+    color: inherit;
+    font-style: normal;
+    opacity: 0.55;
+}
+
+.annotationsList .collectionElement .resourceThumb .ql-tooltip {
+    display: none !important;
+}
+
+.annotationsList .collectionElement .resourceThumb .resourceTextPreviewTitle[contenteditable] {
+    outline: none;
+    cursor: text;
+}
+
 /* The toolbar: a popover above (or below) the box. Editing palette, not the
    theme's: it acts on the overlay, it is not part of the hypervideo. */
 .textInlineToolbar {

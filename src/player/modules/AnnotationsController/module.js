@@ -377,6 +377,12 @@
 
         var before = annotationInFocus;
 
+        // A text typed into in its card (the list of annotations) is done when the selection goes elsewhere
+        var TextInlineEditor = FrameTrail.module('TextInlineEditor');
+        if (TextInlineEditor && annotationInFocus && annotation !== annotationInFocus && TextInlineEditor.isEditing(annotationInFocus)) {
+            TextInlineEditor.stop();
+        }
+
         if (annotationInFocus) {
 
             annotationInFocus.permanentFocusState = false;
@@ -644,6 +650,12 @@
             selectAnnotation(annotation);
             ViewVideo.switchInfoTab('list');
             FrameTrail.module('HypervideoController').currentTime = annotation.data.start;
+
+            // A text is typed right away, in its card (as a Text overlay is on the video after its drop)
+            var TextInlineEditor = FrameTrail.module('TextInlineEditor');
+            if (thumb.getAttribute('data-tile') === 'text' && TextInlineEditor) {
+                TextInlineEditor.startCard(annotation, { isNew: true });
+            }
 
         });
 

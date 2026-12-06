@@ -1960,10 +1960,11 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
 
         isPlaying = true;
 
-        // Text edited on the video ends when the video plays
+        // Text edited on the video ends when the video plays (a text annotation edited in its card goes on:
+        // notes are written while watching)
         var TextInlineEditor = FrameTrail.module('TextInlineEditor');
         if (TextInlineEditor) {
-            TextInlineEditor.stop();
+            TextInlineEditor.stop({ playback: true });
         }
 
         OverlaysController.syncMedia();

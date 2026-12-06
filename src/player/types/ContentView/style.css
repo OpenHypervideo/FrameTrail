@@ -244,7 +244,8 @@
    above). It never gives way: in a row that custom CSS makes lower than its text, the text keeps the air above it
    and runs on into the air below (cut there, a row that misses its air by a few pixels would lose half a line). Not
    the types that show their text instead of their title (text, html, entity). In :where(), so that custom CSS for
-   these rows wins. (In the editor's list every type is such a row: it shows no text in place of a title.) */
+   these rows wins. (In the editor's list every type but a text is such a row, a Custom HTML or entity item too: it is
+   named there by its first words. A text is a card, ResourceText/style.css.) */
 .layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb:where(:not([data-type="text"], [data-type="html"], [data-type="entity"])),
 .annotationsList .collectionElement .resourceThumb {
     flex-direction: column;
@@ -462,11 +463,13 @@
     max-height: none;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] > .resourceTags {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] > .resourceTags,
+.annotationsList .collectionElement .resourceThumb[data-type="text"] > .resourceTags {
     padding: 9px 12px 3px;
 }
 
-.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] > .resourceTags ~ :is(.resourceTextPreviewTitle, .resourceTextPreview) {
+.layoutArea:is([data-area="areaLeft"], [data-area="areaRight"])[data-size="medium"] .collectionElement .resourceThumb[data-type="text"] > .resourceTags ~ :is(.resourceTextPreviewTitle, .resourceTextPreview),
+.annotationsList .collectionElement .resourceThumb[data-type="text"] > .resourceTags ~ :is(.resourceTextPreviewTitle, .resourceTextPreview) {
     padding-top: 0;
 }
 

@@ -60,7 +60,51 @@
     color: color-mix(in srgb, var(--primary-fg-color) 62%, transparent);
 }
 
-/* Properties and delete, beside the row and always shown (a touch screen has no hover) */
+/* A text is a card, drawn by the rules of the text cards of the player's side rows (ResourceText/style.css, where
+   this list's selectors stand beside the areas'). Here: a click selects it, as every row; the time is its last line;
+   and of a long text the text alone is cut, not the card, so that the time stays (.cut, AnnotationsList.watchCut). */
+.annotationsList .collectionElement .resourceThumb[data-type="text"] {
+    max-height: none;
+    overflow: visible;
+    cursor: pointer;
+}
+
+.annotationsList .collectionElement .resourceThumb[data-type="text"] > .resourceTextPreview {
+    position: relative;
+    max-height: var(--text-card-max, 260px);
+    padding-bottom: 4px;
+    overflow: hidden;
+}
+
+/* (a text that has no text yet) */
+.annotationsList .collectionElement .resourceThumb[data-type="text"] > .resourceTextPreview:empty::before {
+    content: attr(data-placeholder);
+    opacity: .55;
+}
+
+.annotationsList .collectionElement .resourceThumb[data-type="text"].cut > .resourceTextPreview::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 44px;
+    background-image: linear-gradient(to top, var(--primary-bg-color), transparent);
+    pointer-events: none;
+}
+
+.annotationsList .collectionElement .resourceThumb[data-type="text"] > .annotationListTime {
+    padding: 0 12px 9px;
+}
+
+/* Properties and delete, beside the row and always shown (a touch screen has no hover): in the middle of a row,
+   at the top of a card, which can be much higher */
+.annotationsList .annotationListItem:has(.resourceThumb[data-type="text"]) .annotationListActions {
+    justify-content: flex-start;
+    padding-top: 4px;
+}
+
 .annotationsList .annotationListActions {
     display: flex;
     flex-direction: column;
