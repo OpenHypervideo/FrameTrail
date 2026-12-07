@@ -9,6 +9,7 @@
  * * The list is in time order: by start, and annotations that start together by when they were made (compare). created is unique among one creator's annotations, so the order is total and does not depend on the order of the model's array.
  * * An annotation added from the list gets its time from its place there (slot): below a row it starts where that row's annotation ends, above the first row it ends where that one starts. It is LENGTH seconds long, or as long as the gap it is put into.
  * * An annotation added at a time (a drop onto the timeline, an empty list) starts there (at).
+ * * The timeline's tag filter shows only the annotations that have a tag chosen (or a value of a group chosen), and those without tags where that is chosen (passesTags). Its menu lists the tags the annotations have, in the order of the tag scheme (tagEntries).
  *
  * All times are absolute seconds of the media: a clip runs from range.start (its offsetIn) to range.end (offsetIn + duration).
  *
@@ -171,6 +172,99 @@
     }
 
 
+    function has(object, key) {
+
+        return !!object && Object.prototype.hasOwnProperty.call(object, key);
+
+    }
+
+
+    /**
+     * I say whether an annotation's tags pass the timeline's tag filter. filter is { tags: [ids], untagged }; scheme is the tag scheme (FrameTrailSerializer.tagScheme, TagModel.getScheme()). With nothing chosen everything passes. An annotation without tags passes where untagged is chosen; one with tags where one of them is chosen, or is a value of a group that is chosen (as a content view's collectionFilter.tags lets a group's values through). A value chosen does not let its group through.
+     *
+     * @method passesTags
+     * @param {Array} tags the annotation's tags
+     * @param {Object} filter { tags, untagged }
+     * @param {Object} scheme { rows, tags }
+     * @return {Boolean}
+     */
+    function passesTags(tags, filter, scheme) {
+
+        var chosen   = (filter && Array.isArray(filter.tags)) ? filter.tags.map(String) : [],
+            untagged = !!(filter && filter.untagged),
+            own      = Array.isArray(tags) ? tags : [],
+            places   = scheme && scheme.tags;
+
+        if (!chosen.length && !untagged) { return true; }
+        if (!own.length) { return untagged; }
+
+        return own.some(function(tag) {
+            tag = String(tag);
+            if (chosen.indexOf(tag) !== -1) { return true; }
+            var place = has(places, tag) ? places[tag] : null;
+            return !!place && place.level > 0 && chosen.indexOf(place.row) !== -1;
+        });
+
+    }
+
+
+    /**
+     * I return the entries of the tag filter's menu for the tags of some annotations (one list per annotation): how many have no tags, and every tag they have with how many have it, in the order of the scheme (FrameTrailSerializer.tagScheme): a group (a tag without a group of its own), then its values (value: true). A group counts the annotations that have it or one of its values, each once, so a group is listed where only its values are used. Tags that are not defined (defined: false) come last, by id.
+     *
+     * @method tagEntries
+     * @param {Array} tagLists [[ids], …]
+     * @param {Object} scheme { rows, tags }
+     * @return {Object} { untagged, entries: [{ id, value, defined, count }] }
+     */
+    function tagEntries(tagLists, scheme) {
+
+        var rows     = (scheme && Array.isArray(scheme.rows)) ? scheme.rows : [],
+            places   = scheme && scheme.tags,
+            counts   = Object.create(null),
+            listed   = Object.create(null),
+            entries  = [],
+            untagged = 0;
+
+        function count(id, seen) {
+            if (seen[id]) { return; }
+            seen[id] = true;
+            counts[id] = (counts[id] || 0) + 1;
+        }
+
+        (Array.isArray(tagLists) ? tagLists : []).forEach(function(tags) {
+            var list = Array.isArray(tags) ? tags : [],
+                seen = Object.create(null);
+            if (!list.length) { untagged++; return; }
+            list.forEach(function(tag) {
+                tag = String(tag);
+                count(tag, seen);
+                var place = has(places, tag) ? places[tag] : null;
+                if (place && place.level > 0) { count(place.row, seen); }
+            });
+        });
+
+        function add(id, value, defined) {
+            listed[id] = true;
+            entries.push({ id: id, value: value, defined: defined, count: counts[id] });
+        }
+
+        rows.forEach(function(row) {
+            if (!counts[row.id]) { return; }
+            add(row.id, false, true);
+            (row.values || []).forEach(function(value) {
+                if (counts[value.id]) { add(value.id, true, true); }
+            });
+        });
+
+        Object.keys(counts).filter(function(id) { return !listed[id]; }).sort().forEach(function(id) {
+            add(id, false, has(places, id));
+        });
+
+        return { untagged: untagged, entries: entries };
+
+    }
+
+
     return {
 
         LENGTH:     LENGTH,
@@ -178,7 +272,9 @@
 
         compare:    compare,
         at:         at,
-        slot:       slot
+        slot:       slot,
+        passesTags: passesTags,
+        tagEntries: tagEntries
 
     };
 

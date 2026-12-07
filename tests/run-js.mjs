@@ -2242,6 +2242,65 @@ describe('FrameTrailAnnotationList', () => {
         assert.deepEqual([above, below, range], [span(110, 115), span(130, 135), clip]);
     });
 
+    // A group (size) with two values, and two tags without a group
+    const tagScheme = Serializer.tagScheme({
+        size:    { label: 'Field Size', rank: 1 },
+        close:   { label: 'Close-up', group: 'size', rank: 2 },
+        long:    { label: 'Long shot', group: 'size', rank: 1 },
+        weather: { label: 'Weather' },
+        city:    { label: 'City' }
+    });
+
+    test('passesTags: nothing chosen lets everything through', () => {
+        assert.equal(AnnotationList.passesTags([], { tags: [], untagged: false }, tagScheme), true);
+        assert.equal(AnnotationList.passesTags(['city'], { tags: [] }, tagScheme), true);
+        assert.equal(AnnotationList.passesTags(undefined, null, tagScheme), true);
+    });
+
+    test('passesTags: an annotation with a tag chosen, or a value of a group chosen', () => {
+        const filter = { tags: ['weather'], untagged: false };
+        assert.equal(AnnotationList.passesTags(['weather'], filter, tagScheme), true);
+        assert.equal(AnnotationList.passesTags(['city', 'weather'], filter, tagScheme), true, 'any of its tags');
+        assert.equal(AnnotationList.passesTags(['city'], filter, tagScheme), false);
+        assert.equal(AnnotationList.passesTags([], filter, tagScheme), false, 'no tags');
+        assert.equal(AnnotationList.passesTags(['long'], { tags: ['size'] }, tagScheme), true, 'a group lets its values through');
+        assert.equal(AnnotationList.passesTags(['size'], { tags: ['size'] }, tagScheme), true, 'and the group itself');
+        assert.equal(AnnotationList.passesTags(['size'], { tags: ['long'] }, tagScheme), false, 'a value does not let its group through');
+        assert.equal(AnnotationList.passesTags(['close'], { tags: ['long'] }, tagScheme), false, 'nor the other values');
+        assert.equal(AnnotationList.passesTags(['gone'], { tags: ['gone'] }, tagScheme), true, 'a tag that is not defined');
+        assert.equal(AnnotationList.passesTags(['constructor'], { tags: ['size'] }, tagScheme), false);
+    });
+
+    test('passesTags: "Without tags" lets the annotations without tags through', () => {
+        assert.equal(AnnotationList.passesTags([], { tags: [], untagged: true }, tagScheme), true);
+        assert.equal(AnnotationList.passesTags(undefined, { untagged: true }, tagScheme), true);
+        assert.equal(AnnotationList.passesTags(['city'], { tags: [], untagged: true }, tagScheme), false);
+        assert.equal(AnnotationList.passesTags(['city'], { tags: ['city'], untagged: true }, tagScheme), true, 'with a tag chosen too');
+    });
+
+    test('tagEntries: the tags in use in the order of the scheme, groups with their values, undefined ones last', () => {
+        const { untagged, entries } = AnnotationList.tagEntries([
+            ['weather'], ['close', 'long'], ['long'], [], ['zeta', 'city'], undefined, ['alpha'], ['size', 'close']
+        ], tagScheme);
+        assert.equal(untagged, 2);
+        assert.deepEqual(entries, [
+            { id: 'size',    value: false, defined: true,  count: 3 },
+            { id: 'long',    value: true,  defined: true,  count: 2 },
+            { id: 'close',   value: true,  defined: true,  count: 2 },
+            { id: 'city',    value: false, defined: true,  count: 1 },
+            { id: 'weather', value: false, defined: true,  count: 1 },
+            { id: 'alpha',   value: false, defined: false, count: 1 },
+            { id: 'zeta',    value: false, defined: false, count: 1 }
+        ]);
+    });
+
+    test('tagEntries: a group is listed where only its values are used, and counts each annotation once', () => {
+        const { entries } = AnnotationList.tagEntries([['close', 'long', 'close'], ['size', 'long']], tagScheme);
+        assert.deepEqual(entries.map((entry) => [entry.id, entry.count]), [['size', 2], ['long', 2], ['close', 1]]);
+        assert.deepEqual(AnnotationList.tagEntries([], tagScheme), { untagged: 0, entries: [] });
+        assert.deepEqual(AnnotationList.tagEntries([['x']], undefined).entries, [{ id: 'x', value: false, defined: false, count: 1 }]);
+    });
+
 });
 
 describe('FrameTrailWebVTT', () => {

@@ -1739,7 +1739,8 @@
    =========================================== */
 
 /* At the right of the zoom row: how many items the filters hide, "Show all", and the buttons "Types" (the
-   overlays and annotations modes) and "Viewing as" (those and the transcripts mode). TimelineController. */
+   overlays and annotations modes), "Tags" (the annotations mode) and "Viewing as" (those and the transcripts
+   mode). TimelineController. */
 
 .playerContainer .timelineFilters {
     margin-left: auto;
@@ -1798,13 +1799,33 @@
     max-height: 60vh;
 }
 
-.timelineFilterMenu .timelineFilterTypeName {
+.timelineFilterMenu .timelineFilterTypeName,
+.timelineFilterMenu .timelineFilterTagName {
     flex: 1 1 auto;
 }
 
-.timelineFilterMenu .timelineFilterTypeCount {
+.timelineFilterMenu .timelineFilterTypeCount,
+.timelineFilterMenu .timelineFilterTagCount {
     opacity: .65;
     font-variant-numeric: tabular-nums;
+}
+
+/* Tags: a dot where the tag has a colour (an empty place otherwise, so the names line up), a group's values
+   set in beneath it, a tag nobody defines in italics (as in the tag picker) */
+.timelineFilterMenu .timelineFilterTagDot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: 0;
+}
+
+.timelineFilterMenu .timelineFilterTag.value {
+    padding-left: 30px;
+}
+
+.timelineFilterMenu .timelineFilterTag.unknown .timelineFilterTagName {
+    font-style: italic;
+    opacity: .75;
 }
 
 .timelineFilterMenu .timelineFilterType:not(.checked) .timelineFilterTypeIcon,

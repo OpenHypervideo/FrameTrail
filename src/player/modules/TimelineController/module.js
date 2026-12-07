@@ -34,9 +34,12 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
 
     // Filters of the timelines of overlays and annotations. Never stored: they last while editing, for one hypervideo.
     // The types that are unchecked, per timeline; the items seen so far (one that appears under an unchecked type
-    // checks it again: somebody just asked for it); the open menu and which button opened it.
+    // checks it again: somebody just asked for it); the tags chosen (annotations only: FrameTrailAnnotationList.passesTags);
+    // the open menu and which button opened it.
     var hiddenTypes    = { overlays: {}, annotations: {} },
         seenItems      = new WeakSet(),
+        tagFilter      = { tags: [], untagged: false },
+        unsubscribeTags = null,
         filterMenu     = null,
         filterPanel    = null,
         filterOpen     = null,
@@ -146,6 +149,10 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         timeUpdateHandler = onTimeUpdate;
         FrameTrail.addEventListener('timeupdate', timeUpdateHandler);
 
+        // A change of the tag definitions (a tag's group) changes what the tag filter lets through
+        var TagModel = FrameTrail.module('TagModel');
+        if (TagModel && TagModel.subscribe && !unsubscribeTags) { unsubscribeTags = TagModel.subscribe(tagsChanged); }
+
         initialized = true;
     }
 
@@ -206,6 +213,8 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         // The filters end with the editing
         hiddenTypes = { overlays: {}, annotations: {} };
         seenItems   = new WeakSet();
+        tagFilter   = { tags: [], untagged: false };
+        if (unsubscribeTags) { unsubscribeTags(); unsubscribeTags = null; }
 
         timeRulerElement = null;
         minimapElement = null;
@@ -775,9 +784,9 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
     /*  Filters                                                           */
     /* ------------------------------------------------------------------ */
 
-    // The timelines of overlays and annotations can be filtered: by type (the "Types" button of the zoom row) and
-    // by what one viewer gets (the "Viewing as" button: Variables.filtering, which the video and the captions
-    // follow too). What a filter leaves out is hidden (.filteredOut) and takes no row; the selected item stays,
+    // The timelines of overlays and annotations can be filtered: by type (the "Types" button of the zoom row), the
+    // annotations by tag ("Tags") and both by what one viewer gets (the "Viewing as" button: Variables.filtering,
+    // which the video and the captions follow too). What a filter leaves out is hidden (.filteredOut) and takes no row; the selected item stays,
     // marked (.filterExempt), until it is deselected. Everything goes through applyFilters(), which
     // stackTimeline() calls first: so every place that restacks a timeline filters it.
 
@@ -818,7 +827,19 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
     // Whether the filters leave an item's data out, whether or not it is selected.
     function leavesOut(data, kind) {
         var Variables = FrameTrail.module('Variables');
-        return !!hiddenTypes[kind][data.type] || !!(Variables && !Variables.shows(data));
+        return !!hiddenTypes[kind][data.type]
+            || (kind === 'annotations' && tagFilterOn() && !window.FrameTrailAnnotationList.passesTags(data.tags, tagFilter, tagScheme()))
+            || !!(Variables && !Variables.shows(data));
+    }
+
+    // Whether tags are chosen in the filter of the annotations' timeline.
+    function tagFilterOn() {
+        return tagFilter.tags.length > 0 || tagFilter.untagged;
+    }
+
+    function tagScheme() {
+        var TagModel = FrameTrail.module('TagModel');
+        return TagModel ? TagModel.getScheme() : null;
     }
 
     /**
@@ -843,7 +864,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
      */
     function filtersActive(kind) {
         var Variables = FrameTrail.module('Variables');
-        return !!hiddenTypes[kind] && (Object.keys(hiddenTypes[kind]).length > 0 || !!(Variables && Variables.filtering));
+        return !!hiddenTypes[kind] && (Object.keys(hiddenTypes[kind]).length > 0 || (kind === 'annotations' && tagFilterOn()) || !!(Variables && Variables.filtering));
     }
 
     // I mark what the filters leave out of a timeline. Only the timeline of the edit mode is filtered: any other
@@ -927,6 +948,18 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
     }
 
     /**
+     * I have the annotations' timeline (and the list of annotations) show what the tag filter lets through now:
+     * the annotation panel calls me when an annotation's tags change (also by undo and redo), and TagModel when the
+     * definitions change (a group's values). Without tags chosen only the button's counts change.
+     *
+     * @method tagsChanged
+     */
+    function tagsChanged() {
+        if (!initialized) { return; }
+        if (!(currentKind() === 'annotations' && tagFilterOn() && restackCurrent())) { updateFilterControls(); }
+    }
+
+    /**
      * I switch every filter off (a change of hypervideo).
      *
      * @method resetFilters
@@ -934,15 +967,17 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
     function resetFilters() {
         hiddenTypes = { overlays: {}, annotations: {} };
         seenItems   = new WeakSet();
+        tagFilter   = { tags: [], untagged: false };
         closeFilterMenus();
         updateFilterControls();
     }
 
-    // "Show all": every type checked again, and every viewer's variant shown.
+    // "Show all": every type checked again, no tag chosen, and every viewer's variant shown.
     function showAll() {
         var Variables = FrameTrail.module('Variables'),
             kind      = currentKind();
         if (kind) { hiddenTypes[kind] = {}; }
+        tagFilter = { tags: [], untagged: false };
         if (Variables && Variables.filtering) {
             // Variables tells me (and the transcripts editor) through conditionsChanged()
             Variables.setFiltering(false);
@@ -950,6 +985,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
             updateFilterControls();
         }
         if (filterOpen === 'types') { renderTypesMenu(); }
+        if (filterOpen === 'tags') { renderTagsMenu(); }
     }
 
     // The types of a timeline's items, each with how many there are: [{ type, name, icon, count, hidden }], by name.
@@ -983,6 +1019,14 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
 
     }
 
+    // The tags of the annotations' timeline (the user's own and the other users' bars), for the menu:
+    // { untagged, entries: [{ id, value, defined, count }] } (FrameTrailAnnotationList.tagEntries).
+    function tagsOf() {
+        var lists = itemsOf('annotations').map(function(item) { return item.data && item.data.tags; });
+        otherUsersBars().forEach(function(bar) { if (bar._originResourceData) { lists.push(bar._originResourceData.tags); } });
+        return window.FrameTrailAnnotationList.tagEntries(lists, tagScheme());
+    }
+
     // How many items the filters hide in the timeline of the edit mode.
     function hiddenCount() {
         var mode = FrameTrail.getState('editMode'),
@@ -1014,9 +1058,12 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
             viewer    = !!Variables && (kind !== null || mode === 'transcripts'),
             filtering = viewer && !!Variables.filtering,
             types     = kind ? typesOf(kind) : [],
-            unchecked = types.filter(function(entry) { return entry.hidden; }).length;
+            unchecked = types.filter(function(entry) { return entry.hidden; }).length,
+            tagsOn    = kind === 'annotations' && tagFilterOn(),
+            chosen    = tagFilter.tags.length + (tagFilter.untagged ? 1 : 0);
 
         var typesButton  = filters.querySelector('.timelineFilterButton[data-filter="types"]'),
+            tagsButton   = filters.querySelector('.timelineFilterButton[data-filter="tags"]'),
             viewerButton = filters.querySelector('.timelineFilterButton[data-filter="viewer"]'),
             status       = filters.querySelector('.timelineFilterStatus'),
             showAllBtn   = filters.querySelector('.timelineFilterShowAll');
@@ -1025,14 +1072,18 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         typesButton.classList.toggle('active', unchecked > 0);
         typesButton.querySelector('.timelineFilterCount').textContent = unchecked > 0 ? ((types.length - unchecked) + '/' + types.length) : '';
 
+        tagsButton.hidden = kind !== 'annotations';
+        tagsButton.classList.toggle('active', tagsOn);
+        tagsButton.querySelector('.timelineFilterCount').textContent = tagsOn ? String(chosen) : '';
+
         viewerButton.hidden = !viewer;
         viewerButton.classList.toggle('active', filtering);
 
-        var hidden = (unchecked > 0 || filtering) ? hiddenCount() : 0;
+        var hidden = (unchecked > 0 || tagsOn || filtering) ? hiddenCount() : 0;
 
         status.hidden = hidden === 0;
         status.textContent = hidden > 0 ? labels['TimelineFilterHidden'].replace('%s', String(hidden)) : '';
-        showAllBtn.hidden = !(unchecked > 0 || filtering);
+        showAllBtn.hidden = !(unchecked > 0 || tagsOn || filtering);
 
     }
 
@@ -1126,6 +1177,113 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         placeFilterPopover(filterMenu, anchor);
     }
 
+    // A row of the tags menu: the check, the tag's colour (where it has one: TagModel.colorOf), its label, the count.
+    function tagRow(className, text, count, checked, toggle) {
+        var row   = document.createElement('div'),
+            check = document.createElement('span'),
+            dot   = document.createElement('span'),
+            name  = document.createElement('span'),
+            num   = document.createElement('span');
+        row.className = 'timelineFilterTag ft-menu-item' + (className ? ' ' + className : '') + (checked ? ' checked' : '');
+        row.setAttribute('role', 'menuitemcheckbox');
+        row.setAttribute('aria-checked', checked ? 'true' : 'false');
+        check.className = checked ? 'icon-check' : 'icon-check-empty';
+        dot.className = 'timelineFilterTagDot';
+        name.className = 'timelineFilterTagName';
+        name.textContent = text;
+        num.className = 'timelineFilterTagCount';
+        num.textContent = String(count);
+        row.appendChild(check); row.appendChild(dot); row.appendChild(name); row.appendChild(num);
+        row.addEventListener('click', function() {
+            toggle();
+            if (!restackCurrent()) { updateFilterControls(); }
+            renderTagsMenu();
+        });
+        return row;
+    }
+
+    // The tags of the annotations' timeline: "Without tags", then the tags in the order of the scheme, a group's
+    // values beneath it, the tags nobody defines (any more) last. Chosen ones are checked; nothing checked is no filter.
+    function renderTagsMenu() {
+
+        if (!filterMenu || currentKind() !== 'annotations') { return; }
+
+        filterMenu.innerHTML = '';
+
+        var TagModel = FrameTrail.module('TagModel'),
+            tags     = tagsOf(),
+            chosen   = tagFilter.tags;
+
+        // No annotation has a tag: nothing to choose
+        if (!tags.entries.length && !tagFilterOn()) {
+            var none = document.createElement('div');
+            none.className = 'ft-menu-note';
+            none.textContent = labels['TimelineFilterNoTags'];
+            filterMenu.appendChild(none);
+            return;
+        }
+
+        if (tags.untagged > 0 || tagFilter.untagged) {
+            filterMenu.appendChild(tagRow('untagged', labels['TimelineFilterUntagged'], tags.untagged, tagFilter.untagged, function() {
+                tagFilter = { tags: tagFilter.tags, untagged: !tagFilter.untagged };
+            }));
+            var between = document.createElement('div');
+            between.className = 'ft-menu-separator';
+            filterMenu.appendChild(between);
+        }
+
+        // A tag chosen that no annotation has any more stays in the list, so it can be unchecked
+        var entries = tags.entries.slice();
+        chosen.forEach(function(id) {
+            if (!entries.some(function(entry) { return entry.id === id; })) {
+                entries.push({ id: id, value: false, count: 0 });
+            }
+        });
+
+        entries.forEach(function(entry) {
+            var tag   = TagModel ? TagModel.getTag(entry.id) : { label: entry.id, known: false },
+                color = (TagModel && tag.known) ? TagModel.colorOf(entry.id) : '',
+                row   = tagRow((entry.value ? 'value' : '') + (tag.known ? '' : ' unknown'), tag.label, entry.count, chosen.indexOf(entry.id) !== -1, function() {
+                    var list = tagFilter.tags.slice(),
+                        at   = list.indexOf(entry.id);
+                    if (at === -1) { list.push(entry.id); } else { list.splice(at, 1); }
+                    tagFilter = { tags: list, untagged: tagFilter.untagged };
+                });
+            if (color) {
+                var dot = row.querySelector('.timelineFilterTagDot');
+                dot.classList.add('tagPickerDot');
+                dot.style.setProperty('--tag-color', color);
+            }
+            row.setAttribute('title', tag.known ? (tag.description || tag.label) : labels['TagUnknown']);
+            filterMenu.appendChild(row);
+        });
+
+        var separator = document.createElement('div');
+        separator.className = 'ft-menu-separator';
+        filterMenu.appendChild(separator);
+
+        var all = document.createElement('div');
+        all.className = 'timelineFilterAll ft-menu-item';
+        all.textContent = labels['TimelineFilterShowAll'];
+        all.addEventListener('click', function() {
+            tagFilter = { tags: [], untagged: false };
+            if (!restackCurrent()) { updateFilterControls(); }
+            renderTagsMenu();
+        });
+        filterMenu.appendChild(all);
+
+    }
+
+    function openTagsMenu(anchor) {
+        if (currentKind() !== 'annotations') { return; }
+        if (!filterMenu) { filterMenu = filterPopover('ft-menu ft-menu-list timelineFilterMenu'); }
+        closeFilterMenus();
+        renderTagsMenu();
+        filterMenu.showPopover();
+        filterOpen = 'tags';
+        placeFilterPopover(filterMenu, anchor);
+    }
+
     function openViewerMenu(anchor) {
         var Editor = FrameTrail.module('VariablesEditor');
         if (!Editor || !Editor.renderViewerFilter) { return; }
@@ -1168,6 +1326,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
 
         [
             { filter: 'types',  icon: 'icon-filter',            label: labels['TimelineFilterTypes'], open: openTypesMenu },
+            { filter: 'tags',   icon: 'icon-tag',               label: labels['TimelineFilterTags'],  open: openTagsMenu },
             { filter: 'viewer', icon: 'icon-data-unstructured', label: labels['VariablesViewingAs'],  open: openViewerMenu }
         ].forEach(function(entry) {
             var button = document.createElement('button');
@@ -1193,6 +1352,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
     }
 
     function unload() {
+        if (unsubscribeTags) { unsubscribeTags(); unsubscribeTags = null; }
         closeFilterMenus();
         if (filterMenu)  { filterMenu.remove();  filterMenu = null; }
         if (filterPanel) { filterPanel.remove(); filterPanel = null; }
@@ -1865,6 +2025,7 @@ FrameTrail.defineModule('TimelineController', function(FrameTrail) {
         filtersActive:          filtersActive,
         isFilteredOut:          isFilteredOut,
         resetFilters:           resetFilters,
+        tagsChanged:            tagsChanged,
         formatTime:             formatTime,
 
         /**

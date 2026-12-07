@@ -1787,6 +1787,9 @@ FrameTrail.defineType(
                             // Its row in the list of annotations (the annotations edit mode) shows its tags
                             var AnnotationsList = FrameTrail.module('AnnotationsList');
                             if (AnnotationsList) { AnnotationsList.updateRow(target); }
+                            // The timeline's tag filter may let it through now, or leave it out
+                            var TimelineController = FrameTrail.module('TimelineController');
+                            if (TimelineController && TimelineController.tagsChanged) { TimelineController.tagsChanged(); }
                             if (target === annotation) { changed(); } else {
                                 FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
                                 FrameTrail.module('ViewLayout').updateContentInContentViews();
