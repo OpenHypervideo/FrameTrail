@@ -540,13 +540,17 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
     /**
      * I scroll the list so that the selected annotation's row is in view (also when the list's tab is shown
-     * again: nothing can be scrolled while it is hidden). Only the list scrolls, never what it lies in.
+     * again: nothing can be scrolled while it is hidden). Only the list scrolls, never what it lies in. The row is
+     * the controller's selection, not the one marked .highlighted: a new selection shows its properties (and asks
+     * for this) before select() moves the mark, so the mark would bring the row selected before into view.
      *
      * @method revealSelected
      */
     function revealSelected() {
 
-        var selected = listElement && listElement.querySelector('.collectionElement.highlighted'),
+        var focus    = FrameTrail.module('AnnotationsController').annotationInFocus,
+            row      = focus && focus._listRow,
+            selected = listElement && row && rows.indexOf(row) !== -1 && row.querySelector('.collectionElement'),
             scroller = listElement && listElement.parentElement;
 
         if (!selected || !scroller || !scroller.clientHeight) { return; }
