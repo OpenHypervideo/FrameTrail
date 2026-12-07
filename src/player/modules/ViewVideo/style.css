@@ -1637,6 +1637,18 @@
     margin: 0;
 }
 
+/* On a bar narrower than its icon (25px: padding, 20px, border) the icon is cut
+   off at the bar's end. The bar does not clip (resize handles, an overlay's tails
+   and diamonds lie past its ends), so the icon clips itself: the bar is a size
+   container, 100cqw its width, which follows zoom and drags. */
+.playerContainer .editable .timelineElement:has(> .timelineElementIcon) {
+    container-type: inline-size;
+}
+
+.playerContainer .editable .timelineElement .timelineElementIcon {
+    clip-path: inset(0 max(0px, calc(100% - 100cqw)) 0 0);
+}
+
 .playerContainer .editable .timelineElement .timelineElementLabel {
     flex: 1 1 auto;
     min-width: 0;
