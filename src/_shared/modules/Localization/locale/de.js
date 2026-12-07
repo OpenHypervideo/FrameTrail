@@ -795,6 +795,7 @@ window.FrameTrail_L10n['de'] = {
     "SettingsHideWhenPaired": "Bei Kopplung ausblenden",
     "SettingsHTMLEditor": "HTML Editor",
     "SettingsHypervideoTransition": "Übergang zwischen Hypervideos",
+    "SettingsHotspotBlink": "Blinken",
     "SettingsHotspotCurve": "Kurve",
     "SettingsHotspotCurveCurved": "Gebogen",
     "SettingsHotspotCurveStraight": "Gerade",

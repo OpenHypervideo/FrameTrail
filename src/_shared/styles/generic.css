@@ -413,6 +413,11 @@ details[open] > summary {
     margin-bottom: 0px !important;
 }
 
+/* Several switches in one row, one after the other: a gap before each next switch */
+.checkboxRow label:not(.switch) + .switch {
+    margin-left: 16px;
+}
+
 /* Menus: choices that open from a button or drop down from a field (the control bar's chapters, captions and layout
    areas, the title bar's user menu, the timelines' filters, the transcript and keyframe menus, the tag picker, the
    location search). How a menu looks is set here only; where it opens, how wide and high it may grow and its rows'

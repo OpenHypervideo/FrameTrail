@@ -1512,6 +1512,7 @@
                     "borderRadius": 12,
                     "backgroundColor": "#0096ff",
                     "pulse": true,
+                    "blink": true,
                     "text": "Open the article",
                     "textColor": "#ffffff",
                     "action": "openUrl",

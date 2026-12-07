@@ -795,6 +795,7 @@ window.FrameTrail_L10n['en'] = {
     "SettingsHideWhenPaired": "Hide when phone paired",
     "SettingsHTMLEditor": "HTML Editor",
     "SettingsHypervideoTransition": "Transition between hypervideos",
+    "SettingsHotspotBlink": "Blink",
     "SettingsHotspotCurve": "Curve",
     "SettingsHotspotCurveCurved": "Curved",
     "SettingsHotspotCurveStraight": "Straight",

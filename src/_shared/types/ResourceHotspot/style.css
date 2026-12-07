@@ -3,6 +3,8 @@
     padding: 0;
     box-sizing: border-box;
     overflow: visible;
+    /* How far (px) the pulse ring spreads beyond the shape, whatever its size */
+    --ft-hotspot-pulse-spread: 12;
 }
 
 .resourceDetail[data-type="hotspot"] .resourceContent {
@@ -126,30 +128,57 @@ a.hotspot-element {
     z-index: 3;
 }
 
+/* The pulse: a thin ring in the outline's colour that leaves the shape's edge,
+   spreads a few pixels (an outline follows the border-radius, which is set
+   from the shape) and is gone before the next one starts. Spread and fade are
+   two animations: the spread slows down, the fade keeps its pace. */
 .hotspot-pulse {
     position: absolute;
     width: 100%;
     height: 100%;
-    /* border-radius is set dynamically based on shape attribute */
-    border: 2px solid #0096ff;
-    animation: hotspotPulse 2s infinite;
+    outline: 2px solid var(--ft-hotspot-color, #0096ff);
+    outline-offset: 0;
+    animation: hotspotPulseSpread 1.8s cubic-bezier(0.25, 0.6, 0.4, 1) infinite, hotspotPulseFade 1.8s linear infinite;
     z-index: 1;
     top: 0;
     left: 0;
-    transform-origin: center center;
     pointer-events: none; /* Don't interfere with hover/click on the circle */
-    box-sizing: border-box; /* Include border in width/height calculation to prevent offset */
+    box-sizing: border-box;
     transition: border-radius 0.2s ease;
 }
 
-@keyframes hotspotPulse {
+@keyframes hotspotPulseSpread {
     0% {
-        transform: scale(1);
-        opacity: 1;
+        outline-offset: 0;
     }
-    100% {
-        transform: scale(3);
+    60%, 100% {
+        outline-offset: calc(var(--ft-hotspot-pulse-spread) * 1px);
+    }
+}
+
+@keyframes hotspotPulseFade {
+    0% {
+        opacity: 0.8;
+    }
+    60%, 100% {
         opacity: 0;
+    }
+}
+
+/* The blink: the shape's area fades to --ft-hotspot-blink (renderContent: the
+   hover tint, or a dimmed fill) and back to its own background. It stops while
+   hovered, where the hover state shows. A freeform link is clipped to its outline. */
+.hotspot-element.hotspotBlink {
+    animation: hotspotBlink 1.8s ease-in-out infinite;
+}
+
+.hotspot-element.hotspotBlink:hover {
+    animation: none;
+}
+
+@keyframes hotspotBlink {
+    50% {
+        background-color: var(--ft-hotspot-blink);
     }
 }
 
@@ -205,10 +234,25 @@ a.hotspot-element {
     stroke-dashoffset: 0;
 }
 
-/* Freeform ripple: same motion as .hotspot-pulse, following the outline */
+/* Freeform ripple: the motion of .hotspot-pulse, following the outline. Scaled so
+   that it starts just outside the stroke (--ft-hotspot-pulse-from) and spreads the
+   same distance, from the box's size (--ft-hotspot-w / -h); all unitless px, set
+   where the outline is drawn */
 .hotspot-svg .hotspot-svg-pulse {
     transform-box: fill-box;
     transform-origin: center;
-    animation: hotspotPulse 2s infinite;
+    vector-effect: non-scaling-stroke;
+    animation: hotspotSvgPulseSpread 1.8s cubic-bezier(0.25, 0.6, 0.4, 1) infinite, hotspotPulseFade 1.8s linear infinite;
     pointer-events: none;
+}
+
+@keyframes hotspotSvgPulseSpread {
+    0% {
+        transform: scale(calc(1 + 2 * var(--ft-hotspot-pulse-from, 0) / var(--ft-hotspot-w, 100)),
+                         calc(1 + 2 * var(--ft-hotspot-pulse-from, 0) / var(--ft-hotspot-h, 100)));
+    }
+    60%, 100% {
+        transform: scale(calc(1 + 2 * (var(--ft-hotspot-pulse-from, 0) + var(--ft-hotspot-pulse-spread)) / var(--ft-hotspot-w, 100)),
+                         calc(1 + 2 * (var(--ft-hotspot-pulse-from, 0) + var(--ft-hotspot-pulse-spread)) / var(--ft-hotspot-h, 100)));
+    }
 }

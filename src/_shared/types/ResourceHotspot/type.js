@@ -108,6 +108,65 @@ FrameTrail.defineType(
 
 
                 /**
+                 * I tell whether a hotspot blinks (attributes.blink): its area fades to
+                 * blinkColor() and back. Lines never blink.
+                 *
+                 * @method hasBlink
+                 * @param {Object} attrs
+                 * @return {Boolean}
+                 */
+                hasBlink: function(attrs) {
+
+                    attrs = attrs || {};
+                    return !this.isLineShape(attrs.shape) && attrs.blink === true;
+
+                },
+
+
+                /**
+                 * I give the colour a blinking hotspot's area fades to, as CSS: without a
+                 * fill the hover tint (the outline's colour at 30 %), with one the fill dimmed
+                 * (a tint in the outline's colour would not show on a fill of that colour).
+                 *
+                 * @method blinkColor
+                 * @param {Object} attrs
+                 * @return {String}
+                 */
+                blinkColor: function(attrs) {
+
+                    attrs = attrs || {};
+                    // Built into another value: colorValue, so data that is no colour gives none
+                    var fill = attrs.backgroundColor && FrameTrailMarkup.colorValue(attrs.backgroundColor);
+                    if (fill) {
+                        return 'color-mix(in srgb, ' + fill + ' 40%, transparent)';
+                    }
+                    return 'color-mix(in srgb, ' + (FrameTrailMarkup.colorValue(attrs.color) || '#0096ff') + ' 30%, transparent)';
+
+                },
+
+
+                /**
+                 * I give a hotspot link its blink (hasBlink) and the colour it fades to.
+                 *
+                 * @method syncBlink
+                 * @param {HTMLElement} hotspotElement
+                 * @param {Object} attrs
+                 */
+                syncBlink: function(hotspotElement, attrs) {
+
+                    if (!hotspotElement) { return; }
+                    var blink = this.hasBlink(attrs);
+                    hotspotElement.classList.toggle('hotspotBlink', blink);
+                    if (blink) {
+                        hotspotElement.style.setProperty('--ft-hotspot-blink', this.blinkColor(attrs));
+                    } else {
+                        hotspotElement.style.removeProperty('--ft-hotspot-blink');
+                    }
+
+                },
+
+
+                /**
                  * I toggle .hasAction on the hotspot link and attach or remove the
                  * marker fill-on-hover listeners. Fill hover only applies when there
                  * is a click action, a visible outline, no solid fill, and the shape
@@ -239,7 +298,7 @@ FrameTrail.defineType(
                     labelElement.textContent = text;
                     labelElement.style.color = textColor;
                     hotspotElement.style.borderRadius = borderRadiusValue;
-                    pulseElement.style.borderColor = color;
+                    // Its colour is the stylesheet's, from --ft-hotspot-color
                     pulseElement.style.borderRadius = borderRadiusValue;
 
                     if (svgMode) {
@@ -269,7 +328,8 @@ FrameTrail.defineType(
 
                     // Pointer + fill hover only when the hotspot has a click action
                     this.syncHotspotHover(hotspotElement, attrs, this.resourceData.events);
-                    
+                    this.syncBlink(hotspotElement, attrs);
+
                     // Route all clicks through the shared overlay action model
                     // (falls back to linkUrl as 'openUrl' for existing hotspot data)
                     hotspotElement.addEventListener('click', function(e) {
@@ -358,6 +418,9 @@ FrameTrail.defineType(
 
                         pulse.setAttribute('class', 'hotspot-svg-pulse');
                         pulse.setAttribute('fill', 'none');
+                        // A thin ring, as the CSS one (.hotspot-pulse), that starts just outside the stroke
+                        pulse.setAttribute('stroke-width', '2');
+                        pulse.style.setProperty('--ft-hotspot-pulse-from', Math.max(0, strokeWidth) / 2 + 1);
                         pulse.setAttribute('stroke-linecap', 'round');
                         pulse.setAttribute('stroke-linejoin', 'round');
                         if (!this.hasPulse(attrs)) {
@@ -385,8 +448,10 @@ FrameTrail.defineType(
                             svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
                             stroke.setAttribute('stroke-width', sw);
                             stroke.setAttribute('d', d);
-                            pulse.setAttribute('stroke-width', sw);
                             pulse.setAttribute('d', d);
+                            // The ring's scale spreads it the same distance in both directions
+                            pulse.style.setProperty('--ft-hotspot-w', w);
+                            pulse.style.setProperty('--ft-hotspot-h', h);
                         };
 
                         // Measure the box and draw (the first frame, and whenever the box changes its size)
@@ -1050,8 +1115,8 @@ FrameTrail.defineType(
 
                 /**
                  * I render the editor of a hotspot: its shape and that shape's settings, its
-                 * outline (a line for arrow and underline) and fill, the pulse, the label and the
-                 * click action. Each change is one undo step, a snapshot of the attributes.
+                 * outline (a line for arrow and underline) and fill, the pulse and the blink, the
+                 * label and the click action. Each change is one undo step, a snapshot of the attributes.
                  *
                  * @method renderHotspotEditor
                  * @param {Object} overlayOrAnnotation
@@ -1065,6 +1130,7 @@ FrameTrail.defineType(
                         category  = isOverlay ? 'overlays' : 'annotations',
                         elementId = overlayOrAnnotation.data.created,
                         pulseId   = 'hotspotPulse-' + Math.random().toString(36).slice(2, 10),
+                        blinkId   = 'hotspotBlink-' + Math.random().toString(36).slice(2, 10),
                         pending   = null;
 
                     if (!overlayOrAnnotation.data.attributes) {
@@ -1141,6 +1207,8 @@ FrameTrail.defineType(
                         + '        <div class="checkboxRow">'
                         + '            <label class="switch"><input id="' + pulseId + '" class="hotspotPropPulse" type="checkbox" autocomplete="off"><span class="slider round"></span></label>'
                         + '            <label for="' + pulseId + '">' + labels['SettingsHotspotPulse'] + '</label>'
+                        + '            <label class="switch"><input id="' + blinkId + '" class="hotspotPropBlink" type="checkbox" autocomplete="off"><span class="slider round"></span></label>'
+                        + '            <label for="' + blinkId + '">' + labels['SettingsHotspotBlink'] + '</label>'
                         + '        </div>'
                         + '    </div>'
                         + '</div>'
@@ -1165,6 +1233,7 @@ FrameTrail.defineType(
                         curveSelect     = q('.hotspotPropCurve'),
                         widthInput      = q('.hotspotPropBorderWidth'),
                         pulseInput      = q('.hotspotPropPulse'),
+                        blinkInput      = q('.hotspotPropBlink'),
                         textInput       = q('.hotspotPropText'),
                         // The label's colour
                         textColorField  = FrameTrail.module('ColorPicker').create({
@@ -1250,7 +1319,6 @@ FrameTrail.defineType(
                             roots = isOverlay ? [overlayOrAnnotation.overlayElement] : (overlayOrAnnotation.contentViewDetailElements || []);
                         roots.forEach(function(root) {
                             var link  = root.querySelector('.hotspot-element'),
-                                pulse = root.querySelector('.hotspot-pulse'),
                                 label = root.querySelector('.hotspot-label');
                             if (link) {
                                 link.style.borderColor = color;
@@ -1258,8 +1326,8 @@ FrameTrail.defineType(
                                 var detail = link.closest('.resourceDetail');
                                 if (detail) { detail.style.setProperty('--ft-hotspot-color', color); }
                                 self.syncHotspotHover(link, a, overlayOrAnnotation.data.events);
+                                self.syncBlink(link, a);
                             }
-                            if (pulse) { pulse.style.borderColor = color; }
                             if (label) {
                                 label.textContent = line ? '' : (a.text || '');
                                 label.style.color = FrameTrailMarkup.cssColor(a.textColor) || '#ffffff';
@@ -1352,7 +1420,7 @@ FrameTrail.defineType(
                     // --- Shape and its settings ---
 
                     // What a shape offers: corner radius (rounded), direction and curve (arrow),
-                    // drawing (freeform, on the video); lines have no fill, pulse or label.
+                    // drawing (freeform, on the video); lines have no fill, pulse, blink or label.
                     var syncRows = function() {
                         var shape = attrs().shape || 'circle',
                             line  = self.isLineShape(shape);
@@ -1376,6 +1444,7 @@ FrameTrail.defineType(
                         outlineControl.setValue(width() > 0 ? (a.color || '#0096ff') : null);
                         fillControl.setValue(a.backgroundColor || null);
                         pulseInput.checked    = self.hasPulse(a);
+                        blinkInput.checked    = self.hasBlink(a);
                         textInput.value       = a.text || '';
                         textColorField.setValue(a.textColor);
                         syncRows();
@@ -1386,6 +1455,7 @@ FrameTrail.defineType(
                         attrs().shape = this.value;
                         syncRows();
                         pulseInput.checked = self.hasPulse(attrs());
+                        blinkInput.checked = self.hasBlink(attrs());
                         rerender();
                         commit('SettingsHotspotShape');
                     });
@@ -1424,6 +1494,18 @@ FrameTrail.defineType(
                         attrs().pulse = this.checked;
                         rerender();
                         commit('SettingsHotspotPulse');
+                    });
+
+                    // Off is no blink: the key goes
+                    blinkInput.addEventListener('change', function() {
+                        begin();
+                        if (this.checked) {
+                            attrs().blink = true;
+                        } else {
+                            delete attrs().blink;
+                        }
+                        rerender();
+                        commit('SettingsHotspotBlink');
                     });
 
                     // --- Label ---
