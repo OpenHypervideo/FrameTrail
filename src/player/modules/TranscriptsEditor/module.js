@@ -45,6 +45,7 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
         ownWrite       = false,     // a write of mine is under way (its notification is not news)
         captionsBefore = null,      // hv_config_captionsVisible when the mode was entered
         showNewForm    = false,
+        newLanguage    = null,      // the language chosen in the form for a new transcript
         lastCaret      = null,      // { cue, pos }: where the caret was when a cue's text was left
         focusedField   = null,      // the field of the list last focused (it may be gone from the page)
         generation     = null,      // { controller, language, confirmed, progress }
@@ -104,33 +105,6 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
     function languageLabel(code) {
         var name = FrameTrail.module('Localization').languageName(code);
         return (name === code) ? code : name + ' (' + code + ')';
-    }
-
-    /**
-     * I read the language a person typed or chose: "German (de)", "German", "de", "pt-BR". The code, or null.
-     * @method resolveLanguage
-     * @param {String} input
-     * @return {String|null}
-     * @private
-     */
-    function resolveLanguage(input) {
-
-        var text         = String(input || '').trim(),
-            Localization = FrameTrail.module('Localization'),
-            inBrackets   = /\(([A-Za-z0-9_-]{1,32})\)$/.exec(text);
-
-        if (!text) { return null; }
-        if (inBrackets) { return inBrackets[1]; }
-
-        var lower = text.toLowerCase(),
-            named = Localization.LANGUAGE_CODES.filter(function(code) {
-                return Localization.languageName(code).toLowerCase() === lower;
-            })[0];
-
-        if (named) { return named; }
-
-        return /^[a-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/i.test(text) ? text : null;
-
     }
 
     function storedText(code) {
@@ -1030,6 +1004,7 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
                 chooseLanguage(this.value);
             } else {
                 showNewForm = true;
+                newLanguage = null;
                 render();
                 var input = editor.querySelector('.transcriptsNewLanguage');
                 if (input) { input.focus(); }
@@ -1047,58 +1022,93 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
     function renderNewForm(canCancel) {
 
         var Localization = FrameTrail.module('Localization'),
-            taken        = languages(),
-            options      = Localization.LANGUAGE_CODES.filter(function(code) { return taken.indexOf(code) === -1; }).map(function(code) {
-                return { code: code, label: languageLabel(code) };
-            }).sort(function(a, b) { return a.label.localeCompare(b.label); }).map(function(item) {
-                return '<option value="' + esc(item.label) + '"></option>';
-            }).join(''),
             offered      = transcriber(),
             form         = el('<div class="transcriptsNew">'
                 + (canCancel ? '' : '<p>' + esc(labels['TranscriptsNone']) + '</p>')
                 + '<label for="' + idPrefix + '-language">' + esc(labels['GenericLanguage']) + '</label>'
-                + '<input type="text" id="' + idPrefix + '-language" class="transcriptsNewLanguage" list="' + idPrefix + '-languages" autocomplete="off" placeholder="' + esc(labels['TranscriptsLanguagePlaceholder']) + '">'
-                + '<datalist id="' + idPrefix + '-languages">' + options + '</datalist>'
                 + '<div class="transcriptsNewActions">'
                 + '<button type="button" class="transcriptsNewEmpty"><span class="icon-plus"></span> ' + esc(labels['TranscriptsStartEmpty']) + '</button>'
                 + '<button type="button" class="transcriptsNewUpload"><span class="icon-upload"></span> ' + esc(labels['TranscriptsUploadFile']) + '</button>'
-                + (offered ? '<button type="button" class="transcriptsNewGenerate"' + (generation ? ' disabled' : '') + '><span class="icon-magic"></span> ' + esc(transcriberLabel(offered)) + '</button>' : '')
+                + (offered ? '<button type="button" class="transcriptsNewGenerate"><span class="icon-magic"></span> ' + esc(transcriberLabel(offered)) + '</button>' : '')
                 + (canCancel ? '<button type="button" class="transcriptsNewCancel">' + esc(labels['GenericCancel']) + '</button>' : '')
                 + '</div>'
                 + '</div>'),
-            input        = form.querySelector('.transcriptsNewLanguage');
+            emptyButton    = form.querySelector('.transcriptsNewEmpty'),
+            uploadButton   = form.querySelector('.transcriptsNewUpload'),
+            generateButton = form.querySelector('.transcriptsNewGenerate');
 
-        function chosen(required) {
-            var code = resolveLanguage(input.value);
-            if (!code) {
-                if (required || input.value.trim()) { showMessage(labels['TranscriptsErrorLanguage'], true); }
-                return null;
-            }
-            if (!LANGUAGE_CODE.test(code)) {
-                showMessage(labels['TranscriptsErrorLanguage'], true);
-                return null;
-            }
-            return code;
+        // The languages that have no transcript yet, by name (codes the browser cannot name at the end)
+        function available() {
+            var taken = languages();
+            return Localization.LANGUAGE_CODES.filter(function(code) { return taken.indexOf(code) === -1; }).map(function(code) {
+                return { id: code, label: languageLabel(code), named: Localization.languageName(code) !== code };
+            }).sort(function(a, b) {
+                return (b.named - a.named) || a.label.localeCompare(b.label);
+            });
         }
 
-        form.querySelector('.transcriptsNewEmpty').addEventListener('click', function() {
-            var code = chosen(true);
-            if (!code) { return; }
-            if (languages().indexOf(code) !== -1) { showMessage(labels['TranscriptsErrorLanguageExists'], true); return; }
-            setLanguageText(code, VTT().write(VTT().create()), describe('GenericAdd'));
+        // Text that no language in the list matches exactly: a language that has a transcript (by its code or name), or
+        // a code (pt-BR; fra, ger as fr, de), or nothing.
+        function typed(text) {
+
+            var folded = text.trim().toLowerCase(),
+                code   = /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$/i.test(text.trim()) ? text.trim() : null;
+
+            if (code) {
+                try { code = Intl.getCanonicalLocales(code.replace(/_/g, '-'))[0] || code; } catch (e) { /* as typed */ }
+                if (!LANGUAGE_CODE.test(code)) { code = null; }
+            }
+
+            var exists = languages().some(function(taken) {
+                return taken === code || taken.toLowerCase() === folded || Localization.languageName(taken).toLowerCase() === folded;
+            });
+
+            if (exists) { return labels['TranscriptsErrorLanguageExists']; }
+
+            return code ? { id: code, label: languageLabel(code) } : null;
+
+        }
+
+        // The language first: the ways to start are offered once it is chosen.
+        function update() {
+            emptyButton.disabled  = !newLanguage;
+            uploadButton.disabled = !newLanguage;
+            if (generateButton) { generateButton.disabled = !newLanguage || !!generation; }
+        }
+
+        if (newLanguage && languages().indexOf(newLanguage) !== -1) { newLanguage = null; }
+
+        var picker = FrameTrail.module('SearchSelect').create({
+            id:          idPrefix + '-language',
+            items:       available,
+            value:       newLanguage,
+            placeholder: labels['TranscriptsLanguagePlaceholder'],
+            typed:       typed,
+            noMatch:     labels['TranscriptsErrorLanguage'],
+            onChange:    function(code) {
+                newLanguage = code;
+                hideMessage();
+                update();
+            }
         });
 
-        form.querySelector('.transcriptsNewUpload').addEventListener('click', function() {
-            var code = chosen(true);
-            if (code) { pickFile(code); }
+        picker.input.classList.add('transcriptsNewLanguage');
+        form.insertBefore(picker.element, form.querySelector('.transcriptsNewActions'));
+        update();
+
+        emptyButton.addEventListener('click', function() {
+            if (!newLanguage) { return; }
+            if (languages().indexOf(newLanguage) !== -1) { showMessage(labels['TranscriptsErrorLanguageExists'], true); return; }
+            setLanguageText(newLanguage, VTT().write(VTT().create()), describe('GenericAdd'));
         });
 
-        var generateButton = form.querySelector('.transcriptsNewGenerate');
+        uploadButton.addEventListener('click', function() {
+            if (newLanguage) { pickFile(newLanguage); }
+        });
+
         if (generateButton) {
             generateButton.addEventListener('click', function() {
-                var code = chosen(false);
-                if (code === null && input.value.trim()) { return; }
-                startGeneration(code);
+                if (newLanguage) { startGeneration(newLanguage); }
             });
         }
 
@@ -1106,13 +1116,10 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
         if (cancel) {
             cancel.addEventListener('click', function() {
                 showNewForm = false;
+                newLanguage = null;
                 render();
             });
         }
-
-        input.addEventListener('keydown', function(evt) {
-            if (evt.key === 'Enter') { evt.preventDefault(); form.querySelector('.transcriptsNewEmpty').click(); }
-        });
 
         return form;
 
@@ -2275,6 +2282,7 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
             captionsBefore = FrameTrail.getState('hv_config_captionsVisible');
             lang           = (langs.indexOf(lang) !== -1) ? lang : ((langs.indexOf(selected) !== -1) ? selected : (langs[0] || null));
             showNewForm    = false;
+            newLanguage    = null;
 
             loadDoc();
             render();
@@ -2323,6 +2331,7 @@ FrameTrail.defineModule('TranscriptsEditor', function(FrameTrail){
         doc         = null;
         cues        = [];
         selectedCue = null;
+        newLanguage = null;
     }
 
 

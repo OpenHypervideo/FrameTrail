@@ -121,6 +121,7 @@ FrameTrail.defineModule('ModuleName', function(FrameTrail) {
 | `ManageUsersDialog` | User administration for admins |
 | `Collaboration` | Locks per scope (hypervideo, library, settings) and notices of changes made elsewhere: on a server through `collabSync`, in a local folder or project file by comparing file versions |
 | `ColorPicker` | Every colour input of the editor: one row of swatches with the author's own colour, the theme's colours and None |
+| `SearchSelect` | A dropdown that can be searched, for a choice from a long list (the language of a new transcript): a field drawn as a select, a popover menu filtered by what is typed |
 | `Tooltip` | One top-layer tooltip for every element with a `data-tooltip-*` attribute |
 | `HypervideoPicker` | Hypervideo selection dialog |
 | `HypervideoFormBuilder` | Hypervideo creation/edit forms |

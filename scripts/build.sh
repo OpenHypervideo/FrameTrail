@@ -231,6 +231,7 @@ JS_FILES=(
     "_shared/modules/ManageTagsDialog/module.js"
     "_shared/modules/TagPicker/module.js"
     "_shared/modules/ColorPicker/module.js"
+    "_shared/modules/SearchSelect/module.js"
     "_shared/modules/RouteNavigation/module.js"
     "_shared/modules/HypervideoPicker/module.js"
     "_shared/modules/HypervideoFormBuilder/module.js"

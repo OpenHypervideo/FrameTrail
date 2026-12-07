@@ -1734,6 +1734,22 @@ input:checked + .slider:before {
     color: #666;
 }
 
+/* A dropdown that can be searched (SearchSelect): a text field drawn as the select above, its list a menu (.ft-menu) */
+.custom-select input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 30px 4px 10px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.custom-select input[type="text"]:focus {
+    outline: none;
+    border-color: #666;
+    cursor: text;
+}
+
 /* SortableJS drag ghost placeholder */
 .sortable-placeholder {
     background: var(--semi-transparent-fg-color, rgba(255,255,255,0.15));
