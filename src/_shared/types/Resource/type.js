@@ -596,7 +596,8 @@ FrameTrail.defineType(
                         // No title where the content names itself: a text, HTML, and a sparse card (its own heading)
                         title:     (self.resourceData.type == 'text' || self.resourceData.type == 'html' || (contentEl && contentEl.querySelector && contentEl.querySelector('.resourceCard.sparse'))) ? '' : self.resourceData.name,
                         content:   previewContent,
-                        inheritTheme: elementOrigin,
+                        // A row of the editor's list of annotations has the panel's colours the other way round (AnnotationsList/style.css): the dialog takes the panel's, as the picker's thumbnails beside it give them
+                        inheritTheme: elementOrigin.closest('.annotationsList') || elementOrigin,
                         classes:   'resourcePreviewFrame' + (fromContentArea ? ' fromContentArea' : ''),
                         resizable: false,
                         width:     WIDTH,
