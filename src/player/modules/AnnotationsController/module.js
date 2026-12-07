@@ -943,7 +943,7 @@
             Math.max(0, slot.start - FrameTrail.module('HypervideoModel').offsetIn)
         );
 
-        note.querySelector('.annotationsPlacingText').textContent = labels['AnnotationListPlacing'].replace('%s', function() { return time; });
+        note.querySelector('.annotationsPlacingText').textContent = labels['AnnotationListPlacing'];
         note.classList.add('active');
         if (hint) { hint.classList.remove('active'); }
 

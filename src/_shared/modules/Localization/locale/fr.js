@@ -69,7 +69,7 @@ window.FrameTrail_L10n['fr'] = {
     "AnnotationListAdd": "Ajouter une annotation",
     "AnnotationListAddHere": "Ajouter une annotation ici",
     "AnnotationListEmpty": "Vous n'avez pas encore d'annotations dans cette hypervidéo.",
-    "AnnotationListPlacing": "Choisissez ce qu'il faut ajouter à %s.",
+    "AnnotationListPlacing": "Choisir une ressource ou une annotation personnalisée.",
     "ArrangeBringForward": "Avancer d'un plan",
     "ArrangeBringToFront": "Mettre au premier plan",
     "ArrangeSendBackward": "Reculer d'un plan",

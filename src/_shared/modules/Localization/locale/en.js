@@ -69,7 +69,7 @@ window.FrameTrail_L10n['en'] = {
     "AnnotationListAdd": "Add annotation",
     "AnnotationListAddHere": "Add annotation here",
     "AnnotationListEmpty": "You have no annotations in this hypervideo yet.",
-    "AnnotationListPlacing": "Choose what to add at %s.",
+    "AnnotationListPlacing": "Choose Resource or Custom Annotation.",
     "ArrangeBringForward": "Bring Forward",
     "ArrangeBringToFront": "Bring to Front",
     "ArrangeSendBackward": "Send Backward",
