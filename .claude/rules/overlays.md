@@ -3,6 +3,7 @@ paths:
   - "src/player/types/Overlay/**"
   - "src/player/modules/{OverlaysController,OverlayAnimator,OverlayAnimationEditor,TextInlineEditor,AnnotationsController,TimelineController,InteractionController}/**"
   - "src/_shared/modules/AnimationLibrary/**"
+  - "src/_shared/frametrail-core/layout/FrameTrailFit.js"
   - "src/_shared/frametrail-core/serialization/FrameTrailKeyframes.js"
 ---
 
@@ -12,20 +13,29 @@ For type authors: [docs/EXTENDING.md](../../docs/EXTENDING.md#7-animate-your-con
 
 ## Overlay Scaling Mechanism
 
-Overlays containing text-like content are scaled so they always render at a comfortable reading width regardless of how small the overlay is on screen. This is a **JS-driven transform**, not a CSS media query or container query.
+An overlay's box follows the video, so its content has to follow the box. Three ways, by type; the rule for all of them: **nothing flows out of its box**. Content keeps its own size while there is room and is shown smaller as far as it must when there is not (the quiz's model, which other types learn from).
 
-**How it works (`src/player/types/Overlay/type.js` → `scaleOverlayElement()`):**
+**JS-driven transform (`src/player/types/Overlay/type.js` → `scaleOverlayElement()`):**
 
-1. Called by `rescaleOverlays()` in `OverlaysController` whenever the video/overlay container resizes (triggered from `ViewVideo.adjustHypervideo()`).
-2. Applies only to these types (`Overlay.isScaledType()`): `wikipedia`, `webpage`, `text`, `html`, `quiz`, `mastodon`, `urlpreview`. A ResizeObserver on the overlay box re-scales them when box motion animates their size.
+1. Called by `rescaleOverlays()` in `OverlaysController` whenever the video/overlay container resizes (triggered from `ViewVideo.adjustHypervideo()`), and by a ResizeObserver on the overlay box when box motion animates its size.
+2. Applies to `Overlay.isScaledType()` (`wikipedia`, `webpage`, `entity`, `text`, `html`, `quiz`, `mastodon`, `urlpreview`) and to every type with the hook `getShrinkToFitRoot(detail)` (`hasShrinkToFit()`).
 3. Logic (`getScaleBase()`):
-   - `text` and `html` (`isStageScaledType()`) are laid out on a **virtual stage 800 px wide**: `scale = stageWidth / 800`, `.resourceDetail` gets `width: boxWidth / scale`, `height: boxHeight / scale` and `transform: translate(-50%, -50%) scale(scale)`. Widths are fractional (`getBoundingClientRect()` of the stage, computed width of the box), so a box W % wide is exactly `W × 8` virtual px and lines break the same at every player size — which is what Auto Height measures against.
-   - The other scaled types: `scaleBase` = 400px. If the overlay wrapper is **wider** than `scaleBase`, scaling is reset (no transform applied — content fills normally); otherwise `scale = wrapperWidth / scaleBase`, then the `.resourceDetail` is set to `width: scaleBase`, `height: wrapperHeight * (1/scale)`, and `transform: translate(-50%, -50%) scale(scale)` — so the content always *renders* at 400px wide but is visually scaled down to fit.
+   - `text` and `html` (`isStageScaledType()`) are laid out on a **virtual stage 800 px wide**: `scale = stageWidth / 800`, `.resourceDetail` gets `width: boxWidth / scale`, `height: boxHeight / scale` and `transform: translate(-50%, -50%) scale(scale)`. Widths are fractional (the stage's computed width, the box's computed width), so a box W % wide is exactly `W × 8` virtual px and lines break the same at every player size — which is what Auto Height measures against. They scroll when their content is longer than a fixed box.
+   - The other scaled types have a **reading width** of 400 px: in a box at least that wide they keep their own size (no transform); in a narrower box they are laid out 400 px wide and as high as the box's shape needs, and shown at `boxWidth / 400`. Wikipedia, Webpage, Entity, Mastodon and URL preview scroll inside; that is how they fit.
+   - **Shrink to fit** (`getShrinkToFitRoot(detail)`, the element that must not overflow: Quiz's `.resourceContent`): after the above, while that element's `scrollHeight` / `scrollWidth` exceed its client size (a pixel of rounding fits), the content is laid out larger by `1 / f` and shown at `f` more (`FrameTrailFit.shrinkScale()`, at most six layouts, smallest `f` 0.25). A quiz that fits looks exactly as before. The root must clip (`overflow` other than `visible`), or Chrome's `scrollHeight` leaves its bottom padding out once content overflows. Types without a reading width (an extension's) fit in their box itself. Content that changes without the box (a quiz's status line, result block, tally, an editor's re-render) refits: `watchFitRoot()` observes the root's children and grandchildren and rescales in the next frame (coalesced, so no ResizeObserver loop); once more after `document.fonts.ready`.
 
-**CSS complement (`ResourceWebpage/style.css`):**
-The iframe inside a webpage overlay gets an additional static zoom-out via `width/height: 133%` + `transform: scale(0.75)` so that the full-width iframe content fits within the 400px rendered container. This is layered on top of the JS scaling, not a replacement for it.
+**The hotspot's label** (`ResourceHotspot.fitLabel()`): only the label, never the outline, radius, glow or pulse (they stay in px). It keeps its size while it fits 90 % of the link's inner box and is laid out wider and scaled down (a transform, so custom CSS that sets its font size still counts) when it does not; at the smallest scale it is cut off at the box, not spilled. A ResizeObserver on the link (every hotspot but lines), the label field's `preview()`, and `document.fonts.ready` refit it.
 
-**To add scaling to a new type:** add its `data.type` string to `isScaledType()`. Do NOT use CSS container queries or static CSS transforms as a substitute — the JS mechanism is the authoritative approach. (The overlay-only types Cursor, Counter and Chart are not scaled types: they size their content with container query units.)
+**Responsive maps** (`ResourceLocation/style.css`): a map is not scaled (a smaller box shows less of it). On the video its `.resourceDetail` is a size container, and in a small box (`@container (max-width: 200px) or (max-height: 160px)`) the zoom buttons go and the attribution keeps to one line (all of it on hover). This hides controls, it does not scale text.
+
+**CSS complement (`ResourceWebpage/style.css`, also Entity, Mastodon, PDF and Wikipedia's legacy iframe):**
+The iframe gets a static zoom-out via `width/height: 133%` + `transform: scale(0.75)`, layered on the JS scaling, wherever it is shown. The transform alone: until 2026-12-07 these rules also had `zoom: 0.75`, which browsers apply on top (Chrome laid the page out 709 px wide in a 400 px box and showed it at 0.56; Firefox since it supports `zoom`).
+
+**To make a new type follow its box:** add its `data.type` to `isScaledType()` for a reading width, and implement `getShrinkToFitRoot()` when its content must never overflow. Do not use CSS container queries or static CSS transforms to scale text — the JS mechanism is the authoritative approach (the overlay-only types Cursor, Counter and Chart size their content with container query units and viewBoxes; Location's container query only hides controls).
+
+**Observers are let go:** `Overlay.releaseObservers()` (the box's, the fit root's, the type's own through `detail._ftCleanup`: an outline, a label, a Leaflet map) runs from `removeFromDOM()` and from `OverlaysController`'s `onUnload` (a change of hypervideo, a destroyed instance). `ResourceHotspot._observeSize()` chains `_ftCleanup`, so a hotspot with an SVG outline and a label lets both go.
+
+**Checks:** `.claude/fit-check/` (not in git): `make-data.py` writes `src/_data-fitbox` (hotspots 0–9 s, quizzes 10–29 s, maps and an entity 30–39 s, two hypervideos); `run.mjs` (five player sizes, `SHOTS=<dir>` for pictures, `FT_OLD=1 FT_LIVE=src/index.html,src/companion.html` for the last commit), `answer.mjs` (results appear and still fit), `resize.mjs` (the window resized frame by frame), `edit.mjs` (a label typed, a quiz's box made lower), `switch.mjs` (live observers across changes of hypervideo). Run them through `.claude/open-check/with-chrome.mjs`.
 
 ## Overlay Animation
 

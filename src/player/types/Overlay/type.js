@@ -217,11 +217,18 @@ FrameTrail.defineType(
                     }
 
                     // Scaled types follow their box when box motion animates its size
-                    if (window.ResizeObserver && this.isScaledType()) {
+                    if (window.ResizeObserver && (this.isScaledType() || this.hasShrinkToFit())) {
                         this._resizeObserver = new ResizeObserver(function() {
                             _self.scaleOverlayElement();
                         });
                         this._resizeObserver.observe(this.overlayElement);
+                    }
+
+                    // Content that shrinks to fit is measured again once the fonts are there
+                    if (this.hasShrinkToFit() && document.fonts && document.fonts.ready) {
+                        document.fonts.ready.then(function() {
+                            if (_self.overlayElement && _self.overlayElement.isConnected) { _self.scaleOverlayElement(); }
+                        });
                     }
 
                     this.overlayElement.addEventListener('click', function(evt) {
@@ -390,16 +397,33 @@ FrameTrail.defineType(
                         OverlayAnimator.detach(this);
                     }
 
+                    this.releaseObservers();
+
+                    this.timelineElement.remove();
+                    this.overlayElement.remove();
+
+                },
+
+                /**
+                 * I let go of what watches my box and my content (the ResizeObservers
+                 * of scaling and fitting, my type's own: an outline, a label, a map),
+                 * when I am removed and when the OverlaysController is unloaded.
+                 *
+                 * @method releaseObservers
+                 */
+                releaseObservers: function () {
+
                     if (this._resizeObserver) {
                         this._resizeObserver.disconnect();
                         this._resizeObserver = null;
                     }
+                    this.watchFitRoot(null);
 
                     var detail = this.overlayElement.querySelector('.resourceDetail');
-                    if (detail && detail._ftCleanup) { detail._ftCleanup(); }
-
-                    this.timelineElement.remove();
-                    this.overlayElement.remove();
+                    if (detail && detail._ftCleanup) {
+                        detail._ftCleanup();
+                        detail._ftCleanup = null;
+                    }
 
                 },
 
@@ -1706,7 +1730,20 @@ FrameTrail.defineType(
                  */
                 isScaledType: function() {
 
-                    return ['wikipedia', 'webpage', 'text', 'html', 'quiz', 'mastodon', 'urlpreview'].indexOf(this.data.type) >= 0;
+                    return ['wikipedia', 'webpage', 'entity', 'text', 'html', 'quiz', 'mastodon', 'urlpreview'].indexOf(this.data.type) >= 0;
+
+                },
+
+
+                /**
+                 * I tell whether my content shrinks when it does not fit my box: my
+                 * type says which element must not overflow (getShrinkToFitRoot).
+                 * @method hasShrinkToFit
+                 * @return {Boolean}
+                 */
+                hasShrinkToFit: function() {
+
+                    return !!this.resourceItem && typeof this.resourceItem.getShrinkToFitRoot === 'function';
 
                 },
 
@@ -1740,64 +1777,129 @@ FrameTrail.defineType(
 
 
                 /**
-                * I scale the overlay element in case the space is too small
-                * (text overlays are always scaled to assure proper display)
+                * I scale my content to my box. Text and html are laid out on the
+                * virtual stage. The other scaled types keep their own size while my box
+                * is at least as wide as their reading width (getScaleBase()), and are
+                * laid out at that width and shown smaller in a narrower box. A type
+                * that shrinks to fit (hasShrinkToFit) is then shown smaller still, as
+                * far as it must so that nothing overflows (FrameTrailFit).
                 * @method scaleOverlayElement
                 */
                 scaleOverlayElement: function() {
 
-                    if (this.isScaledType()) {
+                    var fitted = this.hasShrinkToFit();
 
-                        var elementToScale = this.overlayElement ? this.overlayElement.querySelector('.resourceDetail') : null,
-                            wrapperElement = this.overlayElement,
-                            scaleBase = this.getScaleBase();
+                    if (!this.isScaledType() && !fitted) { return; }
 
-                        if (!elementToScale) { return; }
+                    var elementToScale = this.overlayElement ? this.overlayElement.querySelector('.resourceDetail') : null,
+                        wrapperElement = this.overlayElement,
+                        scaleBase = this.getScaleBase();
 
-                        // Text and html are laid out on the virtual stage: a box W % wide is
-                        // W × scaleBase / 100 px there. Fractional widths keep that exact, so
-                        // lines break where measureContentHeight() measured them.
-                        if (this.isStageScaledType()) {
-                            // The stage's width as it is laid out, not as it is shown: while the video glides to a new place (ViewVideo.glideVideo) it is shown scaled
-                            var stage      = FrameTrail.module('ViewVideo').OverlayContainer,
-                                stageWidth = stage.offsetWidth ? parseFloat(window.getComputedStyle(stage).width) : 0,
-                                boxWidth   = parseFloat(window.getComputedStyle(wrapperElement).width);
-                            if (!stageWidth || !(boxWidth >= 0)) { return; }
-                            var stageScale = stageWidth / scaleBase;
-                            elementToScale.style.top             = '50%';
-                            elementToScale.style.left            = '50%';
-                            elementToScale.style.width           = boxWidth / stageScale + 'px';
-                            elementToScale.style.height          = wrapperElement.offsetHeight / stageScale + 'px';
-                            elementToScale.style.minHeight       = '';
-                            elementToScale.style.transformOrigin = '';
-                            elementToScale.style.transform       = 'translate(-50%, -50%) scale(' + stageScale + ')';
-                            return;
-                        }
+                    if (!elementToScale) { return; }
 
-                        if (scaleBase / wrapperElement.offsetWidth < 1) {
-                            elementToScale.style.top             = '';
-                            elementToScale.style.left            = '';
-                            elementToScale.style.height          = '';
-                            elementToScale.style.minHeight       = '';
-                            elementToScale.style.width           = '';
-                            elementToScale.style.transform       = 'none';
-                            elementToScale.style.transformOrigin = '';
-                            return;
-                        }
-
-                        var scale    = wrapperElement.offsetWidth / scaleBase,
-                            negScale = 1/scale,
-                            newWidth = scaleBase;
-
+                    // Text and html are laid out on the virtual stage: a box W % wide is
+                    // W × scaleBase / 100 px there. Fractional widths keep that exact, so
+                    // lines break where measureContentHeight() measured them.
+                    if (this.isStageScaledType()) {
+                        // The stage's width as it is laid out, not as it is shown: while the video glides to a new place (ViewVideo.glideVideo) it is shown scaled
+                        var stage      = FrameTrail.module('ViewVideo').OverlayContainer,
+                            stageWidth = stage.offsetWidth ? parseFloat(window.getComputedStyle(stage).width) : 0,
+                            boxWidth   = parseFloat(window.getComputedStyle(wrapperElement).width);
+                        if (!stageWidth || !(boxWidth >= 0)) { return; }
+                        var stageScale = stageWidth / scaleBase;
                         elementToScale.style.top             = '50%';
                         elementToScale.style.left            = '50%';
-                        elementToScale.style.width           = newWidth + 'px';
-                        elementToScale.style.height          = wrapperElement.offsetHeight * negScale + 'px';
+                        elementToScale.style.width           = boxWidth / stageScale + 'px';
+                        elementToScale.style.height          = wrapperElement.offsetHeight / stageScale + 'px';
                         elementToScale.style.minHeight       = '';
                         elementToScale.style.transformOrigin = '';
-                        elementToScale.style.transform       = 'translate(-50%, -50%) scale(' + scale + ')';
-
+                        elementToScale.style.transform       = 'translate(-50%, -50%) scale(' + stageScale + ')';
+                        return;
                     }
+
+                    var root = fitted ? this.resourceItem.getShrinkToFitRoot(elementToScale) : null;
+                    this.watchFitRoot(root);
+
+                    var width  = wrapperElement.offsetWidth,
+                        height = wrapperElement.offsetHeight;
+
+                    if (!width || !height) { return; }
+
+                    // Laid out at the reading width in a narrower box, else at the box's own size
+                    var layoutWidth  = this.isScaledType() ? Math.max(width, scaleBase) : width,
+                        baseScale    = width / layoutWidth,
+                        layoutHeight = height / baseScale,
+                        style        = elementToScale.style;
+
+                    var layOut = function(f) {
+                        if (f === 1 && baseScale === 1) {
+                            style.top             = '';
+                            style.left            = '';
+                            style.height          = '';
+                            style.minHeight       = '';
+                            style.width           = '';
+                            style.transform       = 'none';
+                            style.transformOrigin = '';
+                            return;
+                        }
+                        style.top             = '50%';
+                        style.left            = '50%';
+                        style.width           = layoutWidth / f + 'px';
+                        style.height          = layoutHeight / f + 'px';
+                        style.minHeight       = '';
+                        style.transformOrigin = '';
+                        style.transform       = 'translate(-50%, -50%) scale(' + (baseScale * f) + ')';
+                    };
+
+                    if (!root) {
+                        layOut(1);
+                        return;
+                    }
+
+                    // How much the content overflows at f (a pixel of rounding fits)
+                    window.FrameTrailFit.shrinkScale(function(f) {
+                        layOut(f);
+                        if (!root.clientHeight || !root.clientWidth) { return NaN; }
+                        return Math.max((root.scrollHeight - 1) / root.clientHeight, (root.scrollWidth - 1) / root.clientWidth);
+                    });
+
+                },
+
+
+                /**
+                 * I watch the content that must fit my box (getShrinkToFitRoot): when its
+                 * parts change their size without my box (a status line, a result that
+                 * appears), I scale again in the next frame. null stops watching.
+                 * @method watchFitRoot
+                 * @param {HTMLElement|null} root
+                 */
+                watchFitRoot: function(root) {
+
+                    var self = this;
+
+                    if (root === this._fitRoot) { return; }
+
+                    if (this._fitObserver) { this._fitObserver.disconnect(); }
+                    if (!root && this._fitFrame) {
+                        window.cancelAnimationFrame(this._fitFrame);
+                        this._fitFrame = null;
+                    }
+                    this._fitRoot = root || null;
+
+                    if (!root || !window.ResizeObserver) { return; }
+
+                    if (!this._fitObserver) {
+                        this._fitObserver = new ResizeObserver(function() {
+                            if (self._fitFrame) { return; }
+                            self._fitFrame = window.requestAnimationFrame(function() {
+                                self._fitFrame = null;
+                                if (self.overlayElement && self.overlayElement.isConnected) { self.scaleOverlayElement(); }
+                            });
+                        });
+                    }
+                    root.querySelectorAll(':scope > *, :scope > * > *').forEach(function(part) {
+                        self._fitObserver.observe(part);
+                    });
 
                 },
 

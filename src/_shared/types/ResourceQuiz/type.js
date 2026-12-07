@@ -106,6 +106,22 @@ FrameTrail.defineType(
 
 
                 /**
+                 * I say which element of my rendered content must not overflow: a quiz overlay
+                 * shrinks until its question, answers, status and result fit its box
+                 * (Overlay.scaleOverlayElement()).
+                 *
+                 * @method getShrinkToFitRoot
+                 * @param {HTMLElement} detail
+                 * @return {HTMLElement|null}
+                 */
+                getShrinkToFitRoot: function(detail) {
+
+                    return detail.querySelector('.resourceContent');
+
+                },
+
+
+                /**
                  * I hand an answer to the QuizController, if this quiz may be answered here and now
                  * (not while editing, but in the Preview).
                  *
@@ -449,6 +465,8 @@ FrameTrail.defineType(
                         detail.replaceWith(resourceItem.renderContent());
                     });
 
+                    // An overlay scales and fits its new content to its box
+                    if (overlayOrAnnotation.scaleOverlayElement) { overlayOrAnnotation.scaleOverlayElement(); }
                     if (overlayOrAnnotation.contentChanged) { overlayOrAnnotation.contentChanged(); }
 
                 },

@@ -68,6 +68,31 @@
     min-height: 0;
 }
 
+/* On the video the map follows its box (a smaller box shows less of it), and its controls give way in a small box:
+   the zoom buttons go (the wheel and a pinch still zoom where the map lets them), and the attribution keeps to one
+   line, all of it on hover. The overlay's box has a size of its own, so the map can be a size container. */
+.overlayElement .resourceDetail[data-type="location"] {
+    container-type: size;
+}
+
+.overlayElement .resourceDetail[data-type="location"] .leaflet-control-attribution {
+    max-width: 100cqw;
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.overlayElement .resourceDetail[data-type="location"] .leaflet-control-attribution:hover {
+    white-space: normal;
+}
+
+@container (max-width: 200px) or (max-height: 160px) {
+    .overlayElement .resourceDetail[data-type="location"] .leaflet-control-zoom {
+        display: none;
+    }
+}
+
 /* Location editor: the map that sets the place (its own stacking context keeps Leaflet's panes inside) */
 .locationEditorContainer .locationEditorMap {
     position: relative;

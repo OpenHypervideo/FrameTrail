@@ -1605,6 +1605,20 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
     };
 
 
+    /**
+     * When I am unloaded (a change of hypervideo, the instance destroyed), my overlays let go of what
+     * watches them, or their observers keep them and the hypervideo in memory.
+     * @method releaseOverlays
+     */
+    function releaseOverlays() {
+
+        for (var idx in overlays) {
+            overlays[idx].releaseObservers();
+        }
+
+    }
+
+
     return {
 
         onChange: {
@@ -1612,6 +1626,8 @@ FrameTrail.defineModule('OverlaysController', function(FrameTrail){
             editMode:        toggleEditMode
 
         },
+
+        onUnload:               releaseOverlays,
 
         initController:         initController,
         updateStatesOfOverlays: updateStatesOfOverlays,

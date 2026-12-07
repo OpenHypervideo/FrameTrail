@@ -143,6 +143,7 @@ JS_FILES=(
     "_shared/frametrail-core/variables/FrameTrailVariables.js"
     "_shared/frametrail-core/layout/FrameTrailRingLayout.js"
     "_shared/frametrail-core/layout/FrameTrailAreaOpening.js"
+    "_shared/frametrail-core/layout/FrameTrailFit.js"
     "_shared/frametrail-core/annotations/FrameTrailAnnotationList.js"
     "_shared/frametrail-core/quiz/FrameTrailQuiz.js"
     "_shared/frametrail-core/transition/FrameTrailTransition.js"

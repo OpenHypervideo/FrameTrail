@@ -3,9 +3,9 @@
 }
 
 .resourceDetail[data-type="entity"] iframe {
+    /* The page laid out a third larger and shown at 75 %: by the transform alone (zoom as well would shrink it twice) */
     width: 133%;
     height: 133%;
-    zoom: 0.75;
     -moz-transform: scale(0.75);
     -moz-transform-origin: 0 0;
     -webkit-transform: scale(0.75);

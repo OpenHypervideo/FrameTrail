@@ -11,11 +11,24 @@
 }
 
 .overlayElement .resourceDetail[data-type="quiz"] .resourceContent {
-    padding: 3px 8px 8px 8px;
+    padding: 0 8px 8px 8px;
     background: var(--primary-bg-color);
     font-size: 24px;
     color: var(--primary-fg-color);
     border-radius: var(--panel-radius, 4px);
+    /* What must fit the box (getShrinkToFitRoot): clipping, its scrollHeight counts its bottom padding */
+    overflow: hidden;
+}
+
+/* The question's text starts where the answers' text does: inset by their border (2px) and padding (10px, the
+   buttons of generic.css) */
+.resourceDetail[data-type="quiz"] .resourceQuizQuestion {
+    padding: 0 12px;
+}
+
+/* On the video as much above it as beside it */
+.overlayElement .resourceDetail[data-type="quiz"] .resourceQuizQuestion {
+    padding-top: 12px;
 }
 
 .resourceDetail[data-type="quiz"] .resourceQuizAnswersContainer {
@@ -249,8 +262,15 @@
 
 .resourceDetail[data-type="quiz"] .resourceQuizAnswersContainer .quizSubmitButton {
     flex: 0 0 auto;
-    background-color: var(--accent-color);
-    color: var(--on-accent-color);
+    /* Coloured as the result's Continue (.quizResultButton): in the colour of the text, on no ground of its own */
+    border-color: currentColor;
+    background-color: transparent;
+    color: inherit;
+}
+
+.resourceDetail[data-type="quiz"] .resourceQuizAnswersContainer .quizSubmitButton:hover:not(:disabled) {
+    border-color: currentColor;
+    background-color: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 /* The field is part of the quiz, drawn as its answers are (the general text field is a sheet in the

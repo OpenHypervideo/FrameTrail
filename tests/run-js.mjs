@@ -3,7 +3,7 @@
  * in schemas/ (with FrameTrailSchema), through FrameTrailSerializer and
  * FrameTrailLint, plus unit tests of FrameTrailSchema, FrameTrailSerializer,
  * FrameTrailHTMLFormat, FrameTrailMarkup, FrameTrailImport, FrameTrailLint, FrameTrailKeyframes, FrameTrailWebVTT,
- * FrameTrailRingLayout, FrameTrailAreaOpening, FrameTrailAnnotationList, FrameTrailQuiz and FrameTrailPairing, the pairing broker contract against the stub in
+ * FrameTrailRingLayout, FrameTrailAreaOpening, FrameTrailFit, FrameTrailAnnotationList, FrameTrailQuiz and FrameTrailPairing, the pairing broker contract against the stub in
  * scripts/pairing-broker.mjs, and the storage adapters of a local folder and
  * a project file against an in-memory File System Access API.
  * No dependencies, Node 20 or later:
@@ -37,6 +37,7 @@ const Serializer = require('../src/_shared/frametrail-core/serialization/FrameTr
 const Keyframes  = require('../src/_shared/frametrail-core/serialization/FrameTrailKeyframes.js');
 const RingLayout = require('../src/_shared/frametrail-core/layout/FrameTrailRingLayout.js');
 const AreaOpening = require('../src/_shared/frametrail-core/layout/FrameTrailAreaOpening.js');
+const Fit        = require('../src/_shared/frametrail-core/layout/FrameTrailFit.js');
 const AnnotationList = require('../src/_shared/frametrail-core/annotations/FrameTrailAnnotationList.js');
 const HTMLFormat = require('../src/_shared/frametrail-core/serialization/FrameTrailHTMLFormat.js');
 const Markup     = require('../src/_shared/frametrail-core/markup/FrameTrailMarkup.js');
@@ -1992,6 +1993,73 @@ describe('FrameTrailRingLayout', () => {
                 assert.ok(Math.abs(s.video.w / s.video.h - A) < EPS);
             }
         }
+    });
+
+});
+
+describe('FrameTrailFit', () => {
+
+    // A content laid out at scale f gets a box of width / f by height / f. It answers how much it overflows, and notes every scale it was laid out at.
+    const content = (box, needs) => {
+        const calls = [];
+        const measure = (f) => {
+            calls.push(f);
+            const width = box.width / f, height = box.height / f, need = needs(width);
+            return Math.max(need.height / height, need.width / width);
+        };
+        return { measure, calls };
+    };
+    // Text of a given length in lines of a given height, wrapped at the box's width
+    const text = (length, line, word = 0) => (width) => ({ height: Math.ceil(length / width) * line, width: word });
+    const overflow = (box, needs, f) => content(box, needs).measure(f);
+
+    test('content that fits keeps its size, after one layout', () => {
+        const c = content({ width: 400, height: 300 }, text(1000, 30));
+        assert.equal(Fit.shrinkScale(c.measure), 1);
+        assert.deepEqual(c.calls, [1]);
+    });
+
+    test('content of a fixed height shrinks by what it overflows', () => {
+        const c = content({ width: 400, height: 200 }, () => ({ height: 300, width: 0 }));
+        const f = Fit.shrinkScale(c.measure);
+        assert.ok(Math.abs(f - 2 / 3) < 1e-9, String(f));
+    });
+
+    test('text that wraps less when laid out wider fits, and is not shrunk more than it must', () => {
+        const box = { width: 300, height: 100 }, needs = text(3000, 24);
+        const c = content(box, needs);
+        const f = Fit.shrinkScale(c.measure);
+        assert.ok(f < 1);
+        assert.ok(overflow(box, needs, f) <= 1, 'fits');
+        let best = Fit.DEFAULT_MIN;
+        for (let g = Fit.DEFAULT_MIN; g <= 1; g += 0.001) { if (overflow(box, needs, g) <= 1) { best = g; } }
+        assert.ok(best - f < 0.06, f + ' against ' + best);
+        assert.ok(c.calls.length <= 6, String(c.calls.length));
+        assert.equal(c.calls[c.calls.length - 1], f, 'laid out at the scale returned');
+    });
+
+    test('a word longer than the box shrinks to the box\'s width', () => {
+        const c = content({ width: 300, height: 200 }, text(500, 24, 500));
+        const f = Fit.shrinkScale(c.measure);
+        assert.ok(Math.abs(f - 0.6) < 1e-9, String(f));
+    });
+
+    test('content too large stays at the smallest scale, laid out there', () => {
+        const c = content({ width: 100, height: 50 }, () => ({ height: 5000, width: 0 }));
+        assert.equal(Fit.shrinkScale(c.measure), Fit.DEFAULT_MIN);
+        assert.equal(c.calls[c.calls.length - 1], Fit.DEFAULT_MIN);
+        assert.equal(Fit.shrinkScale(content({ width: 100, height: 50 }, () => ({ height: 5000, width: 0 })).measure, { min: 0.5 }), 0.5);
+    });
+
+    test('content that needs more room when wider still ends at a scale that fits', () => {
+        // It grows with its width: the first guess is too large
+        const box = { width: 200, height: 100 }, needs = (width) => ({ height: 150 + width * 0.2, width: 0 });
+        const f = Fit.shrinkScale(content(box, needs).measure);
+        assert.ok(overflow(box, needs, f) <= 1 + 1e-9, String(f));
+    });
+
+    test('nothing to measure counts as fitting', () => {
+        assert.equal(Fit.shrinkScale(() => NaN), 1);
     });
 
 });

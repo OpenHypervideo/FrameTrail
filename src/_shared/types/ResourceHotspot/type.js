@@ -257,6 +257,16 @@ FrameTrail.defineType(
                         hotspotElement.style.boxShadow = 'none';
                     }
 
+                    // The label fits the shape at every size (lines have none)
+                    if (!lineShape) {
+                        this._observeSize(resourceDetail, hotspotElement, function() { self.fitLabel(resourceDetail); });
+                        if (text && document.fonts && document.fonts.ready) {
+                            document.fonts.ready.then(function() {
+                                if (resourceDetail.isConnected) { self.fitLabel(resourceDetail); }
+                            });
+                        }
+                    }
+
                     // Pointer + fill hover only when the hotspot has a click action
                     this.syncHotspotHover(hotspotElement, attrs, this.resourceData.events);
                     
@@ -810,10 +820,58 @@ FrameTrail.defineType(
 
                     window.requestAnimationFrame(layout);
                     if (window.ResizeObserver) {
-                        var observer = new ResizeObserver(layout);
+                        var observer = new ResizeObserver(layout),
+                            before   = resourceDetail._ftCleanup;
                         observer.observe(element);
-                        resourceDetail._ftCleanup = function() { observer.disconnect(); };
+                        resourceDetail._ftCleanup = function() {
+                            observer.disconnect();
+                            if (before) { before(); }
+                        };
                     }
+
+                },
+
+                /**
+                 * I fit a hotspot's label into its shape: it keeps its own size while it
+                 * fits, and is laid out wider and shown smaller as far as it must when it
+                 * does not (FrameTrailFit, as a quiz overlay does). A transform, so the
+                 * label's font size stays what the stylesheets say.
+                 *
+                 * @method fitLabel
+                 * @param {HTMLElement} resourceDetail
+                 */
+                fitLabel: function(resourceDetail) {
+
+                    var link  = resourceDetail.querySelector('.hotspot-element'),
+                        label = resourceDetail.querySelector('.hotspot-label');
+
+                    if (!link || !label) { return; }
+
+                    var width  = link.clientWidth,
+                        height = link.clientHeight;
+
+                    // Laid out 1 / f larger and shown at f; never higher than the shape, so a label that does not fit
+                    // even at the smallest scale is cut off there, not spilled over the video
+                    var layOut = function(f) {
+                        label.style.width     = (f === 1) ? '90%' : (width * 0.9 / f) + 'px';
+                        label.style.maxHeight = height ? (height / f) + 'px' : '';
+                        label.style.transform = (f === 1) ? 'translate(-50%, -50%)' : 'translate(-50%, -50%) scale(' + f + ')';
+                    };
+
+                    if (!label.textContent || !width || !height) {
+                        layOut(1);
+                        return;
+                    }
+
+                    // How much the label overflows at f: its height as shown against 90 % of the shape's, the margin its width
+                    // has too (a pixel of rounding fits), and a word longer than its width (with a pixel to spare: a word that
+                    // overflows by less ends in an ellipsis)
+                    window.FrameTrailFit.shrinkScale(function(f) {
+                        layOut(f);
+                        var inner = label.clientWidth, wide = label.scrollWidth;
+                        if (!inner) { return NaN; }
+                        return Math.max((label.scrollHeight * f - 1) / (height * 0.9), (wide > inner) ? (wide + 1) / inner : 0);
+                    });
 
                 },
 
@@ -1205,6 +1263,7 @@ FrameTrail.defineType(
                             if (label) {
                                 label.textContent = line ? '' : (a.text || '');
                                 label.style.color = FrameTrailMarkup.cssColor(a.textColor) || '#ffffff';
+                                self.fitLabel(label.closest('.resourceDetail'));
                             }
                         });
                     };
