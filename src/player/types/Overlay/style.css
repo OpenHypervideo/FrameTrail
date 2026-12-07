@@ -323,7 +323,8 @@
     background-color: var(--overlay-hover-bg, transparent);
 }
 
-.mainContainer.editActive .overlayContainer .overlayElement.hasHoverStyle:hover {
+/* Not while editing; Preview is as the player */
+.mainContainer.editActive:not([data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle:hover {
     opacity: 1 !important;
     transform: translate3d(0,0,0);
     outline: none;

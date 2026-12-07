@@ -168,10 +168,13 @@ FrameTrail.defineType(
                 /**
                  * I apply the style (attributes.box) to my content element: its shape, fill,
                  * outline, padding, shadow and colours (the title colour as
-                 * --ft-text-title-color). Rectangle, rounded rectangle and circle are CSS; a
-                 * speech bubble, a cloud and a block arrow are one SVG outline behind the text,
-                 * laid out in pixels whenever the element's size changes. Without a box (plain text)
-                 * nothing is drawn. I can be called again on the same element.
+                 * --ft-text-title-color). Rectangle, rounded rectangle and circle are CSS (the
+                 * fill a background-color, so an overlay's hover tint can lie over it as a
+                 * background-image); a speech bubble, a cloud and a block arrow are one SVG
+                 * outline behind the text, laid out in pixels whenever the element's size
+                 * changes: a path with the fill, and over it one with the outline
+                 * (--ft-text-shape-line), whose fill is the hover tint (style.css). Without a box
+                 * (plain text) nothing is drawn. I can be called again on the same element.
                  *
                  * @method applyShapeStyle
                  * @param {HTMLElement} contentElement
@@ -214,8 +217,8 @@ FrameTrail.defineType(
                     if (box.titleColor) { style.setProperty('--ft-text-title-color', cssColor(box.titleColor)); }
 
                     if (shape === 'rectangle' || shape === 'rounded' || shape === 'circle') {
-                        style.background = fill || 'transparent';
-                        style.border     = outline ? outline + 'px solid ' + lineColor : '';
+                        style.backgroundColor = fill || 'transparent';
+                        style.border          = outline ? outline + 'px solid ' + lineColor : '';
                         style.boxShadow  = box.shadow ? shadow : '';
                         if (shape === 'circle') {
                             // The text is in the rectangle inscribed in the ellipse, 14.645 % in from each side
@@ -230,21 +233,26 @@ FrameTrail.defineType(
 
                     var SVG_NS = 'http://www.w3.org/2000/svg',
                         svg    = oldSvg,
-                        path;
+                        fillPath, linePath;
 
                     if (!svg) {
                         svg = document.createElementNS(SVG_NS, 'svg');
                         svg.setAttribute('class', 'textShapeSvg');
                         svg.setAttribute('aria-hidden', 'true');
-                        svg.appendChild(document.createElementNS(SVG_NS, 'path'));
+                        ['textShapeFill', 'textShapeLine'].forEach(function(className) {
+                            var path = document.createElementNS(SVG_NS, 'path');
+                            path.setAttribute('class', className);
+                            svg.appendChild(path);
+                        });
                         contentElement.prepend(svg);
                     }
-                    path = svg.firstChild;
+                    fillPath = svg.querySelector('.textShapeFill');
+                    linePath = svg.querySelector('.textShapeLine');
                     // In style, not as attributes: var() is reliable only in CSS
-                    path.style.fill   = fill || 'none';
-                    path.style.stroke = outline ? lineColor : 'none';
-                    path.setAttribute('stroke-width', outline);
-                    path.setAttribute('stroke-linejoin', 'round');
+                    fillPath.style.fill = fill || 'none';
+                    linePath.style.setProperty('--ft-text-shape-line', outline ? lineColor : 'none');
+                    linePath.setAttribute('stroke-width', outline);
+                    linePath.setAttribute('stroke-linejoin', 'round');
                     svg.style.filter = box.shadow ? 'drop-shadow(' + shadow + ')' : '';
 
                     style.padding = this.shapePadding(shape, direction, (padding || 0) + outline);
@@ -253,8 +261,10 @@ FrameTrail.defineType(
                         var w = contentElement.offsetWidth,
                             h = contentElement.offsetHeight;
                         if (!w || !h) { return; }
+                        var d = self.shapePath(shape, w, h, outline, box);
                         svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-                        path.setAttribute('d', self.shapePath(shape, w, h, outline, box));
+                        fillPath.setAttribute('d', d);
+                        linePath.setAttribute('d', d);
                     };
                     contentElement._ftShapeLayout();
 

@@ -371,6 +371,58 @@
     z-index: -1;
 }
 
+/* The outline of a speech bubble, cloud or block arrow lies over its fill; its own
+   fill is an overlay's hover tint, transparent unless hovered (below) */
+.resourceDetail[data-type="text"] .textShapeLine {
+    fill: var(--ft-text-hover-tint);
+    stroke: var(--ft-text-shape-line, none);
+    transition: --ft-text-hover-tint 0.15s ease;
+}
+
+/* The overlay's hover style (Overlay/style.css, .hasHoverStyle) tints and outlines
+   its box. A text in a shape is its shape, not its box: the tint lies over the fill
+   (under the text and the outline) and the border goes round the shape, so a circle
+   is not lit and framed as a square, and a filled shape does not hide the tint.
+   Rectangle, rounded and circle draw them in CSS (a background-image over the
+   fill's background-color, an outline that follows the border radius); speech
+   bubble, cloud and block arrow in their SVG outline (its fill, and with a border
+   colour its stroke, 2px where the shape has no outline). Both are in the text's
+   stage pixels, so they scale with it. Plain text (no box) keeps the box's; scale and
+   opacity stay on the box. Not while editing (Preview is as the player), where the
+   overlay's own rule shows no hover style. */
+@property --ft-text-hover-tint {
+    syntax: '<color>';
+    inherits: false;
+    initial-value: transparent;
+}
+
+.mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle.active:hover:has(.resourceDetail[data-type="text"] > .resourceContent.textOverlayCard) {
+    outline: none;
+    background-color: transparent;
+}
+
+.mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle .resourceDetail[data-type="text"] > .resourceContent:is([data-shape="rectangle"], [data-shape="rounded"], [data-shape="circle"]) {
+    background-image: linear-gradient(var(--ft-text-hover-tint), var(--ft-text-hover-tint));
+    transition: --ft-text-hover-tint 0.15s ease;
+}
+
+.mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle.active:hover .resourceDetail[data-type="text"] > .resourceContent:is([data-shape="rectangle"], [data-shape="rounded"], [data-shape="circle"]),
+.mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle.active:hover .resourceDetail[data-type="text"] .textShapeLine {
+    --ft-text-hover-tint: var(--overlay-hover-bg, transparent);
+}
+
+.mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle.active:hover .resourceDetail[data-type="text"] > .resourceContent:is([data-shape="rectangle"], [data-shape="rounded"], [data-shape="circle"]) {
+    outline: var(--overlay-hover-outline, none);
+}
+
+.mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle.hasHoverBorder.active:hover .resourceDetail[data-type="text"] .textShapeLine {
+    stroke: var(--overlay-hover-border-color);
+}
+
+.mainContainer:is(:not(.editActive), [data-edit-mode="preview"]) .overlayContainer .overlayElement.hasHoverStyle.hasHoverBorder.active:hover .resourceDetail[data-type="text"] .textShapeLine[stroke-width="0"] {
+    stroke-width: 2px;
+}
+
 /* Auto height (attributes.autoSize "height"): the content takes the height it
    needs, which Overlay.measureContentHeight() reads, and is never clipped, even
    where other fonts break the lines differently than when the box was fitted.
