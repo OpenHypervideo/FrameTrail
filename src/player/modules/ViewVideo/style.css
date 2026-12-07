@@ -1327,8 +1327,9 @@
     cursor: pointer;
 }
 
-/* The start button: a disc of the theme's ground in a thin ring of its colour, with the controls' play triangle in that colour in its middle. The disc is opaque: it also covers the video's working indicator, which waits at the same place before the first play. Grows a little while the pointer is over the video. */
-.hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig {
+/* The start button: a disc of the theme's ground in a thin ring of its colour, with the controls' play triangle in that colour in its middle. The disc is opaque: it also covers the video's working indicator, which waits at the same place before the first play. Grows a little while the pointer is over the video. The play / pause indicator is a smaller, translucent one. */
+.hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig,
+.hypervideoContainer .videoContainer .playbackIndicator {
     --play-button-size: 80px;
     background-color: var(--primary-bg-color);
     box-shadow: inset 0 0 0 calc(var(--play-button-size) * 0.04) var(--primary-fg-color);
@@ -1352,7 +1353,8 @@
 }
 
 /* The glyph as a block of 1em, its ink centred in it; the triangle nudged right, where its weight is not. About 0.7 of the disc, rounded so that the disc is larger by an even number of pixels: centred on a half pixel, the triangle stood lower than the disc's middle. */
-.hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class^="icon-"]::before, .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class*=" icon-"]::before {
+.hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class^="icon-"]::before, .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig [class*=" icon-"]::before,
+.hypervideoContainer .videoContainer .playbackIndicator [class^="icon-"]::before, .hypervideoContainer .videoContainer .playbackIndicator [class*=" icon-"]::before {
     display: block;
     width: 1em;
     margin: 0;
@@ -1367,6 +1369,22 @@
     .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig {
         transition: none;
     }
+}
+
+/* The play / pause indicator (ViewVideo.showPlaybackIndicator): the start button's disc, smaller, without its ring and of a translucent ground (70 %: a light theme's glyph stays readable on a dark picture), shown in the middle for a little over a second at every play and pause by a Web Animation of its opacity and scale; at rest it is not seen. It only shows: clicks go through it to what is below. At the start overlay's level, so above the video and its overlays, below the ring and the error card. */
+.hypervideoContainer .videoContainer .playbackIndicator {
+    --play-button-size: 56px;
+    background-color: color-mix(in srgb, var(--primary-bg-color) 70%, transparent);
+    box-shadow: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+}
+
+/* The pause sign needs no nudge, and is scaled to the triangle's height (its bars are higher in the font), as on the overview's thumbs */
+.hypervideoContainer .videoContainer .playbackIndicator .icon-pause-1::before {
+    translate: none;
+    scale: 0.87;
 }
 
 .hypervideoContainer .videoContainer .expandButton {
@@ -2151,6 +2169,10 @@
 
     .hypervideoContainer .videoContainer .videoStartOverlay .playButtonBig {
         --play-button-size: 50px;
+    }
+
+    .hypervideoContainer .videoContainer .playbackIndicator {
+        --play-button-size: 40px;
     }
 
     /* Layout areas panel: the areas stacked, as the player has them, the ring as the strip below the video */

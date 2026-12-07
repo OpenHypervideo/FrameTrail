@@ -43,6 +43,9 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         isStalled              = false,
         isBuffering            = false,
         stallRequestedBy       = [],
+        // The next pause / play event of the video comes from a stall (playbackStalled), not from somebody: no indicator for it
+        quietPause             = false,
+        quietPlay              = false,
         currentTime            = 0,
         previousTime           = 0,
         nullVideoStartDate     = 0,
@@ -417,7 +420,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                             break;
                         case 0:
                             // ended
-                            _pause();
+                            _pause(true);
                             reachedEnd();
                             break;
                         case 1:
@@ -617,7 +620,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 window.player_vimeo[lastVimeoPlayerID].on('ended', function() {
 
                     vimeoPlayRequested = false;
-                    _pause();
+                    _pause(true);
                     reachedEnd();
 
                 });
@@ -1937,13 +1940,18 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
      * * Register interval functions (highPriorityUpdater and highPriorityInterval; if necessary: nullVideoUpdater)
      * * Change play button into a pause button
      * * Tell the {{#crossLink "OverlaysController/syncMedia:method"}}OverlaysController to synchronize media{{/crossLink}}.
+     * * Show the play indicator on the video, when playback really starts (not again for a second report, not after a stall)
      *
      * @method _play
      * @private
      */
     function _play() {
 
-        var ViewVideo = FrameTrail.module('ViewVideo');
+        var ViewVideo  = FrameTrail.module('ViewVideo'),
+            wasPlaying = isPlaying,
+            quiet      = quietPlay;
+
+        quietPlay = false;
 
         // Clear existing intervals to prevent duplicates (e.g. YouTube state change re-entry)
         window.clearInterval(highPriorityIntervalID);
@@ -1959,6 +1967,16 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         ViewVideo.PlayButton.classList.add('playing');
 
         isPlaying = true;
+
+        // The first play: the start button goes now, not only once the video runs (onPlaySuccess, which a slow start delays),
+        // and the indicator takes over from it in the same frame. A play the browser refuses never gets here.
+        var fromStart = !ViewVideo.VideoStartOverlay.classList.contains('inactive');
+        if (fromStart) {
+            hideStartButton(ViewVideo);
+        }
+        if (!wasPlaying && !quiet) {
+            ViewVideo.showPlaybackIndicator(true, fromStart);
+        }
 
         // Text edited on the video ends when the video plays (a text annotation edited in its card goes on:
         // notes are written while watching)
@@ -1978,13 +1996,22 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
      * * Clear the interval functions (highPriorityUpdater and highPriorityInterval; if necessary: nullVideoUpdater)
      * * Change pause button back into play button
      * * Tell the {{#crossLink "OverlaysController/syncMedia:method"}}OverlaysController to synchronize media{{/crossLink}}
+     * * Show the pause indicator on the video, when playback really stops (not at the end, which is no pause, and not for a stall)
      *
      * @method _pause
+     * @param {Boolean} ended The media has ended (YouTube, Vimeo); the native listener passes its event
      * @private
      */
-    function _pause() {
+    function _pause(ended) {
 
-        var ViewVideo = FrameTrail.module('ViewVideo');
+        var ViewVideo  = FrameTrail.module('ViewVideo'),
+            wasPlaying = isPlaying,
+            quiet      = quietPause,
+            atEnd      = ended === true
+                      || (HypervideoModel.videoType == 'native' && videoElement.ended)
+                      || currentTime >= HypervideoModel.offsetIn + HypervideoModel.duration;
+
+        quietPause = false;
 
         window.clearInterval(highPriorityIntervalID);
         window.clearInterval(lowPriorityIntervalID);
@@ -1999,9 +2026,28 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
         ytSeekPending = null;
         isBuffering = false;
 
+        if (wasPlaying && !quiet && !atEnd) {
+            ViewVideo.showPlaybackIndicator(false);
+        }
+
         OverlaysController.syncMedia();
         OverlayAnimator.syncAll();
 
+    };
+
+
+    /**
+     * The start button on the video goes (the first play, or a playback that started it).
+     *
+     * @method hideStartButton
+     * @param {Object} view The ViewVideo module
+     * @private
+     */
+    function hideStartButton(view) {
+        if ( !view.VideoStartOverlay.classList.contains('inactive') ) {
+            view.VideoStartOverlay.classList.add('inactive');
+            view.VideoStartOverlay.style.display = 'none';
+        }
     };
 
 
@@ -2013,10 +2059,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
      * @private
      */
     function onPlaySuccess() {
-        if ( !ViewVideo.VideoStartOverlay.classList.contains('inactive') ) {
-            ViewVideo.VideoStartOverlay.classList.add('inactive');
-            ViewVideo.VideoStartOverlay.style.display = 'none';
-        }
+        hideStartButton(ViewVideo);
 
         FrameTrail.triggerEvent('play', {});
 
@@ -2053,6 +2096,8 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 FrameTrail.changeState('videoWorking', true);
 
                 if (HypervideoModel.videoType == 'native') {
+                    // Its pause event comes later: it shows no indicator (only a pause that fires one says so)
+                    if (!videoElement.paused) { quietPause = true; }
                     videoElement.pause();
                 } else {
                     window.clearInterval(nullVideoIntervalID);
@@ -2081,6 +2126,7 @@ FrameTrail.defineModule('HypervideoController', function(FrameTrail){
                 if (isStalled) {
 
                     if (HypervideoModel.videoType == 'native') {
+                        if (videoElement.paused) { quietPlay = true; }
                         var promise = videoElement.play();
                         if (promise) {
                             promise.catch(function(){ videoElement.play() });

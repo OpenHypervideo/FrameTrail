@@ -54,6 +54,8 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
                         + '                    <div class="videoStartOverlay">'
                         + '                        <div class="playButtonBig"><span class="icon-play-1"></span></div>'
                         + '                    </div>'
+                        // A sign at every play and pause (showPlaybackIndicator): it only shows, clicks go through it
+                        + '                    <div class="playbackIndicator" aria-hidden="true"><span class="icon-play-1"></span></div>'
                         + '                    <div class="expandButton">'
                         + '                        <div class="expandLabel"><span class="icon-resize-full-1"></span></div>'
                         + '                    </div>'
@@ -204,6 +206,7 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         TotalDurationFull           = domElement.querySelector('.totalDurationFull'),
         PlayButton                  = domElement.querySelector('.playButton'),
         VideoStartOverlay           = domElement.querySelector('.videoStartOverlay'),
+        PlaybackIndicator           = domElement.querySelector('.playbackIndicator'),
         VolumeButton                = domElement.querySelector('.volumeButton'),
         FullscreenButton            = domElement.querySelector('.fullscreenButton'),
 
@@ -266,6 +269,12 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         _glidePending    = false,
         _glideAnimation  = null,
         _reducedMotion   = (window.matchMedia) ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+    // The play / pause sign on the video (showPlaybackIndicator): the times it takes to come, to stay and to go, and its animation.
+    var INDICATOR_IN             = 200,
+        INDICATOR_HOLD           = 1200,
+        INDICATOR_OUT            = 400,
+        _indicatorAnimation      = null;
 
     // A resource preview on the video (previewBox): the share of the video as seen that it may take at most, and the size below which it is not shown on the video.
     var PREVIEW_SHARE      = 0.92,
@@ -2124,6 +2133,73 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
 
 
     /**
+     * Shows that playback started or stopped: a small, translucent disc fades in while it grows, stays for
+     * a little over a second, then fades out while it shrinks. As in YouTube's player it shows what the
+     * control bar's button shows now: the pause sign when playback started, the play sign when it stopped.
+     * HypervideoController calls it whenever playback really starts or stops, whatever started or stopped
+     * it. It only shows: clicks go through it.
+     *
+     * The first play from the start button begins at the button as it is (its size, ground and ring; its
+     * triangle turns into the pause sign) and becomes the sign, so the button seems to go out that way.
+     * A call while a sign is shown goes on from where that one is, without a blink. With reduced motion
+     * it only fades.
+     *
+     * @method showPlaybackIndicator
+     * @param {Boolean} playing
+     * @param {Boolean} fromStart The start button is the one that goes
+     */
+    function showPlaybackIndicator(playing, fromStart) {
+
+        var still   = !!(_reducedMotion && _reducedMotion.matches),
+            small   = still ? 1 : 0.6,
+            from    = { opacity: 0, scale: small },
+            own     = null,
+            current = null;
+
+        // A sign still shown: where it is now (read before it is cancelled)
+        if (_indicatorAnimation) {
+            var shownStyle = getComputedStyle(PlaybackIndicator);
+            current = { opacity: parseFloat(shownStyle.opacity) || 0, scale: still ? 1 : (parseFloat(shownStyle.scale) || small) };
+            _indicatorAnimation.cancel();
+            _indicatorAnimation = null;
+        }
+
+        var startButton = fromStart && VideoStartOverlay.querySelector('.playButtonBig');
+        if (startButton) {
+            // The start button's look, which the sign takes over and changes into its own (the stylesheet's) while it comes
+            var startStyle = getComputedStyle(startButton),
+                ownStyle   = getComputedStyle(PlaybackIndicator),
+                ratio      = parseFloat(startStyle.width) / parseFloat(ownStyle.width);
+            from = { opacity: 1, scale: still ? 1 : (ratio || 1) * (parseFloat(startStyle.scale) || 1), backgroundColor: startStyle.backgroundColor, boxShadow: startStyle.boxShadow };
+            own  = { backgroundColor: ownStyle.backgroundColor, boxShadow: ownStyle.boxShadow };
+        } else if (current) {
+            from = current;
+        }
+
+        PlaybackIndicator.firstElementChild.className = playing ? 'icon-pause-1' : 'icon-play-1';
+
+        if (typeof PlaybackIndicator.animate !== 'function') { return; }
+
+        var total  = INDICATOR_IN + INDICATOR_HOLD + INDICATOR_OUT,
+            first  = Object.assign({ easing: 'ease-out' }, from),
+            shown  = Object.assign({ opacity: 1, scale: 1, offset: INDICATOR_IN / total }, own);
+
+        var animation = PlaybackIndicator.animate([
+                first,
+                shown,
+                { opacity: 1, scale: 1, offset: (INDICATOR_IN + INDICATOR_HOLD) / total, easing: 'ease-in' },
+                { opacity: 0, scale: small }
+            ], { duration: total });
+
+        _indicatorAnimation = animation;
+        animation.finished.then(function() {
+            if (_indicatorAnimation === animation) { _indicatorAnimation = null; }
+        }, function() {});
+
+    };
+
+
+    /**
      * The video cannot be loaded: a card on it says why (InterfaceModal.showVideoError), in the
      * theme's colours, with "Try again" when retry is given. The start button goes, so a click
      * beside the card does not try to play.
@@ -2498,6 +2574,10 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
         onUnload: function() {
             closeControlMenus();
             detachSnapSuppressionListeners();
+            if (_indicatorAnimation) {
+                _indicatorAnimation.cancel();
+                _indicatorAnimation = null;
+            }
             if (_videoContainerObserver) {
                 _videoContainerObserver.disconnect();
                 _videoContainerObserver = null;
@@ -2614,6 +2694,11 @@ FrameTrail.defineModule('ViewVideo', function(FrameTrail){
          */
         showVideoError: showVideoError,
         hideVideoError: hideVideoError,
+        /**
+         * The play / pause sign on the video (HypervideoController calls it whenever playback starts or stops).
+         * @method showPlaybackIndicator
+         */
+        showPlaybackIndicator: showPlaybackIndicator,
         /**
          * I contain the CaptionContainer element.
          * @attribute CaptionContainer
