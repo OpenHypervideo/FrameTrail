@@ -68,6 +68,8 @@ window.FrameTrail_L10n['de'] = {
     "AnnotationDisplayShownIn": "Angezeigt in: %s.",
     "AnnotationListAdd": "Annotation hinzufügen",
     "AnnotationListAddHere": "Annotation hier hinzufügen",
+    "AnnotationListAddNote": "Notiz hinzufügen",
+    "AnnotationListAddNoteHere": "Notiz hier hinzufügen",
     "AnnotationListEmpty": "Du hast in diesem Hypervideo noch keine Annotationen.",
     "AnnotationListPlacing": "Wähle eine Ressource oder Benutzerdefinierte Annotation aus.",
     "ArrangeBringForward": "Eine Ebene nach vorne",

@@ -1074,9 +1074,135 @@ FrameTrail.defineType(
 
                     var timeControls = this.renderBasicTimeControls(annotation);
 
-                    timeControls.controlsContainer.querySelector('#AnnotationOptions').append(this.renderTextEditors(annotation));
+                    timeControls.controlsContainer.querySelector('#AnnotationOptions').append(
+                        this.renderAnnotationTitleControl(annotation),
+                        this.renderTextEditors(annotation)
+                    );
 
                     return timeControls;
+
+                },
+
+
+                /**
+                 * I render the field of a text annotation's optional title (attributes.title, plain text: above the
+                 * text on its card and where it is shown in full). What is typed is stored at once and shown on the
+                 * annotation's card in the list of annotations; when the field is left, the views follow and the
+                 * change is one undo step (annotationTextChanged). A title typed into the card is shown here when
+                 * its typing ends (the properties are rendered again).
+                 *
+                 * @method renderAnnotationTitleControl
+                 * @param {Annotation} annotation
+                 * @return HTMLElement
+                 */
+                renderAnnotationTitleControl: function(annotation) {
+
+                    var self  = this,
+                        attrs = annotation.data.attributes,
+                        row   = document.createElement('div');
+
+                    row.className = 'layoutRow';
+                    row.innerHTML = '<div class="column-12">'
+                        + '    <label></label>'
+                        + '    <input type="text" class="textTitleInput">'
+                        + '</div>';
+
+                    var input = row.querySelector('input'),
+                        titleBefore = attrs.title;
+
+                    row.querySelector('label').textContent = this.labels['SettingsTextTitle'];
+                    input.value = attrs.title || '';
+
+                    input.addEventListener('focus', function() {
+                        titleBefore = attrs.title;
+                    });
+
+                    input.addEventListener('input', function() {
+                        if (this.value.trim()) {
+                            attrs.title = this.value;
+                        } else {
+                            delete attrs.title;
+                        }
+                        FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
+                        var AnnotationsList = FrameTrail.module('AnnotationsList');
+                        if (AnnotationsList) { AnnotationsList.updateRow(annotation); }
+                    });
+
+                    input.addEventListener('change', function() {
+                        if (attrs.title === titleBefore) { return; }
+                        var text = attrs.text || '';
+                        FrameTrail.module('ViewLayout').updateContentInContentViews();
+                        self.annotationTextChanged(annotation, { text: text, title: titleBefore }, { text: text, title: attrs.title });
+                        titleBefore = attrs.title;
+                    });
+
+                    return row;
+
+                },
+
+
+                /**
+                 * A text annotation's text or title has changed (typed into its card in the list of annotations,
+                 * its title field), and is shown already: I register one undo step for it (not with options.undo
+                 * false: a text just added is undone with its add) and report it (userAction AnnotationChange).
+                 * before and after are { text, title }. Undo and redo find the annotation again by its creator and
+                 * created (an undone delete makes a new Annotation), set its data and show it: the bar's label and
+                 * the row, its properties when it is selected, the views.
+                 *
+                 * @method annotationTextChanged
+                 * @param {Annotation} annotation
+                 * @param {Object} before
+                 * @param {Object} after
+                 * @param {Object} options { undo }
+                 */
+                annotationTextChanged: function(annotation, before, after, options) {
+
+                    var created = annotation.data.created,
+                        creator = String(annotation.data.creatorId);
+
+                    var apply = function(state) {
+
+                        var item = (FrameTrail.module('HypervideoModel').annotations || []).filter(function(a) {
+                            return a.data.created === created && String(a.data.creatorId) === creator;
+                        })[0];
+
+                        if (!item) { return; }
+
+                        item.data.attributes.text = state.text;
+                        if (state.title === undefined) {
+                            delete item.data.attributes.title;
+                        } else {
+                            item.data.attributes.title = state.title;
+                        }
+                        item.updateLabel();
+
+                        if (FrameTrail.module('AnnotationsController').annotationInFocus === item) {
+                            item.gotInFocus();
+                        }
+                        FrameTrail.module('ViewLayout').updateContentInContentViews();
+                        FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
+
+                    };
+
+                    if (!options || options.undo !== false) {
+                        FrameTrail.module('UndoManager').register({
+                            category:    'annotations',
+                            description: this.labels['SidebarMyAnnotations'] + ' Text',
+                            undo: function() { apply(before); },
+                            redo: function() { apply(after); }
+                        });
+                    }
+
+                    var changes = [];
+                    if (before.text !== after.text) {
+                        changes.push({ property: 'attributes.text', oldValue: before.text, newValue: after.text });
+                    }
+                    if (before.title !== after.title) {
+                        changes.push({ property: 'attributes.title', oldValue: before.title, newValue: after.title });
+                    }
+                    if (changes.length) {
+                        FrameTrail.triggerEvent('userAction', { action: 'AnnotationChange', annotation: annotation.data, changes: changes });
+                    }
 
                 },
 

@@ -690,7 +690,10 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
     /**
      * I end a session in a card: the row is drawn again from what was typed (and
      * the bar's label with it), the annotation's properties show it, and the
-     * session becomes one undo step when it changed something.
+     * session becomes one undo step when it changed something. A text added a
+     * moment ago (isNew: the list's text buttons, a Text tile for a place of the
+     * list) is undone with its add, registered now with what was typed; left
+     * without text and title it is deleted without a trace, as a new Text overlay.
      *
      * @method finishCard
      * @param {Object} s the session
@@ -700,9 +703,15 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
     function finishCard(s, options) {
 
         var annotation = s.annotation,
-            attrs      = annotation.data.attributes;
+            attrs      = annotation.data.attributes,
+            Controller = FrameTrail.module('AnnotationsController');
 
         if ((options && options.discard) || !s.box.isConnected) {
+            return;
+        }
+
+        if (s.isNew && !annotation.resourceItem.getTextHTML().replace(/<[^>]*>/g, '').trim() && !attrs.title) {
+            Controller.deleteAnnotation(annotation, true);
             return;
         }
 
@@ -712,58 +721,21 @@ FrameTrail.defineModule('TextInlineEditor', function(FrameTrail){
         // (Quill has no destroy: the card is made again, changed or not)
         annotation.updateLabel();
 
-        if (before.text === after.text && before.title === after.title) {
+        if (!s.isNew && before.text === after.text && before.title === after.title) {
             return;
         }
 
-        var created = annotation.data.created,
-            creator = String(annotation.data.creatorId);
-
-        var apply = function(state, isReplay) {
-
-            var Controller = FrameTrail.module('AnnotationsController'),
-                item       = isReplay ? (FrameTrail.module('HypervideoModel').annotations || []).filter(function(a) {
-                    return a.data.created === created && String(a.data.creatorId) === creator;
-                })[0] : annotation;
-
-            if (!item) { return; }
-
-            if (isReplay) {
-                item.data.attributes.text = state.text;
-                if (state.title === undefined) {
-                    delete item.data.attributes.title;
-                } else {
-                    item.data.attributes.title = state.title;
-                }
-                item.updateLabel();
-            }
-
-            // Its properties (the editors of its text) and the views that show it
-            if (Controller.annotationInFocus === item) {
-                item.gotInFocus();
-            }
-            FrameTrail.module('ViewLayout').updateContentInContentViews();
-            FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
-
-        };
-
-        apply(after, false);
-
-        FrameTrail.module('UndoManager').register({
-            category:    'annotations',
-            description: labels['SidebarMyAnnotations'] + ' Text',
-            undo: function() { apply(before, true); },
-            redo: function() { apply(after, true); }
-        });
-
-        var changes = [];
-        if (before.text !== after.text) {
-            changes.push({ property: 'attributes.text', oldValue: before.text, newValue: after.text });
+        // Its properties (the editors of its text and title) and the views that show it
+        if (Controller.annotationInFocus === annotation) {
+            annotation.gotInFocus();
         }
-        if (before.title !== after.title) {
-            changes.push({ property: 'attributes.title', oldValue: before.title, newValue: after.title });
+        FrameTrail.module('ViewLayout').updateContentInContentViews();
+        FrameTrail.module('HypervideoModel').newUnsavedChange('annotations');
+
+        if (s.isNew) {
+            Controller.registerAddUndo(annotation);
         }
-        FrameTrail.triggerEvent('userAction', { action: 'AnnotationChange', annotation: annotation.data, changes: changes });
+        annotation.resourceItem.annotationTextChanged(annotation, before, after, { undo: !s.isNew });
 
     }
 

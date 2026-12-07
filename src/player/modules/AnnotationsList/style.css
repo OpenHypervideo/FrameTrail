@@ -4,13 +4,17 @@
 
 /* A row is a row of a medium collection view in the player's left and right areas: ContentView/style.css draws it
    (the picture, the type's icon, the title and tag labels beside it), this list's selectors stand beside the areas'
-   there. Here is only what the list adds: its colours, the time below the title, the buttons beside a row and the
-   place to add between two rows.
+   there. Here is only what the list adds: its colours, the time below the title, the buttons beside a row, the
+   preview button's colours and the place to add between two rows.
 
    The edit panel is drawn inverted (dark text on the palette's light colour), and a row is drawn with the content's
    ground and text colours, so the two change places for the rows. In two steps: a property cannot be set from the
    other and the other from it on one element. */
+/* The list fills its tab (.editingList, a flex column that scrolls), so that a click anywhere on the tab's ground
+   reaches it and clears the selection (AnnotationsList.onClick) */
 .annotationsList {
+    flex: 1 0 auto;
+    padding: 10px;
     --ft-list-ground: var(--primary-fg-color);
     --ft-list-ink: var(--primary-bg-color);
     /* The rows of a player 1200px wide or less (the panel is no wider than a side area is there), with one line
@@ -58,6 +62,13 @@
     line-height: 1.3;
     font-variant-numeric: tabular-nums;
     color: color-mix(in srgb, var(--primary-fg-color) 62%, transparent);
+}
+
+/* The preview button lies on the row's picture as on a thumbnail of the resource picker, in the panel's colours,
+   not in the row's, which are the other way round */
+.annotationsList .collectionElement .resourceThumb .resourcePreviewButton {
+    --primary-fg-color: var(--ft-list-ground);
+    --primary-bg-color: var(--ft-list-ink);
 }
 
 /* A text is a card, drawn by the rules of the text cards of the player's side rows (ResourceText/style.css, where
@@ -117,56 +128,62 @@
     text-align: center;
 }
 
-/* The place between two rows: the whole strip is the button, a "+" in its middle that is faint until the pointer
-   or the focus is on it, when a line shows where the annotation goes. Above the first row there is one only where
-   there is room before its annotation (the button is hidden otherwise, and its strip with it). */
+/* The place between two rows: a "+" that chooses what to add in the Add tab and a text button that adds a text and
+   types into its card, both faint until the pointer or the focus is on them; on the strip a line shows where the
+   annotation goes. The strip is high enough that the frame of a selected row (2px, 1px from it) keeps clear of the
+   buttons. Above the first row there is one only where there is room before its annotation (the strip is hidden
+   otherwise). */
 .annotationsList .annotationListSlot {
     grid-column: 1 / -1;
-}
-
-.annotationsList .annotationListInsert {
     display: flex;
     align-items: center;
-    gap: 4px;
-    width: 100%;
-    height: 18px;
-    padding: 0;
+    justify-content: center;
+    gap: 2px;
+    height: 28px;
+    color: var(--ft-list-ink);
+}
+
+.annotationsList .annotationListSlot[hidden] {
+    display: none;
+}
+
+.annotationsList .annotationListSlot::before,
+.annotationsList .annotationListSlot::after {
+    content: '';
+    flex: 1 1 0;
+    margin-inline: 6px;
+    border-top: 1px solid currentColor;
+    opacity: 0;
+}
+
+.annotationsList .annotationListSlot:is(:hover, :focus-within)::before,
+.annotationsList .annotationListSlot:is(:hover, :focus-within)::after {
+    opacity: .35;
+}
+
+.annotationsList .annotationListSlot button {
+    flex: 0 0 auto;
+    height: 22px;
+    padding: 0 5px;
     border: none;
     background: none;
-    color: var(--ft-list-ink);
+    color: inherit;
     font-size: 14px;
     line-height: 1;
     opacity: .4;
     cursor: pointer;
 }
 
-.annotationsList .annotationListInsert[hidden] {
-    display: none;
-}
-
-.annotationsList .annotationListInsert::before,
-.annotationsList .annotationListInsert::after {
-    content: '';
-    flex: 1 1 0;
-    border-top: 1px solid currentColor;
-    opacity: 0;
-}
-
-.annotationsList .annotationListInsert:hover,
-.annotationsList .annotationListInsert:focus-visible {
+.annotationsList .annotationListSlot button:is(:hover, :focus-visible) {
     background: none;
-    color: var(--ft-list-ink);
+    color: inherit;
     opacity: 1;
 }
 
-.annotationsList .annotationListInsert:hover::before,
-.annotationsList .annotationListInsert:hover::after,
-.annotationsList .annotationListInsert:focus-visible::before,
-.annotationsList .annotationListInsert:focus-visible::after {
-    opacity: .35;
-}
-
-.annotationsList .annotationListAdd {
+.annotationsList .annotationListEnd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     margin-top: 10px;
 }
 

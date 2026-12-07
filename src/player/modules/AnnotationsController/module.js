@@ -644,18 +644,7 @@
                 return;
             }
 
-            var annotation = createAnnotation(thumb, placing.start, placing.end);
-
-            cancelPlacing();
-            selectAnnotation(annotation);
-            ViewVideo.switchInfoTab('list');
-            FrameTrail.module('HypervideoController').currentTime = annotation.data.start;
-
-            // A text is typed right away, in its card (as a Text overlay is on the video after its drop)
-            var TextInlineEditor = FrameTrail.module('TextInlineEditor');
-            if (thumb.getAttribute('data-tile') === 'text' && TextInlineEditor) {
-                TextInlineEditor.startCard(annotation, { isNew: true });
-            }
+            addAt(thumb, placing.start, placing.end);
 
         });
 
@@ -715,10 +704,10 @@
         };
 
         annotationsEditingOptions.querySelector('#CustomAnnotation').append(
-            customTile('text', '', labels['ResourceCustomTextHTML']),
-            customTile('html', 'icon-file-code', labels['ResourceCustomHTML']),
+            customTile('text', 'icon-doc-text', labels['ResourceCustomTextHTML']),
             customTile('quiz', 'icon-question-circle-o', labels['ResourceTypeQuiz']),
-            customTile('location', 'icon-location-2', labels['ResourceTypeLocation'])
+            customTile('location', 'icon-location-2', labels['ResourceTypeLocation']),
+            customTile('html', 'icon-file-code', labels['ResourceCustomHTML'])
         );
 
         /* Render other users' annotation timelines in the main view container */
@@ -807,25 +796,28 @@
     /**
      * I add an annotation of the user from what was dragged onto the timeline or clicked while a place of the
      * list waited for it: a thumb of the resource picker (data-resourceID), a tile of the custom annotations
-     * (data-tile) or another user's annotation (its data in _originResourceData, copied). I show it ready for
-     * editing and register the undo step.
+     * (data-tile) or another user's annotation (its data in _originResourceData, copied); or from a custom tile's
+     * name ('text': the list's text buttons). I show it ready for editing and register the undo step, unless
+     * options.deferUndo: then whoever asked registers it (registerAddUndo), or deletes the annotation unseen.
      *
      * @method createAnnotation
-     * @param {HTMLElement} source
+     * @param {HTMLElement or String} source
      * @param {Number} startTime
      * @param {Number} endTime
+     * @param {Object} options { deferUndo }
      * @return {Annotation}
      */
-    function createAnnotation(source, startTime, endTime) {
+    function createAnnotation(source, startTime, endTime, options) {
 
-        var resourceID = source.getAttribute('data-resourceID'),
-            tile       = source.getAttribute('data-tile'),
+        var isElement  = typeof source !== 'string',
+            resourceID = isElement ? source.getAttribute('data-resourceID') : null,
+            tile       = isElement ? source.getAttribute('data-tile') : source,
             newAnnotation;
 
         if (tile == 'text') {
             newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
                 "name":       labels['ResourceCustomTextHTML'],
-                "type":       source.getAttribute('data-type'),
+                "type":       'text',
                 "start":      startTime,
                 "end":        endTime,
                 "attributes": { "text": "" }
@@ -833,7 +825,7 @@
         } else if (tile == 'html') {
             newAnnotation = FrameTrail.module('HypervideoModel').newAnnotation({
                 "name":       labels['ResourceCustomHTML'],
-                "type":       source.getAttribute('data-type'),
+                "type":       'html',
                 "start":      startTime,
                 "end":        endTime,
                 "attributes": { "text": "" }
@@ -890,7 +882,24 @@
         stackTimelineView();
         FrameTrail.module('TimelineController').refreshMinimap();
 
-        // Register undo command for adding annotation
+        if (!(options && options.deferUndo)) {
+            registerAddUndo(newAnnotation);
+        }
+
+        return newAnnotation;
+
+    }
+
+
+    /**
+     * I register the undo step of an annotation that was added, with its data as they are now (a text typed into
+     * its card right after it was added is added with its text).
+     *
+     * @method registerAddUndo
+     * @param {Annotation} newAnnotation
+     */
+    function registerAddUndo(newAnnotation) {
+
         (function(annotationData) {
             var findAnnotation = function() {
                 var annotations = FrameTrail.module('HypervideoModel').annotations;
@@ -919,7 +928,54 @@
             });
         })(JSON.parse(JSON.stringify(newAnnotation.data)));
 
-        return newAnnotation;
+    }
+
+
+    /**
+     * I add an annotation at a place of the list (see createAnnotation for the source), select it, show the list
+     * and seek to its start. A text is typed into in its card right away, as a Text overlay is on the video after
+     * its drop: its undo step comes when the typing ends, and one left empty is deleted without a trace
+     * (TextInlineEditor.finishCard).
+     *
+     * @method addAt
+     * @param {HTMLElement or String} source
+     * @param {Number} startTime
+     * @param {Number} endTime
+     * @return {Annotation}
+     * @private
+     */
+    function addAt(source, startTime, endTime) {
+
+        var TextInlineEditor = FrameTrail.module('TextInlineEditor'),
+            tile             = (typeof source === 'string') ? source : source.getAttribute('data-tile'),
+            typed            = tile === 'text' && !!TextInlineEditor,
+            annotation       = createAnnotation(source, startTime, endTime, { deferUndo: typed });
+
+        cancelPlacing();
+        selectAnnotation(annotation);
+        ViewVideo.switchInfoTab('list');
+        FrameTrail.module('HypervideoController').currentTime = annotation.data.start;
+
+        if (typed && !TextInlineEditor.startCard(annotation, { isNew: true })) {
+            registerAddUndo(annotation);
+        }
+
+        return annotation;
+
+    }
+
+
+    /**
+     * I add a text at a place of the list (its text buttons) and start typing into its card.
+     *
+     * @method addText
+     * @param {Object} slot { start, end }, absolute seconds (FrameTrailAnnotationList.slot)
+     */
+    function addText(slot) {
+
+        if (!slot || FrameTrail.getState('editMode') !== 'annotations') { return; }
+
+        addAt('text', slot.start, slot.end);
 
     }
 
@@ -938,10 +994,6 @@
             hint = ViewVideo.EditingOptions.querySelector('.annotationsDragHint');
 
         if (!slot || !note || FrameTrail.getState('editMode') !== 'annotations') { return; }
-
-        var time = FrameTrail.module('TimelineController').formatTime(
-            Math.max(0, slot.start - FrameTrail.module('HypervideoModel').offsetIn)
-        );
 
         note.querySelector('.annotationsPlacingText').textContent = labels['AnnotationListPlacing'];
         note.classList.add('active');
@@ -1906,6 +1958,8 @@
         openProperties:              openProperties,
         ownAnnotations:              ownAnnotations,
         startPlacing:                startPlacing,
+        addText:                     addText,
+        registerAddUndo:             registerAddUndo,
         cancelPlacing:               cancelPlacing,
         infoTabChanged:              infoTabChanged,
 

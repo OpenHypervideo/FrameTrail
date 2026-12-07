@@ -482,8 +482,8 @@ FrameTrail.defineType(
                         hypervideoID = fromPlayer ? FrameTrail.module('RouteNavigation').hypervideoID : null,
                         resumePlayback = false;
 
-                    // List views show the thumbnail in a ::before pseudo-element (ancestor-dependent CSS). A clone would lose that context, so the poster is a clean element with the picture. In the left and right areas: a medium view, and a small one where the player is narrow (its one-line rows, ContentView/style.css).
-                    var isListView = !!(elementOrigin.closest('.view-list') ||
+                    // List views show the thumbnail in a ::before pseudo-element (ancestor-dependent CSS). A clone would lose that context, so the poster is a clean element with the picture. In the left and right areas: a medium view, and a small one where the player is narrow (its one-line rows, ContentView/style.css); and the rows of the editor's list of annotations, which are drawn as the medium ones.
+                    var isListView = !!(elementOrigin.closest('.view-list') || elementOrigin.closest('.annotationsList') ||
                         (elementOrigin.closest('.collectionElement') &&
                          (elementOrigin.closest('[data-area="areaLeft"]') || elementOrigin.closest('[data-area="areaRight"]')) &&
                          (elementOrigin.closest('[data-size="medium"]') || window.getComputedStyle(elementOrigin, '::before').content !== 'none')));

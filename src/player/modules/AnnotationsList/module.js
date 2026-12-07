@@ -7,8 +7,10 @@
  * I am the AnnotationsList: the list of the user's own annotations in the edit panel of the editMode "annotations"
  * (the tab the mode opens with, ViewVideo.EditingList). A row looks like a row of a medium collection view in the
  * player's left and right areas (the picture, the title beside it), and has the annotation's time and tag labels,
- * a button for its properties and one to delete it. Between the rows and at the end of the list an annotation is
- * added at that place.
+ * a button for its properties and one to delete it, and (but a text's card) the preview button of its thumbnail.
+ * Between the rows and at the end of the list an annotation is added at that place: a "+" chooses what in the Add
+ * tab, a text button adds a text there and types into its card at once. A click on the list's ground clears the
+ * selection, as a click on the timeline's ground does.
  *
  * The list and the annotation timeline show the same annotations, in the same selection, and each follows the other.
  * I only draw: the {{#crossLink "AnnotationsController"}}AnnotationsController{{/crossLink}} selects, adds and deletes,
@@ -60,9 +62,13 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         listElement.className = 'annotationsList';
         listElement.innerHTML = '<div class="message annotationListEmpty"><span class="icon-annotations"></span> <span class="annotationListEmptyText"></span></div>'
                               + '<div class="annotationListRows"></div>'
-                              + '<button type="button" class="annotationListAdd"><span class="annotationListAddText"></span> <span class="icon-plus"></span></button>';
+                              + '<div class="annotationListEnd">'
+                              + '    <button type="button" class="annotationListAdd"><span class="annotationListAddText"></span> <span class="icon-plus"></span></button>'
+                              + '    <button type="button" class="annotationListText"><span class="annotationListTextLabel"></span> <span class="icon-doc-text"></span></button>'
+                              + '</div>';
         listElement.querySelector('.annotationListEmptyText').textContent = labels['AnnotationListEmpty'];
         listElement.querySelector('.annotationListAddText').textContent   = labels['AnnotationListAdd'];
+        listElement.querySelector('.annotationListTextLabel').textContent = labels['AnnotationListAddNote'];
 
         listElement.addEventListener('click', onClick);
         listElement.addEventListener('dblclick', onDoubleClick);
@@ -96,7 +102,8 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
     /**
      * One listener for the whole list: a row selects its annotation and seeks to its start, its buttons open the
-     * properties and delete, a "+" starts choosing what to add at its place.
+     * properties and delete, a "+" starts choosing what to add at its place, a text button adds a text there. The
+     * list fills its tab: a click on its ground (no row, no button) clears the selection.
      *
      * @method onClick
      * @param {Event} evt
@@ -106,10 +113,24 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
         var Controller = FrameTrail.module('AnnotationsController'),
             row        = evt.target.closest('.annotationListItem'),
-            annotation = row && row._annotation;
+            annotation = row && row._annotation,
+            // The place of a "+" or a text button: above its row, or below the last row for those at the end
+            index      = annotation ? rows.indexOf(row) : rows.length;
 
-        if (evt.target.closest('.annotationListAdd')) {
-            Controller.startPlacing(slotAt(rows.length));
+        if (evt.target.closest('.annotationListInsert, .annotationListAdd')) {
+            Controller.startPlacing(slotAt(index));
+            return;
+        }
+
+        if (evt.target.closest('.annotationListText')) {
+            Controller.addText(slotAt(index));
+            return;
+        }
+
+        if (!evt.target.closest('.collectionElement, button')) {
+            // (not while a card is typed into: a text selection dragged out of the card ends with a click here,
+            // a press on the ground has ended the typing already)
+            if (!isTyping()) { Controller.selectAnnotation(null); }
             return;
         }
 
@@ -118,9 +139,7 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         // A card whose text is being typed into takes its clicks itself
         if (isTyping(annotation) && evt.target.closest('.collectionElement')) { return; }
 
-        if (evt.target.closest('.annotationListInsert')) {
-            Controller.startPlacing(slotAt(rows.indexOf(row)));
-        } else if (evt.target.closest('.annotationListEdit')) {
+        if (evt.target.closest('.annotationListEdit')) {
             Controller.openProperties(annotation);
         } else if (evt.target.closest('.annotationListDelete')) {
             Controller.deleteAnnotation(annotation);
@@ -224,7 +243,10 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         var row = document.createElement('div');
 
         row.className = 'annotationListItem';
-        row.innerHTML = '<div class="annotationListSlot"><button type="button" class="annotationListInsert"><span class="icon-plus-circled"></span></button></div>'
+        row.innerHTML = '<div class="annotationListSlot">'
+                      + '    <button type="button" class="annotationListInsert"><span class="icon-plus-circled"></span></button>'
+                      + '    <button type="button" class="annotationListText"><span class="icon-doc-text"></span></button>'
+                      + '</div>'
                       + '<div class="collectionElement"></div>'
                       + '<div class="annotationListActions">'
                       + '    <button type="button" class="annotationListEdit"><span class="icon-pencil"></span></button>'
@@ -232,6 +254,7 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
                       + '</div>';
 
         [['.annotationListInsert', 'AnnotationListAddHere', 'data-tooltip-top'],
+         ['.annotationListText',   'AnnotationListAddNoteHere', 'data-tooltip-top'],
          ['.annotationListEdit',   'GenericProperties',     'data-tooltip-left'],
          ['.annotationListDelete', 'GenericDelete',         'data-tooltip-left']].forEach(function(button) {
             var element = row.querySelector(button[0]);
@@ -250,12 +273,14 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
 
     /**
-     * I draw what a row shows of its annotation: the thumbnail its type renders, reduced to picture, type icon
-     * and title (the bar's label in the timeline), with the tag labels above the title and the time below it.
+     * I draw what a row shows of its annotation: the thumbnail its type renders, reduced to picture, type icon,
+     * title (the bar's label in the timeline) and preview button (which opens the preview and stops its click), with
+     * the tag labels above the title and the time below it.
      *
      * A text is a card, as in a medium view of the player's left and right areas: its title (attributes.title)
      * and its whole text, as high as they are, without a picture; the time stands below the text. A text higher
-     * than a card shows is cut (.cut on the thumbnail, see watchCut).
+     * than a card shows is cut (.cut on the thumbnail, see watchCut). A card has no preview button: it shows the
+     * text, and has no picture for the button to lie on.
      *
      * @method fillRow
      * @param {HTMLElement} row
@@ -275,11 +300,14 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
         var thumb = annotation.resourceItem.renderThumb();
 
         Array.from(thumb.children).forEach(function(child) {
-            var isText = child.classList.contains('resourceTextPreview') || child.classList.contains('resourceTextPreviewTitle');
-            if (child.classList.contains('resourceTitle') && !isCard) {
-                title = child;
-            } else if (!child.classList.contains('resourceOverlay') && !(isCard && isText)) {
+            var classes = child.classList,
+                keep    = classes.contains('resourceOverlay') || (isCard
+                    ? (classes.contains('resourceTextPreview') || classes.contains('resourceTextPreviewTitle'))
+                    : (classes.contains('resourceTitle') || classes.contains('resourcePreviewButton')));
+            if (!keep) {
                 child.remove();
+            } else if (!isCard && classes.contains('resourceTitle')) {
+                title = child;
             }
         });
 
@@ -441,9 +469,9 @@ FrameTrail.defineModule('AnnotationsList', function(FrameTrail){
 
         });
 
-        // Above the first row only where there is room before its annotation
+        // Above the first row only where there is room before its annotation (both buttons need the place)
         rows.forEach(function(row, index) {
-            row.querySelector('.annotationListInsert').hidden = (index === 0 && !slotAt(0));
+            row.querySelector('.annotationListSlot').hidden = (index === 0 && !slotAt(0));
         });
 
         listElement.querySelector('.annotationListEmpty').classList.toggle('active', own.length === 0);
