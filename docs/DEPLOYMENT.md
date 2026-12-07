@@ -1,6 +1,6 @@
 # Deploying FrameTrail
 
-This guide covers the three ways to run FrameTrail (server, local folder, and in-memory), how to build from source, and the release process.
+This guide covers the four ways to run FrameTrail (server, local folder, project file, and in-memory), how to build from source, and the release process.
 
 ## Deployment Options
 
@@ -51,9 +51,12 @@ Server mode is also the only mode that can defer identity to a surrounding syste
 - `frametrail.min.js` + `frametrail.min.css` — Minified bundles
 - `frametrail.js` + `frametrail.css` — Unminified bundles (for debugging)
 - `index.html`, `resources.html`, `setup.html` — Entry points
-- `_server/` — Full PHP backend, with an empty `extensions/` folder for [server extensions](EXTENDING.md#server-extensions)
+- `companion.html` — The page a paired phone opens ([docs/PAIRING.md](PAIRING.md))
+- `_server/` — Full PHP backend, with an `extensions/` folder for [server extensions](EXTENDING.md#server-extensions) that holds only its README
 - `.htaccess` — Apache rewrite rules
-- `favico.png`, `README.md`, `LICENSE.md`
+- `.user.ini` — PHP settings (upload size, memory, time limits)
+- `favico.png`, `README.md`, `LICENSE.md`, `THIRD-PARTY-NOTICES.md`
+- `package.json` — The npm package's manifest (CI publishes the two minified bundles with it)
 
 **Or use Docker:**
 
@@ -177,8 +180,6 @@ FrameTrail.instances[0].export({
 ```
 
 `instance.saveAs()` opens the Export dialog. The server's own backup of the whole `_data` folder as stored, with every uploaded file, is the action `dataExport`.
-
-Until a FrameTrail release that reads the portable HTML format is published on npm, pages that load FrameTrail from the web do not play; embed FrameTrail into those.
 
 ### Import
 
@@ -411,10 +412,13 @@ build/
 ├── frametrail.css          # All CSS concatenated (with inlined fonts)
 ├── frametrail.min.css      # Minified CSS
 ├── .htaccess               # Apache rules
+├── .user.ini               # PHP settings (upload size, memory, time limits)
 ├── favico.png
-├── _server/                # PHP backend (copied as-is)
+├── _server/                # PHP backend (extensions/ emptied but for its README)
 ├── README.md               # Short installation guide
-└── LICENSE.md
+├── LICENSE.md
+├── THIRD-PARTY-NOTICES.md
+└── package.json            # npm manifest (publishes frametrail.min.js + .min.css)
 ```
 
 ### Development vs Production

@@ -44,21 +44,21 @@ FrameTrail is an open source software that lets you experience, manage and edit 
 - Export a hypervideo or a whole project with the built-in **Export** feature as one HTML file that plays anywhere, also offline and from the disk, and **import** it into any FrameTrail installation to continue editing
 - Annotations follow the **W3C Web Annotation** data model
 
-### 3 Ways to Run
+### 4 Ways to Run
 
-FrameTrail works in three modes with different capabilities.
+FrameTrail works in four modes with different capabilities.
 
-| | Server mode | Local folder mode | In-memory mode |
-|---|---|---|---|
-| **Requirements** | PHP 7.4+ | Chrome or Edge | Any modern browser |
-| **Edit hypervideos** (overlays, annotations, chapters, transcripts, layout) | ✓ | ✓ | ✓ |
-| **Persistent saves** | ✓ | ✓ | — (Export) |
-| **Manage hypervideos** (add / delete) | ✓ | ✓ | — |
-| **Manage resources** (add / delete) | ✓ | ✓ | — |
-| **Thumbnail generation** | ✓ (server-side)| ✓ (client-side)| — |
-| **Authentication & multi-user accounts** | ✓ | — | — |
-| **Media transcoding** | ✓ | — | — |
-| **Collaborative editing** (see who else is editing, synchronise edits, block other users while someone is editing) | ✓ | — | — |
+| | Server mode | Local folder mode | Project file | In-memory mode |
+|---|---|---|---|---|
+| **Requirements** | PHP 7.4+ (curl, mbstring, dom; gd and FFmpeg optional) | Chrome or Edge | Chrome or Edge to save; plays in any browser | Any modern browser |
+| **Edit hypervideos** (overlays, annotations, chapters, transcripts, layout) | ✓ | ✓ | ✓ | ✓ |
+| **Persistent saves** | ✓ | ✓ | ✓ (into the file) | — (Export) |
+| **Manage hypervideos** (add / delete) | ✓ | ✓ | ✓ | — |
+| **Manage resources** (add / delete) | ✓ | ✓ | ✓ (by address or file name, no uploads) | — |
+| **Thumbnail generation** | ✓ (server-side)| ✓ (client-side)| — | — |
+| **Authentication & multi-user accounts** | ✓ | — | — | — |
+| **Media transcoding** | ✓ | — | — | — |
+| **Collaborative editing** (see who else is editing, synchronise edits, block other users while someone is editing) | ✓ | — | — | — |
 
 ---
 
@@ -71,7 +71,7 @@ FrameTrail works in three modes with different capabilities.
 3. In that directory, run: `php -S localhost:8080`
 4. Open `http://localhost:8080` and follow the setup wizard
 
-**Requirements:** PHP 7.4+. The directory needs write permissions so FrameTrail can create `_data/`.
+**Requirements:** PHP 7.4+ with the extensions curl, mbstring and dom; gd (pictures and thumbnails) and FFmpeg (transcoding) are optional. The directory needs write permissions so FrameTrail can create `_data/`. All requirements: [Deployment](docs/DEPLOYMENT.md#option-1-server-deployment-php).
 
 For public deployments, use Apache (`.htaccess` included) or nginx with PHP-FPM. No PHP installed? Use [XAMPP](https://www.apachefriends.org/) (Windows) or [MAMP](https://www.mamp.info/) (Mac/Windows).
 
@@ -105,7 +105,7 @@ A project page opened from the disk can also be saved into itself (**Save to thi
 ## Getting Started
 
 1. **Enter edit mode** — Click the Edit button (top right). In server mode, log in with your account or continue as a guest (name only). In local folder, project file and in-memory modes, only the guest option is shown.
-2. **Create a hypervideo** — In the sidebar, click "New Hypervideo" and choose a video source
+2. **Create a hypervideo** — In the sidebar, click "Create Hypervideo" and choose a video source
 3. **Add resources** — Click "Manage Resources" to upload or link media
 4. **Edit** — Drag resources onto the video timeline as overlays or annotations
 5. **Save** — In server, local folder and project file mode, Ctrl+S saves directly. As a guest, use Export to download your work as an HTML file (or as JSON), which any FrameTrail installation can import.

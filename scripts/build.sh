@@ -542,25 +542,30 @@ cp "$REPO_ROOT/THIRD-PARTY-NOTICES.md" "$BUILD_DIR/"
 cat > "$BUILD_DIR/README.md" << 'README'
 # FrameTrail __VERSION__ — Open Hypervideo Environment
 
-FrameTrail works in three modes:
+FrameTrail works in four modes:
 
 1. **Server mode** (Apache/PHP) — Multi-user, file uploads, collaborative editing
 2. **Local folder mode** (Chrome/Edge) — Single-user, edits saved to a local `_data` folder via the File System Access API
-3. **In-memory mode** (all browsers) — View and edit in-browser; export changes as JSON via Save As
+3. **Project file** (Chrome/Edge to save, plays in any browser) — The whole project in one HTML file, every save written into it; media by address or file name, no uploads
+4. **In-memory mode** (all browsers) — View and edit in-browser; take your work along with Export
 
 ## Quick Start
 
 **Server mode:**
 1. Extract this archive into your web server directory
-2. Run `php -S localhost:8080` (requires PHP 7.4+) and open `http://localhost:8080`
+2. Run `php -S localhost:8080` (requires PHP 7.4+ with the extensions curl, mbstring and dom; gd and FFmpeg optional) and open `http://localhost:8080`
 3. Follow the setup wizard (creates `_data/` — directory needs write permissions)
 
 **Local folder mode (no server):**
 1. Open `index.html` in Chrome or Edge
 2. Select or create a `_data` folder when prompted — full editing, no server needed
 
+**Project file:**
+1. Open `index.html` in Chrome or Edge
+2. Choose New Project File or Open Project File when prompted — every save writes the file, which plays wherever it is opened
+
 **In-memory mode:**
-Open `index.html` in any browser. View and edit contents; use Save As to export your data.
+Open `index.html` in any browser. View and edit contents; use Export to take your data along.
 
 ## Documentation & Source
 

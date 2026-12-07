@@ -87,7 +87,7 @@ Where a data folder has another name, put it in place of `_data`. JetBrains IDEs
 _data/
 ├── config.json                  # instance settings (public on a public instance)
 ├── users.json                   # accounts and their API token hashes — not covered here, never exported
-├── tagdefinitions.json          # tags: label and description per tag id
+├── tagdefinitions.json          # tags: label, description, group, scale, rank and colour per tag id
 ├── custom.css                   # global CSS, including custom themes
 ├── resources/
 │   ├── _index.json              # the resource library
@@ -674,9 +674,9 @@ The `@context` of an item is
 ["http://www.w3.org/ns/anno.jsonld", "https://frametrail.org/ns/context.jsonld"]
 ```
 
-The first entry is required by the W3C model. The second is FrameTrail's context document: it declares the `frametrail:` prefix, types the terms that hold JSON (`frametrail:attributes`, `frametrail:events`, `frametrail:keyframes`) as `@json` so that a JSON-LD processor keeps their contents, types `frametrail:uri` as an IRI and `frametrail:tags` as a set. `@json` needs a JSON-LD 1.1 processor. As a set, `frametrail:tags` has no order for a JSON-LD processor, while FrameTrail reads the order of an annotation's values where its `frametrail:tagRelation` is `evolving` or `contrasting`: an application that processes such annotations as JSON-LD and writes them back may have to keep that order itself.
+The first entry is required by the W3C model. The second is FrameTrail's context document: it declares the `frametrail:` prefix, types the terms that hold JSON (`frametrail:attributes`, `frametrail:bindings`, `frametrail:condition`, `frametrail:events`, `frametrail:keyframes`) as `@json` so that a JSON-LD processor keeps their contents, types `frametrail:uri` as an IRI and `frametrail:tags` as a set. `@json` needs a JSON-LD 1.1 processor. As a set, `frametrail:tags` has no order for a JSON-LD processor, while FrameTrail reads the order of an annotation's values where its `frametrail:tagRelation` is `evolving` or `contrasting`: an application that processes such annotations as JSON-LD and writes them back may have to keep that order itself.
 
-Older files declare only the prefix inline, `["http://www.w3.org/ns/anno.jsonld", { "frametrail": "http://frametrail.org/ns/" }]`. That is enough for FrameTrail, which never reads `@context`, but a JSON-LD processor drops the contents of attributes, events and keyframes. To process such a file as JSON-LD, replace its `@context` with the one above.
+Older files declare only the prefix inline, `["http://www.w3.org/ns/anno.jsonld", { "frametrail": "http://frametrail.org/ns/" }]`. That is enough for FrameTrail, which never reads `@context`, but a JSON-LD processor drops the contents of attributes, bindings, conditions, events and keyframes. To process such a file as JSON-LD, replace its `@context` with the one above.
 
 ## Legacy Shapes
 
