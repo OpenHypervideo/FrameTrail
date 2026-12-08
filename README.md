@@ -6,7 +6,7 @@
 
 ## Create, Annotate & Remix Interactive Videos
 
-FrameTrail is an open source software that lets you experience, manage and edit interactive video directly in your web browser. Add multimedia overlays, annotations or clickable links to any video — or create time-based presentations without video at all. All data is stored as portable JSON files.
+FrameTrail is an open source software that lets you experience, manage and edit interactive video directly in your web browser. Add multimedia overlays, annotations or clickable links to any video — or create time-based presentations without video at all. All data is stored as portable files.
 
 ---
 
@@ -39,7 +39,7 @@ FrameTrail is an open source software that lets you experience, manage and edit 
 
 ### Data & Portability
 
-- All data stored as **JSON files** in a `_data` directory — no database
+- All data stored as **portable files** in a `_data` directory — no database
 - Copy the entire `_data` folder to move your instance between servers
 - Export a hypervideo or a whole project with the built-in **Export** feature as one HTML file that plays anywhere, also offline and from the disk, and **import** it into any FrameTrail installation to continue editing
 - Annotations follow the **W3C Web Annotation** data model
