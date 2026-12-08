@@ -553,7 +553,7 @@ FrameTrail works in four modes:
 
 **Server mode:**
 1. Extract this archive into your web server directory
-2. Run `php -S localhost:8080` (requires PHP 7.4+ with the extensions curl, mbstring and dom; gd and FFmpeg optional) and open `http://localhost:8080`
+2. Run `php -S localhost:8080` (requires PHP 8.3.36+ with the extensions curl, mbstring and dom; gd and FFmpeg optional) and open `http://localhost:8080`
 3. Follow the setup wizard (creates `_data/` — directory needs write permissions)
 
 **Local folder mode (no server):**

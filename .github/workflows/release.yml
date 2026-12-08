@@ -46,7 +46,7 @@ jobs:
           body: |
             Download [`frametrail-${{ github.ref_name }}.zip`](https://github.com/OpenHypervideo/FrameTrail/releases/download/${{ github.ref_name }}/frametrail-${{ github.ref_name }}.zip) and extract it. 
             
-            **Server mode** — Run `php -S localhost:8080` (PHP 7.4+), open `http://localhost:8080` and follow the setup wizard. 
+            **Server mode** — Run `php -S localhost:8080` (PHP 8.3.36+), open `http://localhost:8080` and follow the setup wizard. 
 
             **Local folder mode** (no server) — Open `index.html` in Chrome or Edge and select a data folder when prompted.
 

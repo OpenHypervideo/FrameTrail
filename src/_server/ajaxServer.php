@@ -353,10 +353,10 @@ switch($ftAction) {
 
     case "setupCheck":
 
-        if ( version_compare(phpversion(), '7.4.0', '<') ) {
+        if ( version_compare(phpversion(), '8.3.36', '<') ) {
             $return["status"] = "fail";
             $return["code"] = 2;
-            $return["string"] = "Server does not meet the requirements. PHP version needs to be 7.4 or later (".phpversion()." is installed)";
+            $return["string"] = "Server does not meet the requirements. PHP version needs to be 8.3.36 or later (".phpversion()." is installed)";
             echo json_encode($return);
             exit;
         }
@@ -437,13 +437,13 @@ switch($ftAction) {
         $checks = array();
 
         // PHP version
-        $phpOk = version_compare(phpversion(), '7.4.0', '>=');
+        $phpOk = version_compare(phpversion(), '8.3.36', '>=');
         $checks["php"] = array(
             "pass"   => $phpOk,
             "label"  => "PHP Version",
             "detail" => $phpOk
                 ? "PHP " . phpversion()
-                : "PHP " . phpversion() . " found — 7.4+ required"
+                : "PHP " . phpversion() . " found — 8.3.36+ required"
         );
 
         // Data directory: writable if it exists already (a Docker volume, a folder made by hand), otherwise creatable, which means its parent is writable.
