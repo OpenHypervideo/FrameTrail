@@ -12,7 +12,7 @@ FrameTrail is an open source software that lets you experience, manage and edit 
 
 ## Principles
 
-> Film shall be programmed with Open Web Technologies.
+> Film shall be programmed with Open Web Technologies, not rendered into movie files.
 
 **Open Source Film** — By "rendering" a film, we permanently seal it and "burn" all its fragments (media assets, cuts, text overlays, effects, animations) irreversibly into one flat video file. With FrameTrail, we do the opposite: we create a permanently open format, which can be viewed, remixed and edited forever in any web browser. 
 
