@@ -9,7 +9,7 @@ This guide covers the four ways to run FrameTrail (server, local folder, project
 Full multi-user mode with file uploads and user management.
 
 **Requirements:**
-- PHP 8.3.36+ with the extensions curl, mbstring and dom (dom cleans uploaded SVGs: without it no SVG is accepted); gd for resizing pictures and thumbnails, FFmpeg for transcoding video and sound (both optional)
+- PHP 7.4+ with the extensions curl, mbstring and dom (dom cleans uploaded SVGs: without it no SVG is accepted); gd for resizing pictures and thumbnails, FFmpeg for transcoding video and sound (both optional). Use a PHP version that still receives security updates ([supported versions](https://www.php.net/supported-versions.php))
 - CA certificates curl can find (`curl.cainfo` in php.ini, or the system's): the server verifies every https address it fetches (Import from an address, Copy media files, link previews, Openverse, avatars), and fetches nothing over https without them
 - On Apache, `mod_rewrite` and `mod_headers`
 - The directory needs write permissions so FrameTrail can create `_data/`

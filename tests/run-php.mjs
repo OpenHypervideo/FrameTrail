@@ -2,7 +2,7 @@
  * FrameTrail's server contract: the PHP backend in src/_server/ against a
  * throwaway data folder, served by PHP's built-in web server — the codes and
  * versions the client relies on to never overwrite somebody else's work.
- * No dependencies, Node 20 or later, and php (8.3.36 or later) on PATH:
+ * No dependencies, Node 20 or later, and php (7.4 or later) on PATH:
  *
  *     node tests/run-php.mjs
  *

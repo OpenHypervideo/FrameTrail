@@ -16,7 +16,7 @@
  *   php scripts/migrate_data.php --all <source_base> <output_base> [--skip-thumbs]
  *
  * Dependencies:
- *   - PHP 8.3.36+ with curl and json extensions
+ *   - PHP 7.4+ with curl and json extensions
  *   - GD extension (for thumbnail generation)
  *   - ffmpeg (optional, for video thumbnails)
  */

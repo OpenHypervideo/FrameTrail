@@ -6,7 +6,7 @@ Thank you for your interest in contributing to FrameTrail! This guide covers dev
 
 ### Prerequisites
 
-- PHP 8.3.36+ (run `php -S localhost:8080` in `src/` for local dev — no Apache needed)
+- PHP 7.4+ (run `php -S localhost:8080` in `src/` for local dev — no Apache needed)
 - A modern browser (Chrome or Firefox)
 - Git
 

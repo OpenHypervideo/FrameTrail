@@ -50,7 +50,7 @@ FrameTrail works in four modes with different capabilities.
 
 | | Server mode | Local folder mode | Project file | In-memory mode |
 |---|---|---|---|---|
-| **Requirements** | PHP 8.3.36+ (curl, mbstring, dom; gd and FFmpeg optional) | Chrome or Edge | Chrome or Edge to save; plays in any browser | Any modern browser |
+| **Requirements** | PHP 7.4+ (curl, mbstring, dom; gd and FFmpeg optional) | Chrome or Edge | Chrome or Edge to save; plays in any browser | Any modern browser |
 | **Edit hypervideos** (overlays, annotations, chapters, transcripts, layout) | ✓ | ✓ | ✓ | ✓ |
 | **Persistent saves** | ✓ | ✓ | ✓ (into the file) | — (Export) |
 | **Manage hypervideos** (add / delete) | ✓ | ✓ | ✓ | — |
@@ -71,7 +71,7 @@ FrameTrail works in four modes with different capabilities.
 3. In that directory, run: `php -S localhost:8080`
 4. Open `http://localhost:8080` and follow the setup wizard
 
-**Requirements:** PHP 8.3.36+ with the extensions curl, mbstring and dom; gd (pictures and thumbnails) and FFmpeg (transcoding) are optional. The directory needs write permissions so FrameTrail can create `_data/`. All requirements: [Deployment](docs/DEPLOYMENT.md#option-1-server-deployment-php).
+**Requirements:** PHP 7.4+ with the extensions curl, mbstring and dom; gd (pictures and thumbnails) and FFmpeg (transcoding) are optional. Use a PHP version that still receives security updates ([supported versions](https://www.php.net/supported-versions.php)). The directory needs write permissions so FrameTrail can create `_data/`. All requirements: [Deployment](docs/DEPLOYMENT.md#option-1-server-deployment-php).
 
 For public deployments, use Apache (`.htaccess` included) or nginx with PHP-FPM. No PHP installed? Use [XAMPP](https://www.apachefriends.org/) (Windows) or [MAMP](https://www.mamp.info/) (Mac/Windows).
 
