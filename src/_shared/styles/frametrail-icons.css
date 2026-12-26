@@ -1,6 +1,6 @@
 @font-face {
     font-family: "FrameTrail";
-    src: url("../fonts/FrameTrail_Icons/frametrail-icons.woff2?v=2") format("woff2");
+    src: url("../fonts/FrameTrail_Icons/frametrail-icons.woff2?v=3") format("woff2");
     font-weight: normal;
     font-style: normal;
     font-display: block;
@@ -920,7 +920,7 @@
 .icon-edit-alt:before {
     content: "\e8b3";
 }
-.icon-tag-1:before, .icon-type-term:before {
+.icon-tag-1:before {
     content: "\e8b4";
 }
 .icon-tags-1:before {
@@ -947,7 +947,7 @@
 .icon-group-circled:before {
     content: "\e8bc";
 }
-.icon-torso:before, .icon-type-person:before {
+.icon-torso:before {
     content: "\e8bd";
 }
 .icon-video-2:before {
@@ -1466,7 +1466,7 @@
 .icon-exchange:before {
     content: "\f0ec";
 }
-.icon-doc-text:before, .icon-type-document:before {
+.icon-doc-text:before {
     content: "\f0f6";
 }
 .icon-building:before {
@@ -1721,7 +1721,7 @@
 .icon-mail-squared:before {
     content: "\f199";
 }
-.icon-bank:before, .icon-type-organisation:before {
+.icon-bank:before {
     content: "\f19c";
 }
 .icon-graduation-cap:before {
@@ -2035,4 +2035,35 @@
 }
 .icon-search-3:before {
     content: "\f50d";
+}
+/* The types of Open Parliament TV. Each also has a two-tone full version, which stands in a round thumbnail without a picture. */
+.icon-type-person:before {
+    content: "\e940";
+}
+.icon-type-organisation:before {
+    content: "\e941";
+}
+.icon-type-document:before {
+    content: "\e942";
+}
+.icon-type-term:before {
+    content: "\e943";
+}
+.icon-type-location:before {
+    content: "\e944";
+}
+.icon-type-event:before {
+    content: "\e945";
+}
+.icon-type-speech:before {
+    content: "\e946";
+}
+.icon-type-electoral-period:before {
+    content: "\e947";
+}
+.icon-type-session:before {
+    content: "\e948";
+}
+.icon-type-agenda-item:before {
+    content: "\e949";
 }
